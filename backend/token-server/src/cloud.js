@@ -14,6 +14,24 @@
 import { readObj } from './limits.js';
 const VER_ORIGINS = ['Export', 'FL Studio Export', 'Compass Editor', 'Converted', 'Stems', 'Collaboration']; /* the same list as the desktop app's VER_ORIGINS */
 export const TRIAL_BYTES = 5 * 1024 ** 3, TRIAL_MS = 7 * 864e5;
+/* Tester plan (owner, 2026-12-09): unlimited track uploads, plus 50 GB of APM (Content Drawer) cloud storage that stays
+   locked until the owner approves the tester in the admin panel. In this first pass the 50 GB is the account's overall cloud
+   ceiling (the true "unlimited audio pool + separate 50 GB APM pool" split is the storage model v2 rework, build 0.8); here
+   approval controls whether the cloud drawer syncs at all, which is the gate the owner asked for. PLACEHOLDER before 1.0:
+   meter the 50 GB against drawer (dr:) usage only once storage v2 lands. */
+export const TESTER_APM_GB = 50, TESTER_APM_BYTES = 50 * 1024 ** 3;
+export const isTester = a => !!a && a.plan === 'tester';
+export const apmOk = a => !!(a && a.apm_ok);
+/* tester_mode: while on (settings key 'tester', default on), new accounts and existing free/trial accounts become testers.
+   It ships OFF so the default stays the plain trial; the owner switches it on in the admin panel (Testers) to start granting
+   the Tester plan, and off again at release. While on, new accounts are created as testers and existing free/trial accounts
+   are backfilled on their next access. */
+export async function testerMode(env) {
+  if (!env || !env.DB) return false;
+  const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'tester'").first().catch(() => null);
+  if (!r || r.value == null) return false; // off until the owner switches it on
+  return /^(1|true|on|yes)$/i.test(String(r.value));
+}
 const keysOf = v => Array.isArray(v) ? v.filter(keyOk) : []; // a list of file names from a request body; anything else is no names
 const GIF_COVER_MAX = 15 * 1048576; // a GIF cover is kept as the file it is, up to this size
 const keyOk = k => typeof k === 'string' && /^(?:s:)?[A-Za-z0-9:_.-]{1,120}$/.test(k);
@@ -191,10 +209,16 @@ async function editsRW(env, key, fn, uid) { // read, change, write back only if 
 
 export async function account(env, uid) {
   let a = await env.DB.prepare('SELECT * FROM cloud_users WHERE uid = ?').bind(uid).first();
-  if (!a) { const now = Date.now(); await env.DB.prepare('INSERT OR IGNORE INTO cloud_users (uid, bytes, trial_start, plan) VALUES (?, 0, ?, ?)').bind(uid, now, 'trial').run(); a = { uid, bytes: 0, trial_start: now, plan: 'trial', library_at: null }; }
+  if (!a) { const now = Date.now(), tm = await testerMode(env), plan = tm ? 'tester' : 'trial', tester = tm ? 1 : 0;
+    await env.DB.prepare('INSERT OR IGNORE INTO cloud_users (uid, bytes, trial_start, plan, tester) VALUES (?, 0, ?, ?, ?)').bind(uid, now, plan, tester).run();
+    a = await env.DB.prepare('SELECT * FROM cloud_users WHERE uid = ?').bind(uid).first() || { uid, bytes: 0, trial_start: now, plan, tester, apm_ok: 0, library_at: null };
+  } else if (a.plan === 'trial' && !a.tester && await testerMode(env)) { // backfill existing free/trial accounts while tester_mode is on
+    await env.DB.prepare("UPDATE cloud_users SET plan = 'tester', tester = 1 WHERE uid = ? AND plan = 'trial'").bind(uid).run();
+    a.plan = 'tester'; a.tester = 1;
+  }
   return a;
 }
-export const limitOf = a => a.plan === 'trial' ? TRIAL_BYTES : (a.limit_bytes || TRIAL_BYTES);
+export const limitOf = a => a.plan === 'tester' ? TESTER_APM_BYTES : a.plan === 'trial' ? TRIAL_BYTES : (a.limit_bytes || TRIAL_BYTES);
 /* ---------- storage used, safe when requests run in parallel (bh-sec2) ----------
    take(): the check and the change are one statement, so parallel uploads can't all pass on the same old total.
    giveBack(): space comes back only from the request that really removed a file: removeOnce() first swaps the file for an
@@ -230,22 +254,24 @@ export async function mpuCleanup(env, now = Date.now()) {
 /* The plan (cloud_users.plan, set from the admin panel until payments are wired) is the one store: trial (the free week; free after it), supporter and custom
    (the old plans, treated as Artist level so nobody loses anything), and the tiers of docs/plan-pricing.md. Drawer sync needs Artist or higher. */
 export const TIER_GB = { listener: 100, artist: 500, producer: 1024, collective: 3072, label: 10240 };
-const TIER_RANK = { free: 0, listener: 1, artist: 2, producer: 3, collective: 4, label: 5 };
+const TIER_RANK = { free: 0, listener: 1, tester: 2, artist: 2, producer: 3, collective: 4, label: 5 }; /* tester ranks at Artist level for feature gates; its APM (drawer) is gated separately by owner approval */
 export const tierOf = a => { const p = a && a.plan; if (!p || p === 'trial') return 'free'; if (a.plan_until && Date.now() >= a.plan_until) return 'free'; /* an ended plan is no plan */ return TIER_RANK[p] != null ? p : 'artist'; /* supporter, custom and other named plans: Artist level */ };
 export const tierAtLeast = (a, t) => TIER_RANK[tierOf(a)] >= TIER_RANK[t];
 /* ENFORCE_PLANS (a worker variable, default OFF; set it to 1 in wrangler.toml [vars] or the dashboard to turn plan rules on): while off, every signed-in account
    gets the full drawer (cloud sync, storage tools, every drawer action), so nothing is gated before the release. The free week's time limit (trial) follows the same switch. */
 export const enforced = env => /^(1|true|on|yes)$/i.test(String((env && env.ENFORCE_PLANS) || ''));
 export const hasPro = a => !!(a && a.pro); /* Music Player Pro, bought or subscribed (cloud_users.pro, set from the admin Accounts page) */
-export const drawerSync = (a, env) => !enforced(env) || tierAtLeast(a, 'artist') || hasPro(a);
+export const drawerSync = (a, env) => isTester(a) ? apmOk(a) : (!enforced(env) || tierAtLeast(a, 'artist') || hasPro(a)); /* a tester's APM/drawer syncs only once the owner approves, regardless of ENFORCE_PLANS */
 export const isDrawerKey = k => typeof k === 'string' && /^(?:s:)?dr:/.test(k);
 const DRAWER_NO = 'Syncing the Content Drawer to the cloud needs the Artist tier or higher. Your drawer stays on this computer.';
+const APM_WAIT = 'Your APM storage is waiting to be approved. Until then your Content Drawer stays on this computer.';
+const drawerNo = a => isTester(a) ? APM_WAIT : DRAWER_NO;
 export async function drawerUsage(env, uid) { let bytes = 0, files = 0, cursor; const pre = `users/${uid}/files/dr:`;
   for (let i = 0; i < 50; i++) { const l = await env.FILES.list({ prefix: pre, cursor, limit: 1000 }); for (const o of l.objects) { if (o.size > 0) { bytes += o.size; files++; } } if (!l.truncated) break; cursor = l.cursor; }
   return { bytes, files }; }
 /* The free week's time limit is part of the same release switch (owner, 2026-11-29): while ENFORCE_PLANS is off the trial never runs out (the 5 GB size still applies). */
 export const trialRuns = env => enforced(env);
-export const canUpload = (a, env) => a.plan === 'trial' ? !trialRuns(env) || Date.now() < a.trial_start + TRIAL_MS : !a.plan_until || Date.now() < a.plan_until;
+export const canUpload = (a, env) => isTester(a) ? true : a.plan === 'trial' ? (!trialRuns(env) || Date.now() < a.trial_start + TRIAL_MS) : (!a.plan_until || Date.now() < a.plan_until); /* testers: unlimited track uploads (the byte ceiling in limitOf still applies) */
 
 export const CLOUD_SCOPES = ['pick', 'all'], SETTING_BY = ['web', 'phone', 'desktop'];
 async function readSettings(env, base) { const o = await env.FILES.get(base + 'settings.json'); let d = null; try { d = o ? JSON.parse(await o.text()) : null; } catch (e) { d = null; }
@@ -255,7 +281,9 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
   if (!env.FILES) return fail(503, 'Cloud storage is not enabled');
   const a = await account(env, user.uid), base = `users/${user.uid}/`;
   const fresh = async () => { const r = await env.DB.prepare('SELECT bytes FROM cloud_users WHERE uid = ?').bind(user.uid).first(); if (r) a.bytes = r.bytes; };
-  const info = () => ({ tier: tierOf(a), drawerSync: drawerSync(a, env), pro: hasPro(a), enforced: enforced(env), bytes: a.bytes, limit: limitOf(a), plan: a.plan, trialEnds: a.plan === 'trial' && trialRuns(env) ? a.trial_start + TRIAL_MS : null, planUntil: a.plan_until || null, canUpload: canUpload(a, env), libraryAt: a.library_at });
+  const info = () => ({ tier: tierOf(a), drawerSync: drawerSync(a, env), pro: hasPro(a), enforced: enforced(env), bytes: a.bytes, limit: limitOf(a), plan: a.plan,
+    ...(isTester(a) ? { tester: true, tracks: { unlimited: true }, apm: { quotaGb: TESTER_APM_GB, quotaBytes: TESTER_APM_BYTES, status: apmOk(a) ? 'active' : 'pending' }, testerApproved: apmOk(a) } : {}),
+    trialEnds: a.plan === 'trial' && trialRuns(env) ? a.trial_start + TRIAL_MS : null, planUntil: a.plan_until || null, canUpload: canUpload(a, env), libraryAt: a.library_at });
   if (p === '/v1/cloud' && m === 'GET') return json(info());
   if (p === '/v1/cloud/library' && m === 'GET') { const o = await env.FILES.get(base + 'library.json'); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } }) : json({ empty: true }); }
   if (p === '/v1/cloud/library' && m === 'PUT') {
@@ -324,7 +352,7 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
   if (p === '/v1/cloud/mpu' && m === 'POST') {
     const body = await readObj(req), k = body.key; if (!keyOk(k)) return fail(400, 'Invalid file name');
     if (!canUpload(a, env)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
-    if (isDrawerKey(k) && !drawerSync(a, env)) return fail(403, DRAWER_NO);
+    if (isDrawerKey(k) && !drawerSync(a, env)) return fail(403, drawerNo(a));
     const size = +body.size; if (!(size > 0) || !Number.isSafeInteger(size)) return fail(400, 'Specify the file size'); const old = await env.FILES.head(base + 'files/' + k);
     if ((await env.DB.prepare('SELECT COUNT(*) n FROM cloud_mpu WHERE uid = ?').bind(user.uid).first()).n >= 20) return fail(429, 'Too many large uploads in progress. Wait for them to finish.');
     if (a.bytes + size - (old ? old.size : 0) > limitOf(a) || !(await take(env, user.uid, size, limitOf(a) + (old ? old.size : 0)))) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); // the space is held until it finishes
@@ -355,7 +383,7 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
       if (/^art:/.test(k) && !/^image\//.test(ctype)) { const hd = await env.FILES.get(key, { range: { offset: 0, length: 4 } }), h = hd ? new Uint8Array(await new Response(hd.body).arrayBuffer()) : []; if (h[0] === 71 && h[1] === 73 && h[2] === 70 && h[3] === 56) ctype = 'image/gif'; } /* a GIF cover that came with the wrong type is still served as a GIF */
       return new Response(o.body, { headers: { 'content-type': ctype, 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } }); }
     if (m === 'PUT') {
-      if (isDrawerKey(k) && !drawerSync(a, env)) return fail(403, DRAWER_NO);
+      if (isDrawerKey(k) && !drawerSync(a, env)) return fail(403, drawerNo(a));
       if (!canUpload(a, env)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
       const len = +req.headers.get('content-length'), old = await env.FILES.head(key);
       const body = len > 0 && req.body ? req.body : await req.arrayBuffer(), size = len > 0 ? len : body.byteLength, grow = size - (old ? old.size : 0);

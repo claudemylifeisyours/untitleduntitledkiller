@@ -92,3 +92,20 @@ Desktop builder: `exportDisc(cid, mode)` in `index.html`. `mode:'full'` = Export
 - **Tracklist.txt** name / `artist · <type> · <released date>` / numbered `NN. Title  m:ss  (artist, BPM, key)  ISRC …` with credits indented / totals / instrumentals list / "Made with Compass". CRLF.
 - **README.txt** `releaseReadme(c)` (license text) + optional tracklist README. **Song info.txt** = `projectInfoText(c)` (every song's info in one file).
 - **Not included:** alternates, kits/sounds, DAW project files. Only Tracks, Artwork, Instrumentals, 3D CD. Masters are the originals as uploaded (not normalized to one format).
+
+### Tester plan + APM approval (owner Dec 9) — contract for all clients
+Server: `backend/token-server/src/cloud.js` + `/v1/admin/*` in `index.js`. `GET /v1/cloud` (the account info call every client already reads) adds, **only for a tester**:
+```
+plan: "tester",
+tester: true,
+tracks: { unlimited: true },                         // unlimited track uploads, live at signup
+apm:    { quotaGb: 50, quotaBytes: 53687091200, status: "pending" | "active" },
+testerApproved: false | true,                        // mirrors apm.status
+drawerSync: <bool>,  canUpload: true,  limit: 53687091200
+```
+Non-testers: none of those keys appear (unchanged payload). There is no bare `GET /v1/me`; read `GET /v1/cloud`.
+- **Who is a tester.** While `tester_mode` is on (admin toggle, default **off**), every new account is created `plan:'tester'` and existing free/trial accounts are backfilled to tester on next access. Paid plans are never touched. The owner turns the mode on now and off at release (admin panel › Testers, no deploy).
+- **Unlimited tracks.** `canUpload` is always true for a tester; ordinary (non-`dr:`) file uploads are not count-limited. (The 50 GB is a single shared cloud ceiling in this first pass; the true split — unlimited audio pool + separate 50 GB APM pool — is the storage model v2 rework, build 0.8.)
+- **APM = the Content Drawer cloud pool** (`dr:` keys). Locked until the owner approves the tester: `drawerSync:false` and drawer uploads return `403` with message "Your APM storage is waiting to be approved…". After approval, `apm.status:"active"`, `drawerSync:true`, drawer uploads work. Revoke relocks (uploaded files are kept, never deleted).
+- **iOS display:** show "Tester plan"; while `apm.status==="pending"` the APM/storage meter reads "Storage activates when approved"; when `"active"`, show used / 50 GB. Track uploads: no cap shown.
+- **Admin (panel › Testers):** `GET /v1/admin/testers?status=pending|approved&q=` → `{ testers:[{uid,handle,name,approved,bytes,at,by,since}], counts:{total,pending,approved}, mode, apmGb }`. `POST /v1/admin/tester {uid, ok}` approve/revoke. `POST /v1/admin/tester-mode {on}` master switch. Admin-only; worker tests in `test/testers.mjs`.

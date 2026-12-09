@@ -24,7 +24,7 @@ const I = (n, sz = 20) => '<svg class="ic" width="' + sz + '" height="' + sz + '
 const logo = (sz, cls = '') => '<svg class="logo ' + cls + '" width="' + sz + '" height="' + sz + '" viewBox="0 0 100 100" aria-hidden="true">' + LOGO + '</svg>';
 // the sidebar: [route, label, icon] in groups; a page is anything opened from here, and has no back button
 const NAV = [[null, [['overview', 'Overview', 'home']]], ['Catalog', [['releases', 'Releases', 'disc'], ['artists', 'Artists', 'mic'], ['partners', 'Partners', 'users'], ['store', 'Store front', 'music'], ['codes', 'Codes', 'qr']]],
-  ['People', [['accounts', 'Accounts', 'user'], ['profiles', 'Profiles', 'users'], ['posts', 'Posts', 'note'], ['stream', 'The Stream', 'music'], ['reports', 'Reports', 'flag'], ['messages', 'Messages', 'chat'], ['collab', 'Collaboration', 'users'], ['shares', 'Share links', 'link'], ['presence', 'Activity', 'pulse'], ['calls', 'Calls', 'phone'], ['removals', 'Removals', 'trash']]], ['Money', [['sales', 'Sales & charts', 'chart']]], ['System', [['logs', 'Logs', 'list'], ['audit', 'Audit', 'shield'], ['settings', 'Settings', 'gear']]]];
+  ['People', [['accounts', 'Accounts', 'user'], ['testers', 'Testers', 'pulse'], ['profiles', 'Profiles', 'users'], ['posts', 'Posts', 'note'], ['stream', 'The Stream', 'music'], ['reports', 'Reports', 'flag'], ['messages', 'Messages', 'chat'], ['collab', 'Collaboration', 'users'], ['shares', 'Share links', 'link'], ['presence', 'Activity', 'pulse'], ['calls', 'Calls', 'phone'], ['removals', 'Removals', 'trash']]], ['Money', [['sales', 'Sales & charts', 'chart']]], ['System', [['logs', 'Logs', 'list'], ['audit', 'Audit', 'shield'], ['settings', 'Settings', 'gear']]]];
 const nav = () => NAV.map(([h, items]) => (h ? '<div class="shead">' + h + '</div>' : '') + items.map(([r, t, ic]) => '<a class="navbtn" href="#/' + r + '" data-r="' + r + '">' + I(ic) + '<span>' + t + '</span><em id="nb-' + r + '"></em></a>').join('')).join('');
 const head = (title, tipText, right = '') => '<header class="ph"><h1>' + title + (tipText ? ' ' + tip(tipText) : '') + '</h1>' + (right ? '<div class="ph-r">' + right + '</div>' : '') + '</header>';
 // a "?" that shows a short help text on hover, focus or tap (text without double quotes)
@@ -33,7 +33,7 @@ const tip = (t, cls = '') => '<span class="help ' + cls + '" tabindex="0" role="
 const sec = (key, title, body, o = {}) => '<details class="sec' + (o.flat ? ' flat' : '') + '" data-sec="' + key + '" id="sec-' + key + '"' + (o.open ? ' open' : '') + '><summary><span class="sec-t">' + title + '</span><span class="sec-s" id="sum-' + key + '">' + (o.sum || '') + '</span>' + I('down', 18) + '</summary><div class="sec-b">' + body + '</div></details>';
 
 export const adminPage = (cfg, dev = false) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" sizes="192x192" href="/app/icon-navy-192.png"><link rel="apple-touch-icon" href="/app/icon-navy-180.png"><title>Compass Admin</title>
+<link rel="icon" type="image/png" sizes="192x192" href="/app/icon-navy-192.png"><link rel="apple-touch-icon" href="/app/icon-navy-180.png"><link rel="manifest" href="/app/admin.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Compass Admin"><meta name="theme-color" content="#0b0b0c"><title>Compass Admin</title>
 <script>try { var t = localStorage.getItem('cpTheme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) { }</script>
 <style>
 :root { --bg: #06080c; --panel: #0f131a; --panel2: #171d27; --line: #2a3240; --ink: #eef3fa; --ink2: #c3cddc; --ink3: #9aa6b9; --acc: #78bcff; --ok: #5fe39a; --bad: #ff8a8a; --warn: #ffcf6b; color-scheme: dark;
@@ -297,6 +297,11 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
       ${sec('ac-drawer', 'Content Drawer in the cloud', '<div class="faint small" id="a-dr-rule"></div><div class="faint small" id="a-dr-sum"></div><div id="a-dr-list"></div><div class="msg" id="a-dr-msg"></div>', { flat: true })}
       ${sec('ac-sends', 'Send to phone', '<p class="hint" style="margin-top:0">Songs this person sent from the app to their phone, waiting to be downloaded. They are kept 7 days, then deleted. Nothing here counts against cloud storage.</p><div id="a-sends" class="faint small">Looking…</div><div class="inline mt"><button class="sm" id="a-sends-clear">Clear pending sends</button><span class="msg" id="a-sends-msg" role="status"></span></div>')}
       ${sec('ac-name', 'Username', '<div class="inline"><input id="a-name" placeholder="new username" autocomplete="off" aria-label="New username"><button class="sm" id="a-rename">Change username</button></div><div class="msg" id="a-nmsg"></div>', { flat: true })}</section></section>
+<!-- ======== Testers ======== -->
+<section class="page" data-page="testers" hidden>${head('Testers', 'Accounts on the Tester plan: unlimited track uploads, plus 50 GB of APM (Content Drawer) storage that stays locked until you approve each one here. Approving unlocks their cloud drawer. Turn the switch off at release so new accounts stop getting the plan.', '<button class="sm" id="ts-refresh">' + I('refresh', 16) + ' Refresh</button>')}
+  <section class="card"><div class="inline"><b>New accounts get the Tester plan</b><span class="faint small" id="ts-mode">…</span><button class="sm" id="ts-mode-btn">…</button></div><div class="msg" id="ts-mode-msg"></div><div class="faint small mt" id="ts-counts"></div></section>
+  <section class="card"><div class="inline"><input id="ts-q" placeholder="@username, account ID or name" autocomplete="off" aria-label="Find a tester"><button class="primary sm" id="ts-find">Search</button><div class="seg" id="ts-st" role="group" aria-label="Show"><button data-s="pending" class="on">Pending</button><button data-s="approved">Approved</button><button data-s="all">All</button></div></div><div class="msg" id="ts-msg"></div>
+    <div class="acc-tbl"><table class="t stack"><thead><tr><th>Account</th><th>APM storage</th><th>Used</th><th>When</th><th></th></tr></thead><tbody id="ts-rows"></tbody></table></div></section></section>
 <!-- ======== Profiles ======== -->
 <section class="page" data-page="profiles" hidden>${head('Profiles', 'Compass profiles: verify people and artists (a green badge in the apps) and change usernames. Founders have a red badge.')}
   ${sec('pf-fd', 'Founders', '<p class="hint" style="margin-top:0">These accounts show the red Founder of Compass badge everywhere (and not the green one). The list is fixed in the server code (FOUNDERS in src/profiles.js), so it cannot be changed here.</p><div id="pf-founders"><span class="faint small">Loading…</span></div>', { sum: 'Read-only' })}
@@ -956,6 +961,37 @@ function sfTemplate() {
 SHOW.store = () => requestAnimationFrame(sfPaint);
 SHOW.sales = () => { if (!salesWeeks) loadSales(); };
 SHOW.accounts = () => {};
+
+/* ---------- Testers: the Tester plan and APM approval ---------- */
+let tsStatus = 'pending';
+function tsRow(t) {
+  const who = t.handle ? '@' + esc(t.handle) : '<span class="faint">no profile</span>', name = t.name ? ' <span class="faint">' + esc(t.name) + '</span>' : '';
+  return '<tr><td data-l="Account">' + who + name + '<br><code>' + esc(t.uid) + '</code></td>'
+    + '<td data-l="APM storage">' + (t.approved ? '<b class="ok">Approved</b>' : '<span class="faint">Pending</span>') + '</td>'
+    + '<td data-l="Used">' + gb(t.bytes) + '</td>'
+    + '<td data-l="When">' + (t.at ? esc(when(t.at)) : '<span class="faint">—</span>') + (t.by ? '<br><span class="faint small">' + esc(t.by) + '</span>' : '') + '</td>'
+    + '<td><button class="sm' + (t.approved ? ' danger' : ' primary') + '" data-ts="' + esc(t.uid) + '" data-ok="' + (t.approved ? '0' : '1') + '">' + (t.approved ? 'Revoke' : 'Approve') + '</button></td></tr>';
+}
+async function tsLoad() {
+  const q = $('#ts-q').value.trim(); msg('#ts-msg', 'Loading…', true);
+  try {
+    const j = await api('/v1/admin/testers?status=' + tsStatus + (q ? '&q=' + encodeURIComponent(q) : ''));
+    msg('#ts-msg', '');
+    $('#ts-mode').textContent = j.mode ? 'On' : 'Off';
+    $('#ts-mode-btn').textContent = j.mode ? 'Switch off' : 'Switch on'; $('#ts-mode-btn').className = 'sm' + (j.mode ? ' danger' : ''); $('#ts-mode-btn').dataset.on = j.mode ? '1' : '0';
+    $('#ts-counts').textContent = fmtN(j.counts.total) + ' tester' + (j.counts.total === 1 ? '' : 's') + ' · ' + fmtN(j.counts.pending) + ' waiting for APM · ' + fmtN(j.counts.approved) + ' approved · ' + j.apmGb + ' GB each';
+    $('#ts-rows').innerHTML = j.testers.length ? j.testers.map(tsRow).join('') : '<tr><td colspan="5" class="faint">' + (q ? 'No tester matches that.' : tsStatus === 'pending' ? 'No testers are waiting for approval.' : 'No testers yet.') + '</td></tr>';
+  } catch (e) { msg('#ts-msg', e.message); }
+}
+SHOW.testers = () => tsLoad();
+$('#ts-refresh').onclick = () => tsLoad();
+$('#ts-find').onclick = () => tsLoad();
+$('#ts-q').addEventListener('keydown', e => { if (e.key === 'Enter') tsLoad(); });
+$$('#ts-st button').forEach(b => b.onclick = () => { tsStatus = b.dataset.s; $$('#ts-st button').forEach(x => x.classList.toggle('on', x === b)); tsLoad(); });
+$('#ts-mode-btn').onclick = async function () { const on = this.dataset.on !== '1'; this.disabled = true; try { await api('/v1/admin/tester-mode', { method: 'POST', body: JSON.stringify({ on }) }); msg('#ts-mode-msg', on ? 'New accounts will get the Tester plan.' : 'New accounts will no longer get the Tester plan.', true); await tsLoad(); } catch (e) { msg('#ts-mode-msg', e.message); } this.disabled = false; };
+$('#ts-rows').addEventListener('click', async e => { const b = e.target.closest('button[data-ts]'); if (!b) return; const uid = b.dataset.ts, ok = b.dataset.ok === '1';
+  if (!ok && !confirm('Revoke APM storage for this tester? Their cloud Content Drawer locks. Nothing they uploaded is deleted.')) return;
+  b.disabled = true; try { await api('/v1/admin/tester', { method: 'POST', body: JSON.stringify({ uid, ok }) }); msg('#ts-msg', ok ? 'Approved. Their APM storage is unlocked.' : 'Revoked.', true); await tsLoad(); } catch (er) { msg('#ts-msg', er.message); b.disabled = false; } });
 /* Cloud storage by account (the overview's Cloud storage used tile opens this) */
 SHOW.storage = async () => { try { const L = (await api('/v1/admin/storage')).accounts, tot = L.reduce((a, x) => a + x.bytes, 0);
     $('#st-sum').textContent = gb(tot) + ' · ' + fmtN(L.length) + ' account' + (L.length === 1 ? '' : 's');

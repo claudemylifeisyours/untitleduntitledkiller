@@ -24,7 +24,7 @@ import { artistsSite } from './artists-site.js'; // Music Store for Artists: /ar
 import { removalsRoute, holdsOf } from './removals.js'; // hide / remove digital albums (042, src/removals.js)
 import { versionsRoute, servedVersions, versionFor, hasVersions, dropSong } from './versions.js'; // song versions (041, src/versions.js)
 import { partnerRoute, ownsRelease } from './partner.js'; // Partners: publish without artist verification, edit your own releases, vinyl (src/partner.js)
-import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, hasPro, enforced, drawerUsage, removeOnce, giveBack } from './cloud.js';
+import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, hasPro, enforced, drawerUsage, removeOnce, giveBack, isTester, apmOk, testerMode, TESTER_APM_GB } from './cloud.js';
 import { mobilePage } from './mobile.js';
 import * as APPICON from './appicon.js';
 import { cloudRoute } from './cloud.js';
@@ -178,6 +178,7 @@ async function route(req, env, ctx) {
   { const ic2 = p.match(/^\/app\/icon-(navy|red)-(180|192|512)\.png$/); if (ic2) { const b = Uint8Array.from(atob(APPICON[ic2[1].toUpperCase() + '_' + ic2[2]]), c => c.charCodeAt(0)); return new Response(b, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } }); } } /* the admin (Releases) icon is navy, the artists site's red */
   { const ic = p.match(/^\/app\/icon-(180|192|512)\.png$/); if (ic) { const b = Uint8Array.from(atob(APPICON['ICON_' + ic[1]]), c => c.charCodeAt(0)); return new Response(b, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } }); } } /* the home-screen icon: the same Compass disc as the Windows app */
   if (p === '/app/manifest.webmanifest') return new Response(JSON.stringify({ name: 'Compass Music Player', short_name: 'Compass', start_url: '/app', display: 'standalone', background_color: '#0b0b0c', theme_color: '#0b0b0c', icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
+  if (p === '/app/admin.webmanifest') return new Response(JSON.stringify({ name: 'Compass Admin', short_name: 'Admin', start_url: '/admin', scope: '/admin', display: 'standalone', background_color: '#0b0b0c', theme_color: '#0b0b0c', icons: [{ src: '/app/icon-navy-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-navy-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
   if (p === '/app' || p === '/app/') { const pane = /^[a-z]{3,12}$/.test(url.searchParams.get('pane') || ''); /* a popped-out page (/app?pane=<page>) is framed by the app itself (its in-app panel): same origin only; the app page stays unframeable */
     return new Response(mobilePage(fbCfg), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...PAGE_HDRS, ...(pane ? { 'content-security-policy': PAGE_HDRS['content-security-policy'].replace("frame-ancestors 'none'", "frame-ancestors 'self'"), 'x-frame-options': 'SAMEORIGIN' } : {}), 'permissions-policy': 'microphone=(self), geolocation=()' /* bh-web-messages: voice messages record on this page only */ } }); }
   { const sm = p.match(/^\/v1\/s\/([A-Za-z0-9_.-]+)$/); if (sm && m === 'GET') { // a signed stream link; supports Range so the player can skip
@@ -358,7 +359,7 @@ async function route(req, env, ctx) {
       const uid = decodeURIComponent(am[1]); if (!uidOk(uid)) return fail(400, 'That account ID looks wrong');
       const toks = (await env.DB.prepare('SELECT t.id, t.release, t.no, t.origin, t.minted, t.redeemed, r.title, r.artist, r.size FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ? ORDER BY t.minted').bind(uid).all()).results;
       const c = await env.DB.prepare('SELECT * FROM cloud_users WHERE uid = ?').bind(uid).first();
-      return json({ uid, tokens: toks, cloud: c ? { plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c, env), note: c.plan_note || '', libraryAt: c.library_at, tier: tierOf(c), drawerSync: drawerSync(c, env), pro: hasPro(c) } : null, enforced: enforced(env), drawer: env.FILES ? await drawerList(env, uid) : { bytes: 0, files: 0, list: [] } });
+      return json({ uid, tokens: toks, cloud: c ? { plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c, env), note: c.plan_note || '', libraryAt: c.library_at, tier: tierOf(c), drawerSync: drawerSync(c, env), pro: hasPro(c), tester: !!c.tester, apmOk: !!c.apm_ok, apmGb: TESTER_APM_GB } : null, enforced: enforced(env), drawer: env.FILES ? await drawerList(env, uid) : { bytes: 0, files: 0, list: [] } });
     } }
     if (p === '/v1/admin/accounts' && m === 'GET') { // every account with a cloud record: plan, space used, last library save (the release site adds names and emails from Firestore)
       const rows = (await env.DB.prepare('SELECT uid, plan, bytes, limit_bytes, trial_start, plan_until, library_at FROM cloud_users ORDER BY COALESCE(library_at, trial_start) DESC LIMIT 5000').all()).results;
@@ -380,6 +381,27 @@ async function route(req, env, ctx) {
     if (p === '/v1/admin/pro' && m === 'POST') {
       if (!uidOk(body.uid)) return fail(400, 'That account ID looks wrong'); if (typeof body.pro !== 'boolean') return fail(400, 'Say pro: true or false');
       await cloudAccount(env, String(body.uid)); await env.DB.prepare('UPDATE cloud_users SET pro = ? WHERE uid = ?').bind(body.pro ? 1 : 0, String(body.uid)).run(); return json({ ok: true, pro: body.pro });
+    }
+    /* Tester plan (owner, 2026-12-09): testers waiting for / holding APM (Content Drawer) storage. The list, plus the tester_mode
+       switch (new accounts get the Tester plan while it is on). Approving a tester unlocks their cloud drawer. */
+    if (p === '/v1/admin/testers' && m === 'GET') {
+      const q = (url.searchParams.get('q') || '').trim().toLowerCase().slice(0, 80), status = url.searchParams.get('status') || '';
+      const rows = (await env.DB.prepare('SELECT c.uid, c.bytes, c.apm_ok, c.apm_at, c.apm_by, c.trial_start, p.handle, p.name FROM cloud_users c LEFT JOIN profiles p ON p.uid = c.uid WHERE c.tester = 1 ORDER BY c.apm_ok ASC, COALESCE(c.apm_at, c.trial_start) DESC LIMIT 2000').all()).results || [];
+      let list = rows.map(r => ({ uid: r.uid, handle: r.handle || '', name: r.name || '', approved: !!r.apm_ok, bytes: r.bytes || 0, at: r.apm_at || null, by: r.apm_by || '', since: r.trial_start || null }));
+      if (status === 'pending') list = list.filter(x => !x.approved); else if (status === 'approved') list = list.filter(x => x.approved);
+      if (q) list = list.filter(x => x.uid.toLowerCase().includes(q) || x.handle.toLowerCase().includes(q) || x.name.toLowerCase().includes(q));
+      return json({ testers: list.slice(0, 500), shown: list.length, mode: await testerMode(env), apmGb: TESTER_APM_GB, counts: { total: rows.length, pending: rows.filter(r => !r.apm_ok).length, approved: rows.filter(r => r.apm_ok).length } });
+    }
+    if (p === '/v1/admin/tester' && m === 'POST') { // approve or revoke a tester's APM storage
+      if (!uidOk(body.uid)) return fail(400, 'That account ID looks wrong'); if (typeof body.ok !== 'boolean') return fail(400, 'Say ok: true or false');
+      await cloudAccount(env, String(body.uid));
+      await env.DB.prepare('UPDATE cloud_users SET apm_ok = ?, apm_at = ?, apm_by = ? WHERE uid = ?').bind(body.ok ? 1 : 0, Date.now(), user.email || null, String(body.uid)).run();
+      return json({ ok: true, approved: body.ok });
+    }
+    if (p === '/v1/admin/tester-mode' && m === 'POST') { // turn the auto-grant of the Tester plan on or off (off at release)
+      if (typeof body.on !== 'boolean') return fail(400, 'Say on: true or false');
+      await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('tester', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(body.on ? '1' : '0').run();
+      return json({ ok: true, mode: body.on });
     }
     /* take down one drawer file (a dr: key) of an account: the file goes, its space comes back. Only drawer files, never the rest of their cloud. */
     if (p === '/v1/admin/drawer/remove' && m === 'POST') {

@@ -8,6 +8,7 @@ Deploys before 2026-12-07 are not listed: see git history and the wrangler dashb
 | Branch | Commit | What | Migrations | Blocked on |
 |---|---|---|---|---|
 | alexis-0.2 | (this commit) | Offline outbox guard: `/v1/cloud/edits` now remembers acked op ids for 10 min (`d.acked` in edits.json) so a resend after a lost response is dropped even once the desktop has acked+removed the op (stops non-idempotent ops — importTrack, newProject/newFolder — doubling). For Gizmo's iOS Edits outbox (offline-first). cloud.js only; no routes, no schema. | none | full regression + owner's deploy go (worker deploys gated during Alexis) |
+| alexis-0.2 | (this commit) | Tester plan (owner Dec 9): `tester_mode` master switch (admin, default off) grants every new account the Tester plan — unlimited track uploads + 50 GB APM (Content Drawer) storage locked until the owner approves the tester in the panel. Existing free/trial accounts backfill on next access. `GET /v1/cloud` gains tester/tracks/apm fields (see docs/ports.md); admin routes `/v1/admin/testers`, `/v1/admin/tester`, `/v1/admin/tester-mode`; new admin panel › Testers page, installable as a phone app (`/app/admin.webmanifest`). cloud.js + index.js + admin.js. Tests: test/testers.mjs. | **048-tester** (adds cloud_users.tester, apm_ok, apm_at, apm_by) | full regression + owner's deploy go. **After deploy: apply migrations-048-tester.sql, then switch tester_mode ON in the panel.** iOS testing is waiting on this. |
 
 ## Deployed
 
