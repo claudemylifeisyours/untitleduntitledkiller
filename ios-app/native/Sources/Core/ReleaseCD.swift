@@ -326,14 +326,27 @@ import UIKit
 
     /// The stage drawn offscreen at 1600 × 1600, as PNG.
     nonisolated private static func render(_ job: PreviewJob) -> Data? {
+        snap(job, px: 1600)?.pngData()
+    }
+    /// The stage drawn offscreen, px × px.
+    nonisolated private static func snap(_ job: PreviewJob, px: CGFloat) -> UIImage? {
         guard let device = MTLCreateSystemDefaultDevice() else { return nil }
         let r = SCNRenderer(device: device, options: nil)
         r.scene = job.stage
         r.pointOfView = job.camera
         r.autoenablesDefaultLighting = false
-        let size = CGSize(width: 1600, height: 1600)
+        let size = CGSize(width: px, height: px)
         let img: UIImage = r.snapshot(atTime: 0, with: size, antialiasingMode: .multisampling4X)
-        return img.pngData()
+        return img
+    }
+    /// A small picture of a case, lit and turned as preview.png: the Cover window's CD and vinyl tiles (owner, Dec 9:
+    /// "true to the CD case or vinyl sleeve model and not just the basic icon").
+    static func thumbnail(_ s: SCNScene, px: CGFloat) async -> UIImage? {
+        guard UIApplication.shared.applicationState != .background, let job = previewStage(s) else { return nil }
+        let t = Task.detached(priority: .userInitiated) { () -> UIImage? in
+            autoreleasepool { () -> UIImage? in ReleaseCD.snap(job, px: px) }
+        }
+        return await t.value
     }
 
     /// CaseView's materials: a print in its own full colour, unlit; plain clear plastic nearly clear, with no shine.

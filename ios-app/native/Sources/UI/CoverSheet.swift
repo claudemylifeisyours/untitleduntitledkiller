@@ -1,4 +1,5 @@
 import SwiftUI
+import SceneKit
 import PhotosUI
 import UIKit
 
@@ -18,6 +19,8 @@ struct CoverSheet: View {
     @State private var placed = false
     @State private var links: [String: URL] = [:]
     @State private var shareImage: UIImage?
+    /// The CD and the vinyl drawn from their models, for the strip.
+    @State private var shots: [Item: UIImage] = [:]
     @State private var askDelete = false
     @State private var picking = false
     @State private var photo: PhotosPickerItem?
@@ -98,6 +101,7 @@ struct CoverSheet: View {
             // open on the cover art (the desktop), or on the CD or the vinyl when the album page shows it
             if !placed { placed = true; sel = L.firstIndex(where: isShown) ?? L.firstIndex(where: isMain) ?? 0 }
             await loadShare()
+            await loadShots()
         }
         .photosPicker(isPresented: $picking, selection: $photo, matching: .images)
         .onChange(of: photo) { _, p in if let p { Task { await pick(p) } } }
@@ -169,11 +173,27 @@ struct CoverSheet: View {
         case .cover(let id, _): Cover(url: links["art:" + id], key: "art:" + id)
         case .store: if case .owned(let o) = ref { Cover(url: lib.coverURL(o)) }
         case .cd, .vinyl:
+            if let img = shots[it] {
+                Image(uiImage: img).resizable().scaledToFit().padding(2)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(t.sel)
+            } else {
             VStack(spacing: 2) {
                 Image(systemName: it == .cd ? "opticaldisc" : "record.circle").font(.system(size: 22, weight: .semibold))
                 Text(it == .cd ? "CD" : "Vinyl").font(.compass(12, .heavy))
             }
             .foregroundStyle(t.ink).frame(maxWidth: .infinity, maxHeight: .infinity).background(t.sel)
+            }
+        }
+    }
+    /// The CD and the vinyl as the album page shows them: the saved model, else the one made from the cover.
+    private func loadShots() async {
+        var art: URL? = col.flatMap { c in c.cover.flatMap { links["art:" + $0] } }
+        if case .owned(let o) = ref { art = lib.coverURL(o) }
+        for (it, f) in [(Item.cd, CaseModels.Fmt.cd), (Item.vinyl, CaseModels.Fmt.vinyl)] where shots[it] == nil {
+            var s: SCNScene? = await CaseModels.shared.scene(ref, f)
+            if s == nil { s = await CaseModels.shared.made(ref, f, art: art) }
+            guard let sc = s else { continue }
+            if let img = await ReleaseCD.thumbnail(sc, px: 192) { shots[it] = img }
         }
     }
 
