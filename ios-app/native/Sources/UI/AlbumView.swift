@@ -98,18 +98,24 @@ struct AlbumView: View {
             VStack(spacing: 0) {
                 HStack {
                     Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42))
-                    Spacer()
-                    if !rows.isEmpty { SearchKey { withAnimation(.spring(duration: 0.3)) { findOpen.toggle(); if !findOpen { find = "" } } } }
-                    if let c = col, isProject(c) {
-                        // Record lives in projects only (owner): never on albums (digital or local) or the Converted folder
-                        // a red dot in an ink ring (as the Record sheet's key), so it reads as a key in light and dark
-                        Button { recording = true } label: {
-                            ZStack { Circle().stroke(t.ink, lineWidth: 2).frame(width: 26, height: 26); Circle().fill(t.danger).frame(width: 16, height: 16) }
-                        }.buttonStyle(.key(42))
-                            .accessibilityLabel("Record")
+                    // the search key turns into a search bar across the top (owner, Dec 9)
+                    if findOpen {
+                        SearchField(text: $find, prompt: "Search songs", cancel: { withAnimation(.spring(duration: 0.3)) { findOpen = false } })
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                    } else {
+                        Spacer()
+                        if !rows.isEmpty { SearchKey { withAnimation(.spring(duration: 0.3)) { findOpen = true } } }
+                        if let c = col, isProject(c) {
+                            // Record lives in projects only (owner): never on albums (digital or local) or the Converted folder
+                            // a red dot in an ink ring (as the Record sheet's key), so it reads as a key in light and dark
+                            Button { recording = true } label: {
+                                ZStack { Circle().stroke(t.ink, lineWidth: 2).frame(width: 26, height: 26); Circle().fill(t.danger).frame(width: 16, height: 16) }
+                            }.buttonStyle(.key(42))
+                                .accessibilityLabel("Record")
+                        }
+                        AlbumMenuButton(ref: ref, big: true)
                     }
-                    AlbumMenuButton(ref: ref, big: true)
-                }.padding(.horizontal, 16)
+                }.padding(.horizontal, 16).frame(minHeight: 42)
 
                 // the real case when the album has one in the cloud (the CD Creator's, or the Store author's); else the flat cover
                 AlbumArt3D(ref: ref, art: art, showSwitch: true).id(refreshed)
@@ -150,11 +156,6 @@ struct AlbumView: View {
                 // Publish is no longer a key here (owner); it is in the project's full menu (⋯, More options)
 
                 // the song list (owner: like the web app and the desktop, and hold a song and slide it to reorder)
-                if findOpen {
-                    SearchField(text: $find, prompt: "Search songs", cancel: { withAnimation(.spring(duration: 0.3)) { findOpen = false } })
-                        .padding(.horizontal, 20).padding(.top, 16)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
                 if find.isEmpty {
                     undoKey
                     songList.padding(.top, 16).dropDestination(for: String.self) { items, _ in dropOnTracklist(items, c: col) } } else {
