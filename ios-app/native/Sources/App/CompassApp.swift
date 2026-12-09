@@ -6,7 +6,6 @@ struct CompassApp: App {
     @StateObject private var auth = Auth.shared
     @StateObject private var themes = ThemeStore.shared
     @StateObject private var library = Library.shared
-    @StateObject private var player = Player.shared
     @StateObject private var offline = Offline.shared
     @StateObject private var mode = AppMode.shared
     @Environment(\.scenePhase) private var phase
@@ -46,7 +45,7 @@ struct CompassApp: App {
             .environment(\.theme, themes.theme)
             .font(.compass(17))
             .modifier(UISizeModifier())
-            .environmentObject(auth).environmentObject(themes).environmentObject(library).environmentObject(player).environmentObject(offline).environmentObject(mode)
+            .environmentObject(auth).environmentObject(themes).environmentObject(library).environmentObject(Player.shared).environmentObject(offline).environmentObject(mode)
             .background(SystemSchemeReader())
             .preferredColorScheme(themes.auto ? nil : (themes.dark ? .dark : .light))
             .tint(themes.theme.accent)

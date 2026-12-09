@@ -10,7 +10,10 @@ struct CDPlayerView: View {
     var openSide: () -> Void
     @Environment(\.theme) private var t
     @EnvironmentObject private var lib: Library
-    @ObservedObject private var p = Player.shared
+    /// Not observed: the page redraws on what it shows (CDPlayerChanges), never on the clock's four ticks a second; the
+    /// clock and the waveform round the disc observe the player themselves.
+    private var p: Player { Player.shared }
+    @State private var rev = 0
     @ObservedObject private var hub = Hub.shared
     /// Playing here, or on the device Compass Connect plays on.
     private var shownPlaying: Bool { hub.remote.map { !$0.state.paused } ?? p.playing }
@@ -29,6 +32,7 @@ struct CDPlayerView: View {
     }
 
     var body: some View {
+        let _ = rev
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
@@ -56,6 +60,7 @@ struct CDPlayerView: View {
         .foregroundStyle(t.ink)
         .background(t.ground.ignoresSafeArea())
         .task(id: ref?.id) { await loadScene() }
+        .modifier(CDPlayerChanges(rev: $rev))
         .onChange(of: p.peaks, initial: true) { _, _ in makeBars() }
         .onChange(of: item?.id) { _, _ in makeBars() }
     }
@@ -74,7 +79,7 @@ struct CDPlayerView: View {
         } else {
             stage
             VStack(spacing: 4) {
-                LCD(text: clock(scrub ?? p.time) + " / " + clock(p.duration), size: 14)
+                CDClock(scrub: scrub)
                 Text(hub.remote?.state.title ?? item?.title ?? "").font(.compass(22, .bold)).lineLimit(2).multilineTextAlignment(.center)
                 Text([item?.album ?? "", item?.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.compass(16)).foregroundStyle(t.ink3).lineLimit(1)
@@ -109,11 +114,7 @@ struct CDPlayerView: View {
                         .padding(.trailing, 44)
                 }
                 if let d = disc {
-                    TimelineView(.animation(minimumInterval: nil, paused: !p.playing && scrub == nil)) { _ in
-                        DiscWave(peaks: discBars,
-                                 played: p.duration > 0 ? (scrub ?? (p.playing ? p.liveTime : p.time)) / p.duration : 0,
-                                 centre: d.c, radius: d.r, ink: t.ink, accent: t.accent)
-                    }
+                    CDDiscWave(bars: discBars, scrub: scrub, centre: d.c, radius: d.r, ink: t.ink, accent: t.accent)
                     .allowsHitTesting(false)
                     .transition(.opacity)
                     // only the band round the disc's open side scrubs; the rest of the case still turns under a finger
@@ -225,6 +226,55 @@ struct CDPlayerView: View {
         if discCache.count >= 6 { discCache.removeAll() }
         discCache[key] = out
         return out
+    }
+}
+
+/// Redraws the CD Player when what it shows changes (the song, play state, waveform, length and keys), never on the
+/// clock. The values arrive before they are set; the page reads the player itself when it redraws.
+private struct CDPlayerChanges: ViewModifier {
+    @Binding var rev: Int
+    func body(content: Content) -> some View {
+        content
+            .onReceive(Player.shared.$index) { _ in rev &+= 1 }
+            .onReceive(Player.shared.$queue) { _ in rev &+= 1 }
+            .onReceive(Player.shared.$playing) { _ in rev &+= 1 }
+            .onReceive(Player.shared.$waiting) { _ in rev &+= 1 }
+            .onReceive(Player.shared.$error) { _ in rev &+= 1 }
+            .onReceive(Player.shared.$shuffle) { _ in rev &+= 1 }
+            .onReceive(Player.shared.$repeatMode) { _ in rev &+= 1 }
+            .onReceive(Player.shared.$peaks) { _ in rev &+= 1 }
+            .onReceive(Player.shared.$duration) { _ in rev &+= 1 }
+    }
+}
+
+/// The CD Player's clock: the only text that follows the player's ticks.
+private struct CDClock: View {
+    var scrub: Double?
+    @ObservedObject private var p = Player.shared
+    var body: some View {
+        let now: Double = scrub ?? p.time
+        LCD(text: clock(now) + " / " + clock(p.duration), size: 14)
+    }
+}
+
+/// The waveform round the disc, redrawn every frame while it plays or is scrubbed.
+private struct CDDiscWave: View {
+    var bars: [Float]
+    var scrub: Double?
+    var centre: CGPoint
+    var radius: CGFloat
+    var ink: Color
+    var accent: Color
+    @ObservedObject private var p = Player.shared
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: !p.playing && scrub == nil)) { _ in
+            DiscWave(peaks: bars, played: played(), centre: centre, radius: radius, ink: ink, accent: accent)
+        }
+    }
+    private func played() -> Double {
+        guard p.duration > 0 else { return 0 }
+        let now: Double = scrub ?? (p.playing ? p.liveTime : p.time)
+        return now / p.duration
     }
 }
 
