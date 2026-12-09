@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import UIKit
 
 /// One song in an album or project page's list, as on the phone web app and the desktop: the number, the title (with its
@@ -38,6 +39,14 @@ struct TrackList: View {
     var onDropAway: ((String, CGPoint) -> Bool)? = nil
     /// A song held (true) or let go: the page lifts this list over the others while it is dragged.
     var onHold: ((Bool) -> Void)? = nil
+    /// A held song moved (owner, Dec 9: drag between discs): the page hears where the finger is, in global points, and the
+    /// song's height, and answers true while letting go there would move the song to another disc.
+    var onCarry: ((CGPoint, CGFloat) -> Bool)? = nil
+    /// A song from another disc's list, carried over this one (incoming): the songs here make room for it as they do for
+    /// one of their own, and onGap hears the place the gap opened at, where it lands when let go.
+    var carry: SongCarry = .idle
+    var incoming = false
+    var onGap: ((Int?) -> Void)? = nil
     @Environment(\.theme) private var t
     @State private var listFrame: CGRect = .zero
 
@@ -51,6 +60,13 @@ struct TrackList: View {
     @State private var moved = false
     /// A share key under the finger: the row does not lift for a drag, the key's hold exports (owner, Dec 9).
     @State private var shareDown: String?
+    /// The held song is over another disc: it gives up its place here, so this disc closes up while that one opens a gap.
+    @State private var outside = false
+    /// A song let go over another disc: hidden here (no flying back to its old place) until it has left this list.
+    @State private var sent: String?
+    /// The gap opened for a song carried over from another disc: before this place in the list, and how tall.
+    @State private var gapAt: Int?
+    @State private var gapH: CGFloat = 60
 
     private let space = "tracklist"
     private var order: [String] { live ?? lines.map(\.id) }
@@ -62,12 +78,20 @@ struct TrackList: View {
             ForEach(Array(order.enumerated()), id: \.element) { i, id in
                 if let l = map[id] {
                     let on = held == id
+                    let shut: Bool = (on && outside) || sent == id
+                    let tall: CGFloat? = shut ? 0 : nil
+                    let gap: CGFloat = incoming && gapAt == i ? gapH : 0
                     row(l, n: (live == nil || !canReorder) ? l.n : i + 1) // a held search hit keeps its own number
                         .background { if lit == id { LitRow() } }
                         .id(id) // the instrumental tag scrolls here
-                        // each row's place, measured once when a song is lifted (as ReorderGrid), not on every scroll frame
-                        .background { if held != nil && slots.isEmpty { GeometryReader { g in Color.clear.preference(key: TrackFramesKey.self, value: [id: g.frame(in: .named(space))]) } } }
+                        // each row's place, measured once when a song is lifted (as ReorderGrid), not on every scroll frame;
+                        // also when a song from another disc comes over this list, before any gap opens
+                        .background { if (held != nil || incoming) && slots.isEmpty { GeometryReader { g in Color.clear.preference(key: TrackFramesKey.self, value: [id: g.frame(in: .named(space))]) } } }
                         .background(on ? t.panel : Color.clear)
+                        // over another disc the held song takes no room here (it is still drawn under the finger, from
+                        // the top of its place, so it follows the finger as before)
+                        .frame(height: tall, alignment: .top)
+                        .opacity(sent == id ? 0 : 1)
                         .scaleEffect(on ? 1.03 : 1)
                         .shadow(color: .black.opacity(on ? 0.25 : 0), radius: on ? 10 : 0, y: on ? 4 : 0)
                         .offset(y: on ? offset(id) : 0)
@@ -89,29 +113,39 @@ struct TrackList: View {
                                 if p != .zero, let f = slot(of: id) { grabDY = p.y - f.midY }
                             case .changed:
                                 guard held == id else { return }
-                                if start == nil { start = p }
-                                if grabDY == nil, let f = slot(of: id) { grabDY = p.y - f.midY }
-                                if let s0 = start, hypot(p.x - s0.x, p.y - s0.y) > 10 { moved = true }
-                                finger = p
-                                if moved && canReorder { hover(p.y) }
+                                follow(p)
                             default: drop()
                             }
                         }
+                        .padding(.top, gap)
                 }
             }
         }
+        .padding(.bottom, tailGap) // the gap after the last song
         .coordinateSpace(name: space)
         // the list's place on screen, taken when a song is lifted (the page cannot scroll while one is held)
-        .background { if held != nil { GeometryReader { g in Color.clear.onAppear { listFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in listFrame = f } } } }
+        .background { if held != nil || incoming { GeometryReader { g in Color.clear.onAppear { placed(g.frame(in: .global)) }.onChange(of: g.frame(in: .global)) { _, f in placed(f) } } } }
         .onPreferenceChange(TrackFramesKey.self) { f in
             frames = f
-            guard held != nil, slots.isEmpty, !f.isEmpty else { return }
+            guard held != nil || incoming, slots.isEmpty, !f.isEmpty else { return }
             var s: [Int: CGRect] = [:]
             for (i, id) in order.enumerated() { if let r = f[id] { s[i] = r } }
             slots = s
         }
+        .onReceive(carry.$point) { p in aim(p) }
+        // the places of a list a song was carried over are known: its gap opens at once, even if the finger is still
+        .onChange(of: slots.isEmpty) { _, none in if !none && held == nil { aim(carry.point) } }
+        // the carried song left this list (another disc, or let go back home): its gap closes
+        .onChange(of: incoming) { _, now in
+            guard !now else { return }
+            gapAt = nil
+            if held == nil { slots = [:]; listFrame = .zero }
+        }
         .onDisappear { if held != nil { drop() } }
-        .onChange(of: lines.map(\.id)) { _, _ in if held == nil { live = nil } }
+        .onChange(of: lines.map(\.id)) { _, _ in
+            if held == nil { live = nil }
+            sent = nil
+        }
     }
 
     private func row(_ l: TrackLine, n: Int) -> some View {
@@ -170,6 +204,41 @@ struct TrackList: View {
         onReorder(o)
         Task { @MainActor in try? await Task.sleep(for: .seconds(3)); if held == nil { live = nil } }
     }
+    /// The held song follows the finger. Over its own list the others move out of its way; over another disc (onCarry) it
+    /// gives up its place here and that disc makes room for it instead (owner, Dec 9).
+    private func follow(_ p: CGPoint) {
+        guard let h = held else { return }
+        if start == nil { start = p }
+        if grabDY == nil, let f = slot(of: h) { grabDY = p.y - f.midY }
+        if let s0 = start, hypot(p.x - s0.x, p.y - s0.y) > 10 { moved = true }
+        finger = p
+        guard moved else { return }
+        if let onCarry {
+            let g = CGPoint(x: listFrame.minX + p.x, y: listFrame.minY + p.y)
+            let tall: CGFloat = slot(of: h)?.height ?? 60
+            let away = onCarry(g, tall)
+            if away != outside { withAnimation(.spring(duration: 0.25, bounce: 0.12)) { outside = away } }
+        }
+        if canReorder && !outside { hover(p.y) }
+    }
+    private var tailGap: CGFloat { incoming && gapAt == order.count ? gapH : 0 }
+    private func placed(_ f: CGRect) {
+        listFrame = f
+        if incoming && held == nil { aim(carry.point) }
+    }
+    /// A song from another disc over this list: a gap opens where it would land and the songs below slide down to make
+    /// room, as they do for a song of this list, with a tick each time the gap moves (owner, Dec 9: "add collision
+    /// between tracks"). The places are those measured before the gap opened, so the gap never chases itself.
+    private func aim(_ p: CGPoint?) {
+        guard incoming, held == nil, let p, !slots.isEmpty, listFrame != .zero else { return }
+        let y: CGFloat = p.y - listFrame.minY
+        let g: Int = slots.values.filter { $0.midY < y }.count
+        guard g != gapAt else { return }
+        if gapAt != nil { Haptic.tick() } // the first gap comes with the page's haptic for reaching this disc
+        gapH = carry.height
+        withAnimation(.spring(duration: 0.25, bounce: 0.12)) { gapAt = g }
+        onGap?(g)
+    }
     /// Over another song's place: the held song takes it and the rest move along, with a tick.
     private func hover(_ y: CGFloat) {
         guard let h = held, var o = live, let from = o.firstIndex(of: h) else { return }
@@ -180,14 +249,21 @@ struct TrackList: View {
     }
     private func drop() {
         guard let h = held else { return }
-        let o = live, still = !moved
+        let o = live, still = !moved, over = moved && outside
         Haptic.tap()
-        withAnimation(.spring(duration: 0.28, bounce: 0.15)) { held = nil; grabDY = nil }
-        let away = moved && !slots.values.contains { $0.minY - 8 <= finger.y && finger.y < $0.maxY + 8 }
+        withAnimation(.spring(duration: 0.28, bounce: 0.15)) { held = nil; grabDY = nil; outside = false }
         dragging = false; start = nil; moved = false; slots = [:]
+        // let go over another disc: the song goes to that disc, at the gap it opened there, and this list keeps its order.
+        // Asked before onHold(false), while the page still knows the disc and the gap.
+        let at = CGPoint(x: listFrame.minX + finger.x, y: listFrame.minY + finger.y)
+        let gone: Bool = over && (onDropAway?(h, at) ?? false)
+        if gone { sent = h }
         onHold?(false)
-        // let go over another disc: the song goes to that disc, and this list keeps its order
-        if away, let onDropAway, onDropAway(h, CGPoint(x: listFrame.minX + finger.x, y: listFrame.minY + finger.y)) { live = nil; return }
+        if gone {
+            live = nil
+            Task { @MainActor in try? await Task.sleep(for: .seconds(3)); sent = nil } // the move did not take: it shows again
+            return
+        }
         if let o, o != lines.map(\.id) {
             onReorder(o) // the new order stays shown until the list comes back in it (or 3 s, if the change didn't take)
             Task { @MainActor in try? await Task.sleep(for: .seconds(3)); if held == nil { live = nil } }
@@ -196,6 +272,17 @@ struct TrackList: View {
         live = nil
         if still, let k = lines.firstIndex(where: { $0.id == h }) { onMenu(k) }
     }
+}
+
+/// A song carried from one disc's list over another's (owner, Dec 9): where the finger is, in global points, while it
+/// is over another disc, and the song's height, the gap that disc opens. AlbumView keeps it in @State without observing
+/// it and the lists listen with onReceive (as PlayerPull), so a move of the finger never redraws the whole page.
+final class SongCarry: ObservableObject {
+    /// For lists that never take a song from another disc.
+    static let idle = SongCarry()
+    @Published var point: CGPoint?
+    /// Not published: read when the gap opens.
+    var height: CGFloat = 60
 }
 
 /// The desktop's hl-new: an accent edge and a soft pulse (no pulse with Reduce Motion).

@@ -17,6 +17,11 @@ struct AlbumView: View {
     /// Each disc's place on screen, and the disc a song is being dragged from (owner, Dec 8: drag songs between discs).
     @State private var discFrames: [String: CGRect] = [:]
     @State private var dragDisc: String?
+    /// A song dragged over another disc (owner, Dec 9): that disc (its heading lights up), and the place in its list where
+    /// the gap opened, which is where the song lands. The finger's place goes through carry, which only the lists hear.
+    @State private var songOver: String?
+    @State private var songAt: Int?
+    @State private var carry = SongCarry()
     @State private var refreshed = 0
     @State private var menuFor: Track?
     @State private var demoMore = false
@@ -398,6 +403,7 @@ struct AlbumView: View {
                         if part.isEmpty {
                             Text("No songs on this disc. Drag songs here, or move them from their ⋯ menu.").font(.compass(14)).foregroundStyle(t.ink3)
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 8)
+                                .background(RoundedRectangle(cornerRadius: 12).fill(t.accent.opacity(songOver == d.id ? 0.12 : 0)).padding(.horizontal, 8))
                         } else {
                             list(part, queue: d.solo == true ? part : playRows, renumber: true, c: c, disc: d.id)
                         }
@@ -410,6 +416,8 @@ struct AlbumView: View {
                 if canEditDiscs { addDiscKey(c) }
             }
             .onPreferenceChange(DiscFramesKey.self) { f in if !f.isEmpty { discFrames = f } }
+            // a song let go over another disc has landed there: its gap closes as the song takes that place
+            .onChange(of: c.discOf) { _, _ in if dragDisc == nil { songOver = nil; songAt = nil } }
         } else {
             VStack(spacing: 12) {
                 list(rows, queue: rows, renumber: false, c: col)
@@ -422,15 +430,18 @@ struct AlbumView: View {
     private func list(_ part: [Row], queue: [Row], renumber: Bool, c: Col?, disc: String? = nil) -> some View {
         var away: ((String, CGPoint) -> Bool)? = nil
         var hold: ((Bool) -> Void)? = nil
+        var follow: ((CGPoint, CGFloat) -> Bool)? = nil
+        var gap: ((Int?) -> Void)? = nil
         if let disc, let c, canEditDiscs {
-            // a song let go over another disc goes to that disc (moveTrackDisc, as its ⋯ menu does)
-            away = { id, p in
-                guard let to = discFrames.first(where: { $0.key != disc && $0.value.insetBy(dx: -40, dy: 0).contains(p) })?.key else { return false }
-                Task { await lib.apply(["op": "moveTrackDisc", "colId": c.id, "trackId": id, "discId": to]) }
-                return true
+            away = { id, _ in dropOnDisc(id, c: c) }
+            hold = { on in
+                dragDisc = on ? disc : nil
+                if on { songOver = nil; songAt = nil } else { carry.point = nil }
             }
-            hold = { on in dragDisc = on ? disc : nil }
+            follow = { p, tall in overDisc(p, tall, from: disc) }
+            gap = { g in if songAt != g { songAt = g } }
         }
+        let incoming: Bool = disc != nil && songOver == disc
         return TrackList(lines: part.enumerated().map { i, r in
                       TrackLine(id: r.id, n: renumber ? i + 1 : r.n, title: r.title,
                                 artist: r.track.map { $0.artist.isEmpty ? artist : $0.artist } ?? artist,
@@ -462,7 +473,52 @@ struct AlbumView: View {
                   shareTrack: { i in part[i].track },
                   lit: lit,
                   onDropAway: away,
-                  onHold: hold)
+                  onHold: hold,
+                  onCarry: follow,
+                  carry: carry,
+                  incoming: incoming,
+                  onGap: gap)
+    }
+
+    /// A held song moved (owner, Dec 9: "a haptic indicator that u reached the drag and drop threshold and can release"):
+    /// over another disc, that disc's heading lights up and its songs open a gap under the finger, with one haptic as the
+    /// finger crosses into it and a lighter one if it crosses back, so you feel when letting go will move the song.
+    /// Answers true while it is over another disc.
+    private func overDisc(_ p: CGPoint, _ tall: CGFloat, from disc: String) -> Bool {
+        let to: String? = discFrames.first(where: { $0.key != disc && $0.value.insetBy(dx: -40, dy: 0).contains(p) })?.key
+        if to != songOver {
+            if to != nil { Haptic.hold() } else { Haptic.tap() }
+            withAnimation(.easeOut(duration: 0.18)) { songOver = to; songAt = nil }
+        }
+        carry.height = tall
+        let q: CGPoint? = to == nil ? nil : p
+        if carry.point != q { carry.point = q }
+        return to != nil
+    }
+
+    /// A song let go over another disc goes to that disc (moveTrackDisc, as its ⋯ menu does), at the gap it opened there
+    /// (owner, Dec 9): a reorder of the project's one order puts it before the song below the gap, or after that disc's
+    /// last song. The gap stays open until the song lands in it (discOf changes), or two seconds if the move did not take.
+    private func dropOnDisc(_ id: String, c: Col) -> Bool {
+        guard let to = songOver else { return false }
+        let there: [String] = rows.filter { $0.id != id && c.discId(of: $0.id) == to }.map(\.id)
+        let move: [String: Any] = ["op": "moveTrackDisc", "colId": c.id, "trackId": id, "discId": to]
+        var full: [String] = c.tracks.filter { $0 != id }
+        var at: Int? = nil
+        if let g = songAt, g < there.count {
+            at = full.firstIndex(of: there[g])
+        } else if let last = there.last, let k = full.firstIndex(of: last) {
+            at = k + 1
+        }
+        if let at, c.tracks.contains(id) { full.insert(id, at: at) } else { full = c.tracks }
+        let order: [String: Any] = ["op": "reorder", "colId": c.id, "order": full]
+        let ops: [[String: Any]] = full != c.tracks ? [move, order] : [move]
+        Task { await lib.apply(ops) }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            if dragDisc == nil { songOver = nil; songAt = nil }
+        }
+        return true
     }
 
     @ViewBuilder private var undoKey: some View {
@@ -521,7 +577,7 @@ struct AlbumView: View {
         .accessibilityAddTraits(.isButton).accessibilityLabel("Play \(c.discLabel(d))")
         // owner, Dec 7: hold a disc and drag it onto another disc to reorder the discs, as songs are dragged. Sent as Move
         // disc up/down steps (moveDisc), which the desktop, the web and the server already know. Its songs stay on it.
-        .background(RoundedRectangle(cornerRadius: 12).fill(t.accent.opacity(discOver == d.id ? 0.18 : 0)))
+        .background(RoundedRectangle(cornerRadius: 12).fill(t.accent.opacity(discOver == d.id || songOver == d.id ? 0.18 : 0)))
         .modifier(DiscDrag(on: canEditDiscs && D.count > 1, id: d.id, label: c.discLabel(d), over: $discOver) { from in
             guard let i = D.firstIndex(where: { $0.id == from }), i != k else { return }
             let ops = (0..<abs(k - i)).map { _ in ["op": "moveDisc", "colId": c.id, "discId": from, "dir": k > i ? 1 : -1] as [String: Any] }
