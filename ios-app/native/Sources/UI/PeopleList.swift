@@ -28,7 +28,7 @@ struct PeopleList: View {
             guard let h = d["handle"] as? String, !h.isEmpty else { return nil }
             handle = h
             name = (d["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? h
-            avatar = (d["avatar"] as? String).flatMap { URL(string: $0) }
+            avatar = feedURL(d["avatar"] as? String) // the worker sends "/v1/pub/avatars/…": a path on the Compass server
             // the worker sends "ok"/"pending"; an older answer may send true/false
             if let s = d["following"] as? String { following = s } else if let b = d["following"] as? Bool, b { following = "ok" } else { following = nil }
             followsYou = d["followsYou"] as? Bool ?? false
