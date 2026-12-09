@@ -431,7 +431,7 @@ struct QueueSheet: View {
                 ForEach(Array(p.queue.enumerated()), id: \.offset) { i, q in
                     Button { p.jump(to: i) } label: {
                         HStack(spacing: 12) {
-                            Cover(url: q.art).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6))
+                            Cover(url: q.art, px: CoverCache.small).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(q.title).font(.compass(16, .bold)).foregroundStyle(i == p.index ? t.ink : t.ink2).lineLimit(2)
                                 Text(q.artist).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(1)

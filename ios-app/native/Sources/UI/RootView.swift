@@ -453,7 +453,7 @@ struct MiniPlayer: View {
         HStack(spacing: 12) {
             Button { p.toggle() } label: {
                 ZStack {
-                    Cover(url: p.current?.art)
+                    Cover(url: p.current?.art, px: CoverCache.small)
                     // a song with no cover of its own (a loose song): the Compass disc (owner)
                     if p.current?.art == nil { ZStack { t.panel2; LogoDisc(color: t.ink2).padding(11) } }
                     // the key sits on the art itself, no dark wash (owner): white with a shadow so it reads on any cover
@@ -657,6 +657,8 @@ struct Cover: View {
     var key: String? = nil
     /// Nothing behind while it loads (a profile picture over its initial), instead of the grey square.
     var clearWhileLoading = false
+    /// The pixels the picture is decoded at: CoverCache.small for covers drawn 100 points or less (lists, the island).
+    var px: Int = CoverCache.full
     @Environment(\.theme) private var t
     /// The picture shown and the key it belongs to: a new song's cover never borrows the last one's picture
     /// (owner, Dec 8: the player showed Movie (Deluxe)'s cover while Power Of The Dollar played).
@@ -674,16 +676,22 @@ struct Cover: View {
             // no key for a moment (the library reloading, a link being refreshed): keep the picture already shown
             // (owner, Dec 7: an album page's cover turned into a grey square)
             guard let k = cacheKey else { return }
-            if let i = CoverCache.shared.memory(k) { img = (k, i); return }
-            if let i = await CoverCache.shared.disk(k) { img = (k, i); return }
-            guard let u = url, let i = await CoverCache.shared.fetch(u, key: k) else { return }
+            if let i = cached(k) { img = (k, i); return }
+            if let i = await CoverCache.shared.disk(k, size: px) { img = (k, i); return }
+            guard let u = url, let i = await CoverCache.shared.fetch(u, key: k, size: px) else { return }
             withAnimation(.easeOut(duration: 0.2)) { img = (k, i) }
         }
     }
     /// No key for a moment (a link being refreshed): the last picture stays; otherwise only this key's picture.
     private var shown: UIImage? {
         guard let k = cacheKey else { return img?.pic }
-        return CoverCache.shared.memory(k) ?? (img?.key == k ? img?.pic : nil)
+        return cached(k) ?? (img?.key == k ? img?.pic : nil)
+    }
+    /// This size's picture in memory, or the full one when it is there already (no second decode for a small cover).
+    private func cached(_ k: String) -> UIImage? {
+        if let i = CoverCache.shared.memory(k, size: px) { return i }
+        if px == CoverCache.full { return nil }
+        return CoverCache.shared.memory(k)
     }
 }
 
@@ -694,7 +702,23 @@ final class CoverCache: @unchecked Sendable {
     private let dir: URL = {
         return KeptDir.url("covers")
     }()
-    init() { mem.countLimit = 400 }
+    /// The pixels a cover is decoded at for the player and album pages, and for lists, grids and the island.
+    static let full: Int = 900
+    static let small: Int = 300
+    /// Up to 150 MB of decoded covers (a 900-pixel cover is about 3 MB); the oldest are let go first.
+    init() { mem.countLimit = 400; mem.totalCostLimit = 150 * 1024 * 1024 }
+    /// The memory key of a cover decoded at `size` pixels: the full size keeps the plain key.
+    static func memKey(_ k: String, _ size: Int) -> String {
+        if size == CoverCache.full { return k }
+        return k + "|" + String(size) + "px"
+    }
+    /// Kept in memory at its decoded size in bytes, so the limit above counts real memory.
+    private func keep(_ i: UIImage, _ key: String) {
+        let w: Int = Int(i.size.width * i.scale)
+        let h: Int = Int(i.size.height * i.scale)
+        let cost: Int = w * h * 4
+        mem.setObject(i, forKey: key as NSString, cost: cost)
+    }
     static func key(_ u: URL) -> String {
         if u.isFileURL { return u.path }
         if let k = signedFile(u) { return k }
@@ -721,11 +745,11 @@ final class CoverCache: @unchecked Sendable {
     /// A hash that stays the same between launches (String.hashValue does not).
     static func fnv(_ s: String) -> UInt64 { s.utf8.reduce(14695981039346656037) { ($0 ^ UInt64($1)) &* 1099511628211 } }
     /// Covers are drawn at most about 600 points wide, so a big picture is shrunk once instead of decoded in full on
-    /// every scroll (owner: scrolling stalled while full-size covers loaded).
-    static func thumb(_ d: Data) -> UIImage? {
+    /// every scroll (owner: scrolling stalled while full-size covers loaded). Small covers ask for fewer pixels.
+    static func thumb(_ d: Data, size: Int = CoverCache.full) -> UIImage? {
         guard let src = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
         let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-                                  kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: 900]
+                                  kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: size]
         return CGImageSourceCreateThumbnailAtIndex(src, 0, o as CFDictionary).map { UIImage(cgImage: $0) }
     }
     /// A cover on the Compass server goes with the sign-in: an unlisted release's cover opens only for its owners
@@ -737,34 +761,41 @@ final class CoverCache: @unchecked Sendable {
         }
         return r
     }
-    func memory(_ k: String) -> UIImage? { mem.object(forKey: k as NSString) }
+    func memory(_ k: String, size: Int = CoverCache.full) -> UIImage? { mem.object(forKey: Self.memKey(k, size) as NSString) }
     /// Settings › Storage: empty the covers kept on disk (those on screen stay in memory; the rest are fetched again).
     func clearDisk() {
         for f in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
     }
-    func disk(_ k: String) async -> UIImage? {
+    /// The cover kept on disk (always the full size), decoded at `size` pixels.
+    func disk(_ k: String, size: Int = CoverCache.full) async -> UIImage? {
         let f = file(k)
+        let px: Int = size
         let i: UIImage? = await Task.detached(priority: .userInitiated) {
             guard let d = try? Data(contentsOf: f) else { return nil }
-            return CoverCache.thumb(d)
+            return CoverCache.thumb(d, size: px)
         }.value
-        if let i { mem.setObject(i, forKey: k as NSString) }
+        if let i { keep(i, Self.memKey(k, size)) }
         return i
     }
-    func fetch(_ u: URL, key k: String) async -> UIImage? {
+    /// Fetched and kept on disk at the full size; given back (and kept in memory) at `size` pixels.
+    func fetch(_ u: URL, key k: String, size: Int = CoverCache.full) async -> UIImage? {
         let data: Data?
         if u.isFileURL { data = try? Data(contentsOf: u) }
         else if let (d, r) = try? await URLSession.shared.data(for: await Self.request(u)), (r as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true { data = d }
         else { data = nil }
         guard let d = data else { return nil }
         let f = u.isFileURL ? nil : file(k)
-        // shrink and write off the main thread; the small copy is what is kept on disk
-        let i: UIImage? = await Task.detached(priority: .userInitiated) {
-            guard let i = CoverCache.thumb(d) else { return nil }
-            if let f, let j = i.jpegData(compressionQuality: 0.85) { try? j.write(to: f, options: .atomic) }
-            return i
+        let px: Int = size
+        // shrink and write off the main thread; the shrunk full-size copy is what is kept on disk
+        let i: UIImage? = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            let isFull: Bool = px == CoverCache.full
+            if f == nil && !isFull { return CoverCache.thumb(d, size: px) }
+            guard let big = CoverCache.thumb(d) else { return nil }
+            if let f, let j = big.jpegData(compressionQuality: 0.85) { try? j.write(to: f, options: .atomic) }
+            if isFull { return big }
+            return CoverCache.thumb(d, size: px) ?? big
         }.value
-        if let i { mem.setObject(i, forKey: k as NSString) }
+        if let i { keep(i, Self.memKey(k, size)) }
         return i
     }
 }
