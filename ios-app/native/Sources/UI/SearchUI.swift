@@ -51,6 +51,8 @@ struct SearchField: View {
                 }
             }
             .padding(.horizontal, 14).frame(height: 42).modifier(Slot())
+            // what shows through is blurred inside the bubble only, so the words read over any cover (owner, Dec 9)
+            .background(.thinMaterial, in: Capsule())
             if let cancel {
                 Button("Cancel") { text = ""; cancel() }.font(.compass(16, .bold)).foregroundStyle(t.ink2).buttonStyle(.plain)
             }
