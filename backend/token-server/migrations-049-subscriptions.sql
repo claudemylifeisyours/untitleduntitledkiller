@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS plan_orders (
   created_at    INTEGER NOT NULL,
   note          TEXT
 );
-CREATE UNIQUE INDEX IF NOT EXISTS plan_orders_session ON plan_orders (stripe_session) WHERE stripe_session IS NOT NULL;
+-- Non-partial so ON CONFLICT(stripe_session) can target it; SQLite keeps NULLs distinct, so Apple rows (no Stripe session) still coexist.
+CREATE UNIQUE INDEX IF NOT EXISTS plan_orders_session ON plan_orders (stripe_session);
 CREATE INDEX IF NOT EXISTS plan_orders_uid ON plan_orders (uid);
 CREATE INDEX IF NOT EXISTS plan_orders_month ON plan_orders (created_at);
 CREATE INDEX IF NOT EXISTS plan_orders_sub ON plan_orders (stripe_sub) WHERE stripe_sub IS NOT NULL;
