@@ -3,8 +3,8 @@ import SceneKit
 import UIKit
 
 /// First Flight, native: a SceneKit view at the screen's full resolution with 2x multisampling at up to 120 frames a
-/// second while a game runs (nothing is drawn behind the start and score cards), the console-style touch controls over
-/// it, and the HUD. Opened from Compass Station.
+/// second while a game runs (60 behind the start and score cards, where the city turns slowly), the console-style touch
+/// controls over it, and the HUD. Opened from Compass Station.
 struct FirstFlightView: UIViewRepresentable {
     func makeUIView(context: Context) -> FFGameView { FFGameView() }
     func updateUIView(_ v: FFGameView, context: Context) {}
@@ -45,8 +45,8 @@ final class FFGameView: UIView {
             "Fly over the island city, take on the rival, robot squads, alien raiders and dragons.",
             "Left thumb: move (push all the way to sprint, tap twice and hold for super speed). Right side: drag to look, tap an enemy to lock on.",
             "Jump (twice to take off), Hit (tap for a combo, hold to charge), Dodge (hold to guard), Grab and Throw. In the air, Jump comes down to land; twice slams down.",
-            "Controllers work too: A jump, X hit, B dodge, Y grab, L1 fly, R1 lock, L2 sprint, R2 super speed."], button: "Begin") { [weak self] in self?.setRendering(true); self?.game?.start() }
-        overCard.setup(title: "Final Score", lines: [], button: "Fly Again") { [weak self] in self?.setRendering(true); self?.game?.start() }
+            "Controllers work too: A jump, X hit, B dodge, Y grab, L1 fly, R1 lock, L2 sprint, R2 super speed."], button: "Begin") { [weak self] in self?.setFast(true); self?.game?.start() }
+        overCard.setup(title: "Final Score", lines: [], button: "Fly Again") { [weak self] in self?.setFast(true); self?.game?.start() }
         addSubview(startCard); addSubview(overCard)
         startCard.isHidden = true; overCard.isHidden = true; controls.isHidden = true; hudView.isHidden = true
         [hLight, hMed, hHeavy].forEach { $0.prepare() }
@@ -70,10 +70,10 @@ final class FFGameView: UIView {
         startCard.isHidden = false
     }
 
-    /// The game draws (and runs) only while it is played or Samson is falling; behind the start and score cards it stops.
-    private func setRendering(_ on: Bool) {
-        if scn.rendersContinuously != on { scn.rendersContinuously = on }
-        if scn.isPlaying != on { scn.isPlaying = on }
+    /// 120 frames a second while it is played or Samson is falling; 60 behind the start and score cards.
+    private func setFast(_ on: Bool) {
+        let fps = on ? 120 : 60
+        if scn.preferredFramesPerSecond != fps { scn.preferredFramesPerSecond = fps }
     }
 
     override func layoutSubviews() {
@@ -92,7 +92,7 @@ final class FFGameView: UIView {
                 overCard.setScore(h.score, best: h.best, stats: [("Buildings broken", h.stats.0), ("Dragons", h.stats.1), ("Car hits", h.stats.2), ("Rivals", h.stats.3)])
             }
             controls.isHidden = !playing; hudView.isHidden = !(playing || h.state == "dying")
-            setRendering(playing || h.state == "dying")
+            setFast(playing || h.state == "dying")
             if !playing { controls.reset() }
         }
         hudView.apply(h)
