@@ -63,6 +63,7 @@ struct ShareLinkSheet: View {
     /// Export (owner, Dec 8): the songs' own files, as they are, handed to iOS's share window.
     @State private var exportBusy: String?
     @State private var exportFiles: [URL] = []
+    @State private var exportJob: Task<Void, Never>?
     @State private var exportOpen = false
     @State private var coverImg: UIImage?             // the cover on the link's card in Messages
     @State private var posting = false                // Post to feed (owner, Dec 8)
@@ -127,7 +128,7 @@ struct ShareLinkSheet: View {
         .task { await startMessages() }
         .task { await loadFriends() }
         .task(id: query) { await searchPeople() }
-        .onDisappear { if storeOwned { store.stop() } }
+        .onDisappear { exportJob?.cancel(); exportJob = nil; if storeOwned { store.stop() } }
         .sheet(item: $sending) { u in ShareSheet(items: [LinkCard(url: u, title: info.map { $0.title + ($0.artist.isEmpty ? "" : " · " + $0.artist) } ?? "", image: coverImg)]) }
         .sheet(isPresented: $posting) { FeedComposer(onPosted: { _ in toast("Posted to your feed.") }, draftCol: info?.col, draftText: feedDraft).compassSheet() }
         .sheet(isPresented: $exportOpen, onDismiss: { dropExports() }) { ShareSheet(items: exportFiles, done: { dropExports() }) }
@@ -684,15 +685,21 @@ struct ShareLinkSheet: View {
         Task { try? await Task.sleep(for: .seconds(2)); withAnimation { if note == m { note = nil } } }
     }
     private func exportAll(_ I: Info) {
-        Task {
+        exportJob?.cancel()
+        exportJob = Task {
             var out: [URL] = []
             for (n, i) in I.items.enumerated() {
                 exportBusy = I.items.count == 1 ? "Preparing the file…" : "Preparing \(n + 1) of \(I.items.count)…"
-                guard let tr = lib.track(i.id), let u = await FileExport.song(tr) else {
+                let tr = lib.track(i.id)
+                var u: URL? = nil
+                if let tr { u = await FileExport.song(tr) }
+                if let u { out.append(u) }
+                // the sheet closed meanwhile: nothing will show these files, so delete them
+                if Task.isCancelled { out.forEach(FileExport.discard); exportBusy = nil; return }
+                if u == nil {
                     out.forEach(FileExport.discard)
                     exportBusy = nil; err = "\(i.title) could not be exported. Download it to this iPhone to export it offline."; return
                 }
-                out.append(u)
             }
             exportBusy = nil; exportFiles = out; exportOpen = !out.isEmpty
         }
@@ -854,6 +861,11 @@ enum FileExport {
     @MainActor static func song(_ tr: Track) async -> URL? {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("export-" + UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let made: URL? = await song(tr, in: dir)
+        if made == nil { try? FileManager.default.removeItem(at: dir) }
+        return made
+    }
+    @MainActor private static func song(_ tr: Track, in dir: URL) async -> URL? {
         let name = safeName(tr.title).isEmpty ? "Untitled" : safeName(tr.title)
         // a file on this iPhone (without an account, or kept here): a copy of it
         if let f = LocalFiles.file(tr.fileKey) {
@@ -1017,6 +1029,7 @@ extension View {
         ShareHold.exporting = false
         if Task.isCancelled {
             if let u { FileExport.discard(u) }
+            Uploads.shared.say("Export stopped.")
             return
         }
         if let u { made = u; file = u } else if let m = failed { Uploads.shared.say(m) }

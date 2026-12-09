@@ -300,6 +300,8 @@ struct MsgThread: Equatable {
     private var listBusy = false
     private var loading: Set<String> = []
     private var poll: Task<Void, Never>?
+    /// Bumped by stop(), so a start() still waiting on the network does not turn polling on after it.
+    private var gen = 0
     private var fwdNobody = false
     private var socket: URLSessionWebSocketTask?
     private var socketChat: String?
@@ -323,6 +325,7 @@ struct MsgThread: Equatable {
         if stage == .ready && uid == u.uid { startPolling(); Task { await refresh(full: false) }; return }
         if uid != u.uid { listLoaded = false }
         uid = u.uid
+        let g = gen
         collabSeen = (UserDefaults.standard.dictionary(forKey: "msg.collab." + uid) as? [String: String]) ?? [:]
         stage = .busy("Opening your messages…")
         do {
@@ -337,14 +340,15 @@ struct MsgThread: Equatable {
                 identity = local.identity; device = local.device
                 try await registerDevice()
                 await loadBackupInfo()
-                ready(); return
+                if g == gen { ready() }
+                return
             }
             await loadBackupInfo()
             stage = backup.exists && !backup.locked ? .pin : .locked
         } catch { stage = .failed(FeedAPI.message(error, fallback: "Messages could not be opened. Check your connection and try again.")) }
     }
 
-    func stop() { poll?.cancel(); poll = nil; closeSocket(); clearFiles() }
+    func stop() { gen += 1; poll?.cancel(); poll = nil; closeSocket(); clearFiles() }
     /// Polling is on (Messages, or a sheet that started the store, is using it).
     var running: Bool { poll != nil }
 

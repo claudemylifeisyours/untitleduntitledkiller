@@ -371,7 +371,8 @@ struct ShareSheet: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
         let finish = done
-        vc.completionWithItemsHandler = { _, _, _, _ in finish?() }
+        // an extension opened and cancelled reports (type, false) while the window stays open: keep the file then
+        vc.completionWithItemsHandler = { type, completed, _, _ in if completed || type == nil { finish?() } }
         return vc
     }
     func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
