@@ -54,3 +54,24 @@ These ship in the 0.4 Windows build (owner: "for alexis 4"). Light/dark visual p
 - **Compact Track Menu.** Tighter density pass on the Track-menu drill-down (folds, rows, icons). Link-alternate already lived in the Alternates fold.
 - **Link alternate version modal: X close + full-width toggle.** Added the top-right X close button (`.md-x`, generic to any modal) and made the "This is an alternate of… / Add an alternate to this" segment full-width so the active pill reads clearly.
 - **Alt-drag to link as alternate.** Hold Alt and drop a song on another song to link it as that song's alternate, moving it into the Alternates drawer. Works for project tracks (main list DnD), Content-Drawer songs and audio files (DG engine), and system files dropped on a song. Helpers: `altAttach`, `altDropFiles`, `altDeckShow`; `DG.alt` gates the Content-Drawer path.
+
+## 2026-12-09 — owner discussion (logged, mostly deferred to the weekend)
+Owner said "stop, let's talk" and to log these for now; the fixes happen on the weekend.
+
+### Bugs to fix (weekend)
+- **Player bar: progress bar only seeks when PAUSED, not during playback (desktop).** Owner: "can click it to change progress unless during playback." Investigation so far: the seek path (`[data-seek]` pointerdown → `seekTo` → `Engine.seek` → `audio.currentTime`) is playback-agnostic in the code — nothing in the seek logic, `hubRemote()` gate, `Engine.dur/pos`, or `body.is-playing` (logo spin only) differs between paused and playing. Root cause NOT yet pinned; must reproduce in the real Electron/0.4 build. Was mid-trace of capture-phase pointer handlers (RP pan system ~25634) when stopped.
+- **Mobile (iOS): no way to view your Following / Friends list.** Already logged Dec 8 as "iOS is the gap, handed to Gizmo" (desktop pf modal + web pfRender count chips already open Following/Followers/Friends). Owner re-raised. Confirm with Gizmo it's in their queue.
+
+### Web player — bring it up to date with everything from today (weekend)
+- **Converter:** port desktop "Convert & download" into mobile.js (already logged as TODO above — SC/Untitled/Compass links + file convert now, YouTube behind the VPS box).
+- **Music Store removed from the web player** (already a queued item — remove Store entry/pages from mobile.js web build).
+- **Friends list + following lists updated** on web (mobile.js already has the `/v1/u/:h/followers|following|friends` chips; owner wants them updated/polished — get specifics).
+
+### NEEDS DECISION BEFORE ANYONE EXECUTES — temporary tester plan change
+Owner: all iOS/web testers get **no storage, just the unlimited-track-upload plan, for ONE month (30 days)**. Keep current plans for **@scarz, @sxteenways, @tamed, @monaloua**. Everyone else → this plan.
+Open questions / blockers (do NOT run until owner answers):
+1. Plan mapping: "unlimited tracks, no storage" = the **Standard** tier (unlimited tracks, no APM GB / no content drawers)? Or a one-off tester grant?
+2. Scope of "everyone else": every account in the DB, or only enrolled iOS/web testers? (Changing all real users is drastic.)
+3. The 4 exemptions need real identifiers (uid/email/handle) — @tamed = owner's own account?
+4. Execution: cannot run admin/worker ops against production from the cloud container (no prod token; worker ops gated). Either owner runs it in /admin, or build an admin bulk-set tool. Either way: **snapshot every affected account's current plan first** so we can restore.
+5. 30-day auto-revert: plans have no expiry today. Need to snapshot current plans and either add an `expires`/revert field or schedule a revert job that restores each account's PREVIOUS plan after 30 days. Confirm auto-revert target.
