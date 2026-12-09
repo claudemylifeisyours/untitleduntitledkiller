@@ -310,8 +310,10 @@ struct CDPlayerView: View {
     private static func discFace(_ art: URL?) async -> UIImage? {
         guard let u = art else { return nil }
         let ck: String = CoverCache.key(u)
-        if let i = CoverCache.shared.memory(ck) { return i }
-        return await CoverCache.shared.disk(ck)
+        // cut to its middle square, so the disc's print is never stretched (owner, Dec 9)
+        if let i = CoverCache.shared.memory(ck) { return CaseModels.squared(i) }
+        guard let d = await CoverCache.shared.disk(ck) else { return nil }
+        return CaseModels.squared(d)
     }
 
     private static var discCache: [String: SCNScene] = [:]
