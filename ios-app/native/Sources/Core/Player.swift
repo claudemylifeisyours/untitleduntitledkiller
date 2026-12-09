@@ -167,7 +167,8 @@ struct QueueItem: Identifiable, Equatable {
             if i == index { at = rows.count }
             rows.append(d)
         }
-        guard at >= 0 else { UserDefaults.standard.removeObject(forKey: Self.resumeKey); return }
+        // an empty queue (the app opening, before restore) keeps last time's save; Stop clears it
+        guard at >= 0 else { if !queue.isEmpty { UserDefaults.standard.removeObject(forKey: Self.resumeKey) }; return }
         let t: Double = resumeAt ?? liveTime
         let d: [String: Any] = ["q": rows, "i": at, "t": t, "s": shuffle]
         UserDefaults.standard.set(d, forKey: Self.resumeKey)
@@ -311,6 +312,16 @@ struct QueueItem: Identifiable, Equatable {
         }
     }
     func pause() { if fetching { holdPlay = true }; av.pause(); playing = false; nowPlaying() }
+    /// The song restored after a relaunch: where it was, once the item can take a seek (an item not yet ready can throw).
+    private func seekWhenReady(_ pi: AVPlayerItem, to s: Double) {
+        seekingTo = s; time = s
+        Task { @MainActor [weak self] in
+            var n = 0
+            while pi.status == .unknown, n < 100 { try? await Task.sleep(for: .milliseconds(100)); n += 1 }
+            guard let self else { return }
+            if self.av.currentItem === pi, pi.status == .readyToPlay { self.seek(s) } else if self.seekingTo == s { self.seekingTo = nil }
+        }
+    }
     /// Play from the lock screen, Control Center or headphones.
     private func remotePlay() {
         if current != nil, av.currentItem == nil, !fetching { load(index); return }
@@ -332,7 +343,8 @@ struct QueueItem: Identifiable, Equatable {
     /// Everything stops and the queue empties: the mini player goes away (owner: hold the island for ten seconds).
     func stopAll() {
         dropPreload(); av.pause(); av.removeAllItems(); sleep(after: nil)
-        queue = []; order = []; index = -1
+        queue = []; order = []; index = -1; resumeAt = nil; resumeId = nil
+        UserDefaults.standard.removeObject(forKey: Self.resumeKey)
         playing = false; waiting = false; fetching = false; time = 0; seekingTo = nil; duration = 0; peaks = []; artwork = nil; artKey = nil; error = nil
         nowPlaying()
         sessionActive = false
@@ -345,6 +357,8 @@ struct QueueItem: Identifiable, Equatable {
     }
     func seek(_ s: Double) {
         if Hub.shared.drive(.seek(s)) { return }
+        // the restored song before play: the place it will start from
+        if av.currentItem == nil, resumeId != nil, resumeId == current?.id { resumeAt = s; time = s; return }
         seekGen += 1; let gen = seekGen; seekingTo = s
         // a few hundredths either way: an exact seek in a streamed file waits for a full decode and stutters
         let tol = CMTime(value: 1, timescale: 20)
@@ -446,6 +460,7 @@ struct QueueItem: Identifiable, Equatable {
         guard queue.indices.contains(p.index) else { return }
         let it = queue[p.index]
         index = p.index; time = 0; duration = 0; error = nil
+        saveResume()
         // it is the song playing now, no longer the light one behind: the same 30 s reserve as a loaded song (its
         // streamed waveform also waits for 25 s ahead, which a 10 s reserve never reaches)
         p.item.preferredForwardBufferDuration = 30
@@ -462,7 +477,7 @@ struct QueueItem: Identifiable, Equatable {
         // playing from the tap, while the link loads: keys turn to pause at once (owner: the play key stayed "static")
         let it = queue[i]
         let from: Double? = resumeId == it.id ? resumeAt : nil
-        resumeAt = nil; resumeId = nil
+        if resumeId != it.id { resumeAt = nil; resumeId = nil }
         // until its own waveform is known: a quiet stand-in drawn from the song's id, never a flat line (as the desktop)
         index = i; time = 0; seekingTo = nil; duration = 0; peaks = Self.peakCache[it.waveKey] ?? Self.standIn(it.id); if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }; playing = true; fetching = true; holdPlay = false
         av.pause() // the last song stops now: it kept playing under the new title while the new one loaded (tester, Dec 8)
@@ -481,7 +496,8 @@ struct QueueItem: Identifiable, Equatable {
                 let pi = AVPlayerItem(asset: w?.asset ?? Self.asset(url)); pi.preferredForwardBufferDuration = 30 // a longer reserve ahead, so a slow moment in the stream does not stall
                 av.automaticallyWaitsToMinimizeStalling = true
                 dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; error = nil; failRun = 0
-                if let from { seek(from) } // the song restored after a relaunch: where it was
+                if from != nil { resumeAt = nil; resumeId = nil }
+                if let from { seekWhenReady(pi, to: from) }
                 if holdPlay { holdPlay = false; av.pause(); playing = false } else { av.play(); playing = true; settleCheck() } // paused while it loaded: it waits, ready
                 nowPlaying(); loadArt(it); warmNext(); refreshPreload()
                 loadPeaks(it, url: url, item: pi)

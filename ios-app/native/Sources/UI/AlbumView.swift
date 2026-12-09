@@ -234,7 +234,7 @@ struct AlbumView: View {
                         else { Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold)) }
                     }
                     .buttonStyle(.roundOnArt(48))
-                    .accessibilityLabel(fetching || downloading ? "Downloading, \(savedCount) of \(cloudKeys.count)" : "Download")
+                    .accessibilityLabel(dlLabel)
                 }
             }
             // a digital album from the Store: Share, not Export (owner). Its public Store page by link. Lend is hidden
@@ -545,6 +545,7 @@ struct AlbumView: View {
     private var cloudKeys: [String] { rows.map(\.key).filter { !LocalMigration.isOnThisPhone($0) } }
     private var downloading: Bool { rows.contains { offline.busy.contains($0.key) } }
     private var savedCount: Int { cloudKeys.filter { offline.has($0) }.count }
+    private var dlLabel: String { fetching || downloading ? "Downloading, \(savedCount) of \(cloudKeys.count)" : "Download" }
     private func saveAll() {
         guard Net.shared.online else { Uploads.shared.say("Downloading needs a connection."); return }
         let list = rows
