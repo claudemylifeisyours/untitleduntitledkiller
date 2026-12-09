@@ -72,6 +72,9 @@ struct QueueItem: Identifiable, Equatable {
     private var resumeAfterInterruption = false
     /// A song is being fetched: it shows pause from the tap, whatever the previous song's audio does meanwhile.
     private var fetching = false
+    /// Paused while the song was still being fetched (the key, the lock screen, the sleep timer): when it is ready it
+    /// waits instead of starting anyway.
+    private var holdPlay = false
     /// Songs in a row that could not start: with Repeat all and nothing playable (offline) it stops instead of looping.
     private var failRun = 0
     private var endObs: NSObjectProtocol?
@@ -215,6 +218,8 @@ struct QueueItem: Identifiable, Equatable {
     func toggle() {
         if Hub.shared.drive(.toggle) { return }
         if current == nil { return }
+        // still being fetched: the key only says whether it starts when ready (there is no audio to play or pause yet)
+        if fetching { holdPlay.toggle(); playing = !holdPlay; nowPlaying(); return }
         if av.timeControlStatus == .paused { activateSession(); av.play() } else { av.pause() }
         playing = av.timeControlStatus != .paused; nowPlaying()
         settleCheck()
@@ -234,7 +239,7 @@ struct QueueItem: Identifiable, Equatable {
             if playing, av.timeControlStatus == .paused { playing = false; waiting = false; nowPlaying() }
         }
     }
-    func pause() { av.pause(); playing = false; nowPlaying() }
+    func pause() { if fetching { holdPlay = true }; av.pause(); playing = false; nowPlaying() }
     /// Pauses after this many minutes; nil turns the sleep timer off.
     func sleep(after minutes: Double?) {
         sleepTask?.cancel(); sleepTask = nil; sleepAt = nil; sleepAtEnd = false
@@ -377,7 +382,7 @@ struct QueueItem: Identifiable, Equatable {
         // playing from the tap, while the link loads: keys turn to pause at once (owner: the play key stayed "static")
         let it = queue[i]
         // until its own waveform is known: a quiet stand-in drawn from the song's id, never a flat line (as the desktop)
-        index = i; time = 0; seekingTo = nil; duration = 0; peaks = Self.peakCache[it.waveKey] ?? Self.standIn(it.id); if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }; playing = true; fetching = true
+        index = i; time = 0; seekingTo = nil; duration = 0; peaks = Self.peakCache[it.waveKey] ?? Self.standIn(it.id); if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }; playing = true; fetching = true; holdPlay = false
         av.pause() // the last song stops now: it kept playing under the new title while the new one loaded (tester, Dec 8)
         // and leaves the player: its time showed under the new title on the clock and the lock screen while the link loaded
         dropPreload(); av.removeAllItems(); nowPlaying()
@@ -393,13 +398,15 @@ struct QueueItem: Identifiable, Equatable {
                 activateSession()
                 let pi = AVPlayerItem(asset: w?.asset ?? Self.asset(url)); pi.preferredForwardBufferDuration = 30 // a longer reserve ahead, so a slow moment in the stream does not stall
                 av.automaticallyWaitsToMinimizeStalling = true
-                dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; av.play(); playing = true; error = nil; failRun = 0; settleCheck()
+                dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; error = nil; failRun = 0
+                if holdPlay { holdPlay = false; playing = false } else { av.play(); playing = true; settleCheck() } // paused while it loaded: it waits, ready
                 nowPlaying(); loadArt(it); warmNext(); refreshPreload()
                 loadPeaks(it, url: url, item: pi)
             } catch {
                 guard current?.id == it.id else { return }
                 fetching = false; self.error = error.localizedDescription; failRun += 1
-                if queue.count > 1, failRun < queue.count { next() } else { failRun = 0; dropPreload(); av.removeAllItems(); playing = false; nowPlaying() } // never the old song under this title
+                // paused while it loaded: it does not go on to start the next song either
+                if !holdPlay, queue.count > 1, failRun < queue.count { next() } else { holdPlay = false; failRun = 0; dropPreload(); av.removeAllItems(); playing = false; nowPlaying() } // never the old song under this title
             }
         }
     }
@@ -582,7 +589,7 @@ struct QueueItem: Identifiable, Equatable {
     }
     private func remote() {
         let c = MPRemoteCommandCenter.shared()
-        c.playCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.activateSession(); self?.av.play(); self?.playing = true; self?.nowPlaying(); self?.settleCheck() }; return .success }
+        c.playCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.holdPlay = false; self?.activateSession(); self?.av.play(); self?.playing = true; self?.nowPlaying(); self?.settleCheck() }; return .success }
         c.pauseCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.pause() }; return .success }
         c.togglePlayPauseCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.toggle() }; return .success }
         c.nextTrackCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.next() }; return .success }
