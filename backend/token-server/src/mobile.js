@@ -1014,6 +1014,18 @@ html.no-stream .stm-cb { display: none !important; } @media (max-width: 899.98px
 /* setup and unlock */
 .wm-setup { max-width: 460px; margin: 8px auto; display: flex; flex-direction: column; gap: 8px; } .wm-setup > svg { color: var(--acc); margin: 10px 0 0; } .wm-setup h2 { margin: 6px 0 0; font-size: 24px; }
 .wm-setup p { margin: 0; color: var(--ink2); line-height: 1.5; font-size: 16.5px; } .wm-setup .btn { height: 52px; font-size: 17px; } .wm-note2 { font-size: 14.5px !important; }
+/* ng: forced username at account creation (owner, 2026-12-09) */
+.ng-wrap { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 48px; }
+.ng-card { max-width: 420px; width: 100%; text-align: center; }
+.ng-card h2 { margin: 6px 0 2px; font-size: 24px; }
+.ng-field { display: flex; align-items: center; gap: 2px; margin: 14px 0 6px; border: 1px solid var(--line); border-radius: 14px; padding: 0 14px; background: var(--panel); }
+.ng-field:focus-within { border-color: var(--acc); }
+.ng-at { color: var(--ink2); font: 18px Arial, Helvetica, sans-serif; }
+.ng-field input { flex: 1; min-width: 0; height: 52px; border: 0; background: transparent; color: var(--ink); font: 18px Arial, Helvetica, sans-serif; outline: 0; }
+.ng-hint { font-size: 14.5px; color: var(--ink2); margin: 0 0 10px; }
+.ng-hint.bad { color: #ff6b6b; }
+.ng-card .btn { width: 100%; height: 52px; font-size: 17px; }
+.ng-out { display: inline-block; margin-top: 14px; background: none; border: 0; color: var(--ink2); font: 15px Arial, Helvetica, sans-serif; cursor: pointer; text-decoration: underline; }
 .wm-lab { display: block; margin: 12px 0 6px; font-weight: 700; font-size: 15px; color: var(--ink2); }
 .wm-in { display: block; width: 100%; height: 52px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: 17px Arial, Helvetica, sans-serif; outline: 0; } textarea.wm-in { height: auto; min-height: 70px; padding: 12px 14px; resize: vertical; line-height: 1.4; }
 .wm-in:focus, .wm-inrow:focus-within { border-color: var(--acc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc) 35%, transparent); }
@@ -1659,7 +1671,8 @@ const cdShown = () => { const c = document.getElementById('cd'); return !!c && !
 const navAt = () => cdShown() ? 'cd' : st.acct || st.cset ? 'account' : st.tab; /* exactly one sidebar item is lit: the CD Player while it is open (All discs or a disc), else the page */
 function cdHide() { cdArtOff(); const c = $('#cd'); if (!c || c.hidden) return; c.hidden = true; c.innerHTML = ''; c.classList.remove('grid-on'); c.onclick = null; cdD = null; }
 /* Get desktop app (owner): Windows installer or the Mac .dmg, through /download/<platform> (the server finds the newest build) */
-function getAppSheet() { const ua = navigator.userAgent || '', mac = /Mac/.test(ua) && !/iPhone|iPad/.test(ua), win = /Win/.test(ua), go = k => { location.href = '/download/' + k; };
+const APPS_READY = false; /* owner 2026-12-09: hide the download menu until every platform build is ready */
+function getAppSheet() { if (!APPS_READY) return sheet('Get Compass Music Player', [{ label: 'haha u got this early. dont worry, Compass Music Player will launch on desktop and iOS soon!' }]); const ua = navigator.userAgent || '', mac = /Mac/.test(ua) && !/iPhone|iPad/.test(ua), win = /Win/.test(ua), go = k => { location.href = '/download/' + k; };
   sheet('Get Compass Music Player', [{ label: 'Windows' + (win ? ' (this computer)' : ''), icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', run: () => go('windows') }, { label: 'Mac with Apple silicon (M1 or later)' + (mac ? ' (likely this Mac)' : ''), icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', run: () => go('mac-arm') }, { label: 'Mac with Intel', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', run: () => go('mac-intel') }, ...(APPS.android ? [{ label: 'Android phone or Fire TV (APK)' + (/Android/.test(ua) ? ' (this phone)' : ''), icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>', run: () => go('android') }] : []), ...(APPS.iphone ? [{ label: 'iPhone (TestFlight)', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>', run: () => go('iphone') }] : []), { label: 'The Mac version is a test build: the first time, right-click the app and choose Open.', disabled: true }]); }
 const APPS = { android: false, iphone: false }; /* which phone apps exist (the worker says): rows and the Android button only show when there is something to get */
 (function () { const b = document.getElementById('getapp'); if (!b) return; b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Get desktop app</span>'; b.onclick = getAppSheet; b.hidden = !!window.CMPN; /* inside the native apps there is nothing to get */
@@ -1872,6 +1885,7 @@ if (!PANE) { popLoad(); setTimeout(() => { POP.ready = true; popSync(); renderNa
   const W = Object.keys(POP.m).filter(k => POP.m[k].m === 'win'); if (W.length) { if (!POPCH) return; POP.pinged = {}; popTellWin({ t: 'ping' }); setTimeout(() => { for (const k of W) if (!POP.pinged[k] && POP.m[k] && POP.m[k].m === 'win') popReturn(k); POP.pinged = null; }, 1500); } }, 0); }
 /* ===== pop-out pages (end) ===== */
 function render() { wmPage(false); /* bh-web-messages: leaves the Messages page's layout unless it is shown below */ renderNav(); mini();
+  if (auth.currentUser && st.profOk && st.prof && !st.prof.username && !CONVERT_PAGE && !PANE) return nameGate(); /* owner 2026-12-09: a username is forced at account creation — no app until one is claimed */
   if (st.cset && auth.currentUser) return renderCloudSet();
   if (st.bmk) return renderBookmarks(); /* bh-social-x: #/bookmarks */
   if (st.artist) return renderArtist(); /* bh-artist-web: #/artist/<handle> */
@@ -2049,6 +2063,31 @@ function pDrawer(c, f) { const s = $('#sheet'); if (!s || !c) return; const T = 
     sheet('Cover', [{ label: 'Download cover', icon: I.dl, run: () => { Object.assign(CV, { c, items: [{ kind: 'cloud', id }], sel: 0 }); cvOption('dl'); } },
       ...(coverCan(c) && id !== c.cover && k >= 0 ? [{ label: 'Use as cover', icon: EI.img, run: async () => { await coverSet(c, L, k); toast('Cover updated'); if (st.proj === c.id) renderProject(c.id); } }] : []),
       { label: 'Back to Cover Art', icon: PMI.folder, run: () => pDrawer(c, 'cov') }]); }; }
+/* nameGate: a username is forced at account creation (owner, 2026-12-09). Shown whenever a signed-in, loaded account has no
+   handle; it blocks every page (the nav just re-renders back into it) until a username is claimed. Sign out is the only way past. */
+function nameGate() {
+  V.innerHTML = '<div class="ng-wrap"><div class="wm-setup ng-card">'
+    + '<h2>Choose your username</h2>'
+    + '<p>' + "Every Compass account needs a username. It's how people find and @mention you. You can change it later in your profile." + '</p>'
+    + '<div class="ng-field"><span class="ng-at">@</span><input id="ng-in" type="text" inputmode="latin" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" placeholder="username" aria-label="Username"></div>'
+    + '<p class="ng-hint" id="ng-hint">2 to 20 letters, numbers, _ or .</p>'
+    + '<button class="btn" id="ng-go" disabled>Continue</button>'
+    + '<button class="ng-out" id="ng-out">Sign out</button>'
+    + '</div></div>';
+  var i = $('#ng-in'), go = $('#ng-go'), hint = $('#ng-hint');
+  var clean = function () { return i.value.trim().replace(/^@+/, '').toLowerCase(); };
+  var ok = function (n) { return /^[a-z0-9_.]{2,20}$/.test(n); };
+  var sync = function () { go.disabled = !ok(clean()); };
+  var submit = function () {
+    var n = clean(); if (!ok(n)) return;
+    go.disabled = true; var was = go.textContent; go.textContent = 'Checking…'; hint.className = 'ng-hint'; hint.textContent = '2 to 20 letters, numbers, _ or .';
+    claimName(n).then(function () { toast('Welcome, @' + st.prof.username); render(); }).catch(function (e) {
+      go.textContent = was; sync(); hint.textContent = (e && e.message) || "That username isn't available."; hint.className = 'ng-hint bad'; try { i.focus(); } catch (x) { } });
+  };
+  i.oninput = sync; i.onkeydown = function (e) { if (e.key === 'Enter' && !go.disabled) submit(); }; go.onclick = submit; sync();
+  $('#ng-out').onclick = function () { auth.signOut().then(function () { st.acct = false; st.pset = false; st.prof = null; st.profOk = false; render(); }); };
+  setTimeout(function () { try { i.focus(); } catch (e) { } }, 50);
+}
 /* renderAccount (You): the profile, in bh-artist-web below */
 
 /* ---------- sheets: the ⋯ menu, sort, settings ---------- */
@@ -2277,7 +2316,7 @@ const WALK_CARDS = [
   { t: 'The CD Player', ic: I.cd, p: () => (walkPhone() ? 'Tap the disc in the middle of the bar' : 'Choose CD Player in the sidebar') + ' to see your albums as CDs in 3D. Load one and press play.' },
   { t: 'Get the desktop app', ic: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
     p: () => 'Add your music, design CDs in the CD Creator and send your library to the cloud with Compass Music Player for Windows or Mac.', act: ['Download the desktop app', () => { walkClose(); getAppSheet(); }] }];
-function walkAuto() { if (PANE || !auth.currentUser || walkSeen() || !$('#walk').hidden) return; if (!$('#sheet').hidden) return setTimeout(walkAuto, 1500); walkStart(); }
+function walkAuto() { if (PANE || !auth.currentUser || walkSeen() || !$('#walk').hidden) return; if (st.profOk && st.prof && !st.prof.username) return setTimeout(walkAuto, 1500); /* the username gate comes first (owner, 2026-12-09) */ if (!$('#sheet').hidden) return setTimeout(walkAuto, 1500); walkStart(); }
 function walkStart() { const w = $('#walk'); WALK.i = 0; w.hidden = false; $('#sheet').hidden = true; walkPaint(true); }
 function walkClose() { const w = $('#walk'); if (!w || w.hidden) return; w.hidden = true; w.innerHTML = ''; clearTimeout(WALK.fade); try { localStorage.setItem('compass.walk', String(Date.now())); } catch (e) { } }
 function walkGo(d) { const j = WALK.i + d; if (j < 0) return; if (j >= WALK_CARDS.length) return walkClose(); WALK.i = j; walkPaint(true); }
