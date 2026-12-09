@@ -271,15 +271,17 @@ struct CaseView: UIViewRepresentable {
         v.onLayout = { [weak c] size in c?.fit(size) }
         v.backgroundColor = .clear
         v.antialiasingMode = .multisampling2X
-        // ProMotion: the screen's full rate (up to 120) on pages and in the player; Library cards, many at once, stay at 60
-        // (owner, Dec 8: "bring back pro mo")
-        v.preferredFramesPerSecond = still ? 60 : 120
+        // 60 at rest; pages and the player go to the screen's full rate (up to 120 on ProMotion) while a finger turns or
+        // flips the case (owner, Dec 8: "bring back pro mo"). Library cards, many at once, stay at 60.
+        v.preferredFramesPerSecond = 60
         v.autoenablesDefaultLighting = false
         v.isJitteringEnabled = false
         v.allowsCameraControl = false
         v.scene = context.coordinator.stage(scene)
         v.pointOfView = context.coordinator.camera
-        v.isPlaying = true
+        // a Library card draws only when something changes or an action runs (no hover there), so idle cards cost nothing
+        v.isPlaying = !still
+        c.view = v
         if let onDisc { c.onDisc = onDisc; v.delegate = c }
         if still { v.isUserInteractionEnabled = false; return v }
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan(_:)))
@@ -312,6 +314,13 @@ struct CaseView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { let c = Coordinator(); c.clearFront = true; c.recIn = recordIn; c.tile = still; return c }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate, SCNSceneRendererDelegate {
+        weak var view: SCNView?
+        /// The full rate while a finger turns or flips the case, 60 again once it rests (pages and the player only).
+        private func fast(_ on: Bool) {
+            guard !tile, let v = view else { return }
+            let fps = on ? 120 : 60
+            if v.preferredFramesPerSecond != fps { v.preferredFramesPerSecond = fps }
+        }
         var onDisc: (((CGPoint, CGFloat)?) -> Void)?
         private var lastDisc: (CGPoint, CGFloat)?
         /// Each frame, after the slides and spins: the disc's middle and rim, projected onto the view.
@@ -610,10 +619,12 @@ struct CaseView: UIViewRepresentable {
             stage.rootNode.addChildNode(hover)
             model = m
             recSpinning = false; findRecord(m); if recIn { recIn = false; record(in: true, animated: false) }
-            // float up and down (owner: centred, hovering)
+            // float up and down (owner: centred, hovering); a Library card stays put, so it draws only on a change
             hover.removeAllActions()
-            let up = SCNAction.moveBy(x: 0, y: 0.06, z: 0, duration: 2.2); up.timingMode = .easeInEaseOut
-            hover.runAction(.repeatForever(.sequence([up, up.reversed()])))
+            if !tile {
+                let up = SCNAction.moveBy(x: 0, y: 0.06, z: 0, duration: 2.2); up.timingMode = .easeInEaseOut
+                hover.runAction(.repeatForever(.sequence([up, up.reversed()])))
+            }
             // camera: framed so the case fills the view with a little room
             let cam = SCNCamera(); cam.fieldOfView = 28; cam.zNear = 0.1; cam.zFar = 50
             camera.camera = cam; camera.position = SCNVector3(0, 0, 4.15) // the case's long side fills the view, as big as the flat cover (owner)
@@ -673,7 +684,7 @@ struct CaseView: UIViewRepresentable {
         }
         private func settle() {
             let back = SCNAction.rotateTo(x: 0, y: CGFloat(face), z: 0, duration: 0.6, usesShortestUnitArc: true); back.timingMode = .easeOut
-            spin.runAction(.sequence([back, .run { [weak self] _ in DispatchQueue.main.async { if self?.turningNow == false { self?.sway() } } }]), forKey: "move")
+            spin.runAction(.sequence([back, .run { [weak self] _ in DispatchQueue.main.async { self?.fast(false); if self?.turningNow == false { self?.sway() } } }]), forKey: "move")
         }
 
         /// One or two taps flip it over (owner: "clicking 3d cover should flip it to the back cover"); a third quick tap
@@ -688,6 +699,7 @@ struct CaseView: UIViewRepresentable {
             let time: CGFloat = flip ? 0.65 : 0.9
             face = target
             spin.removeAction(forKey: "move")
+            fast(true)
             spin.eulerAngles = SCNVector3(x, y, 0)
             let turn = SCNAction.customAction(duration: time) { n, t in
                 let k = Float(min(1, t / time)), e = 1 - pow(1 - k, 3) // eases out, like the desktop's
@@ -748,12 +760,13 @@ struct CaseView: UIViewRepresentable {
             return CFGetTypeID(c as CFTypeRef) == CGImage.typeID
         }
         private func rest() {
+            fast(false)
             if turningNow { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") } else { sway() }
         }
 
         @objc func pan(_ g: UIPanGestureRecognizer) {
             switch g.state {
-            case .began: spin.removeAction(forKey: "move")
+            case .began: spin.removeAction(forKey: "move"); fast(true)
             case .changed:
                 let d = g.translation(in: g.view); g.setTranslation(.zero, in: g.view)
                 spin.eulerAngles.y += Float(d.x) * 0.012
@@ -761,7 +774,7 @@ struct CaseView: UIViewRepresentable {
             default:
                 // it settles on the face it is nearest, front or back (owner: "with snap")
                 face = Self.nearestFace(spin.eulerAngles.y)
-                if turningNow { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") } else { settle() }
+                if turningNow { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move"); fast(false) } else { settle() }
             }
         }
     }
