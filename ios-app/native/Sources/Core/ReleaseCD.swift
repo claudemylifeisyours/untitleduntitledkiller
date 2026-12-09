@@ -51,11 +51,14 @@ import UIKit
         let order: [String] = (info["keys"] as? [String]) ?? []
         let panels: [ReleaseGLB.Panel] = model.panels(order: order)
         var keys: [String] = []
-        for p in panels {
-            let f: URL = dir.appendingPathComponent("kit-" + String(keys.count) + ".png")
-            let ok: Bool = autoreleasepool { () -> Bool in ReleaseCD.writePanel(model, p.image, to: f) }
-            if !ok { continue }
-            parts.append(Part(path: "kit/" + p.key + ".png", file: f))
+        let glbFile: URL = glb
+        let kitDir: URL = dir
+        let writing = Task.detached(priority: .userInitiated) { () -> [Bool] in
+            ReleaseCD.writePanels(glbFile, panels, in: kitDir)
+        }
+        let written: [Bool] = await writing.value
+        for (i, p) in panels.enumerated() where i < written.count && written[i] {
+            parts.append(Part(path: "kit/" + p.key + ".png", file: panelFile(dir, i)))
             keys.append(p.key)
         }
         if !keys.isEmpty {
@@ -97,12 +100,43 @@ import UIKit
         return Folder(parts: parts, model: name)
     }
 
-    /// One panel picture as a PNG file (kept as it is when it is a PNG already). false: it could not be read.
+    nonisolated private static func panelFile(_ dir: URL, _ i: Int) -> URL {
+        dir.appendingPathComponent("kit-" + String(i) + ".png")
+    }
+
+    /// Every panel picture as a PNG file (kit-<n>.png), off the main thread: per panel, whether it was written.
+    nonisolated private static func writePanels(_ glb: URL, _ panels: [ReleaseGLB.Panel], in dir: URL) -> [Bool] {
+        guard let g = ReleaseGLB.open(glb) else { return [] }
+        var out: [Bool] = []
+        for (i, p) in panels.enumerated() {
+            let f: URL = panelFile(dir, i)
+            let ok: Bool = autoreleasepool { () -> Bool in ReleaseCD.writePanel(g, p.image, to: f) }
+            out.append(ok)
+        }
+        return out
+    }
+
+    /// One panel picture as a PNG file, turned the right way up: the desktop's exporter stores each panel flipped
+    /// top to bottom (a canvas texture's flipY), so it is flipped back to match the computer's own kit. false: it could
+    /// not be read.
     nonisolated private static func writePanel(_ g: ReleaseGLB, _ image: Int, to f: URL) -> Bool {
-        guard let raw = g.imageData(image) else { return false }
-        var png: Data? = raw
-        if !ReleaseGLB.isPNG(raw) { png = UIImage(data: raw)?.pngData() }
-        guard let d = png else { return false }
+        guard let raw = g.imageData(image), let img = UIImage(data: raw) else { return false }
+        let w: CGFloat = img.size.width * img.scale
+        let h: CGFloat = img.size.height * img.scale
+        guard w >= 1, h >= 1 else { return false }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        format.preferredRange = .standard
+        let size = CGSize(width: w, height: h)
+        let rect = CGRect(origin: .zero, size: size)
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+        let flipped: UIImage = renderer.image { (ctx: UIGraphicsImageRendererContext) in
+            ctx.cgContext.translateBy(x: 0, y: h)
+            ctx.cgContext.scaleBy(x: 1, y: -1)
+            img.draw(in: rect)
+        }
+        guard let d = flipped.pngData() else { return false }
         do { try d.write(to: f) } catch { return false }
         return true
     }
@@ -307,7 +341,7 @@ struct ReleaseGLB {
     let binLen: UInt64
 
     /// A panel picture: the desktop's panel key (its material "panel:<key>") and the image's index.
-    struct Panel {
+    struct Panel: Sendable {
         let key: String
         let image: Int
     }
