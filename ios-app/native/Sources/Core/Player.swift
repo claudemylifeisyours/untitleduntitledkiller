@@ -145,7 +145,7 @@ struct QueueItem: Identifiable, Equatable {
     func play(_ items: [QueueItem], at i: Int = 0, shuffled: Bool = false) {
         guard !items.isEmpty else { return } // nothing to play: the queue playing stays as it is
         if Hub.shared.routePlay(items, at: i, shuffled: shuffled) { return } // another device is the one playing: it plays there (Compass Connect)
-        queue = items; shuffle = shuffled; makeOrder(start: i)
+        queue = items; shuffle = shuffled; makeOrder(start: i); failRun = 0 // a new queue: earlier failures do not count
         load(shuffled ? order.first ?? i : i)
     }
     // with shuffle on, the order is changed in place: making it again reshuffled the whole queue
@@ -361,6 +361,9 @@ struct QueueItem: Identifiable, Equatable {
         guard queue.indices.contains(p.index) else { return }
         let it = queue[p.index]
         index = p.index; time = 0; duration = 0; error = nil
+        // it is the song playing now, no longer the light one behind: the same 30 s reserve as a loaded song (its
+        // streamed waveform also waits for 25 s ahead, which a 10 s reserve never reaches)
+        p.item.preferredForwardBufferDuration = 30
         peaks = Self.peakCache[it.waveKey] ?? Self.standIn(it.id)
         if it.art.map(CoverCache.key) != artKey { artwork = nil; artKey = nil }
         nowPlaying(); loadArt(it); warmNext(); refreshPreload()
