@@ -104,6 +104,20 @@ enum Edits {
     }
 }
 
+/// Songs added on this iPhone whose audio is still going up (owner, Dec 9: "it should be instant"): the song shows in
+/// its project at once and plays from the phone, and each load lays these over the cloud's library until the upload is
+/// done and the change is sent. Kept in memory only: a song whose upload never finished does not linger.
+enum Uploading {
+    private static let lock = NSLock()
+    private static var list: [[String: Any]] = []
+    static func add(_ op: [String: Any]) { lock.lock(); defer { lock.unlock() }; list.append(op) }
+    static func remove(_ trackId: String) {
+        lock.lock(); defer { lock.unlock() }
+        list.removeAll { (($0["track"] as? [String: Any])?["id"] as? String) == trackId }
+    }
+    static var ops: [[String: Any]] { lock.lock(); defer { lock.unlock() }; return list }
+}
+
 /// Changes made with no connection, kept on the phone in the order made (KeptDir "outbox"), until Edits.flush sends
 /// them. Until then each load lays them over the server's library, so they never vanish.
 enum Outbox {

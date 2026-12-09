@@ -165,7 +165,7 @@ import SwiftUI
                 // Changes made on a phone wait on the server until the computer applies them; they are applied here
                 // too, as the web app does (owner: a deleted folder came back on the next load).
                 // changes still not sent (Outbox) are laid over the fresh library so they stay
-                let ld = Self.withPendingEdits(ld0, ed, extra: Self.goneFolderOps() + Outbox.ops)
+                let ld = Self.withPendingEdits(ld0, ed, extra: Self.goneFolderOps() + Outbox.ops + Uploading.ops)
                 guard let l = try? JSONDecoder().decode(CloudLibrary.self, from: ld), let t = try? JSONDecoder().decode(TokensReply.self, from: td) else { return nil }
                 return (l, t, ld)
             }.value
@@ -302,6 +302,8 @@ import SwiftUI
         return (e as NSError).domain == NSURLErrorDomain && (e as NSError).code == NSURLErrorCancelled
     }
 
+    /// A change shown on this iPhone only, not sent (a song whose audio is still uploading: Uploading).
+    func showHere(_ ops: [[String: Any]]) async { await applyHere(ops) }
     private func applyHere(_ ops: [[String: Any]]) async {
         if guest { withAnimation(Self.motion) { applyGuest(ops) }; return }
         // every change with the web app's rules (folders, duplicates, moves), on the library as the server sent it
@@ -421,6 +423,30 @@ import SwiftUI
     }
 
     /// Adds an audio file to the cloud (upload first, then the edit). Returns the new track id.
+    /// A song into a project at once (owner, Dec 9: "it should be instant"): it shows on the tracklist and plays from
+    /// this iPhone straight away; its audio goes up behind it, then the change is sent and the project syncs. Returns the
+    /// upload, which throws if the audio or the change could not go up (the song then comes off again).
+    func addSongNow(file: URL, title: String, artist: String, dur: Double, to colId: String) async -> Task<Void, Error> {
+        let id = Edits.newId(), ext = file.pathExtension.lowercased().isEmpty ? "m4a" : file.pathExtension.lowercased()
+        let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0
+        let track: [String: Any] = ["id": id, "title": title, "artist": artist, "ext": ext, "dur": dur, "size": size, "added": Int(Date().timeIntervalSince1970 * 1000)]
+        let op: [String: Any] = ["op": "addTrack", "track": track, "colId": colId]
+        Offline.shared.keep(id, file: file)
+        Uploading.add(op)
+        await showHere([op])
+        let mime = Self.mime(ext)
+        return Task { @MainActor in
+            do {
+                try await API.upload(key: id, file: file, type: mime)
+                try await Edits.send([op])
+                Uploading.remove(id)
+            } catch {
+                Uploading.remove(id)
+                Offline.shared.remove(id)
+                throw error
+            }
+        }
+    }
     func addSong(file: URL, title: String, artist: String, dur: Double, to colId: String?, place: String = "tracks", source: String? = nil, reload: Bool = true) async throws -> String {
         let id = Edits.newId(), ext = file.pathExtension.lowercased().isEmpty ? "m4a" : file.pathExtension.lowercased()
         try await API.upload(key: id, file: file, type: Self.mime(ext))

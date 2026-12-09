@@ -759,15 +759,23 @@ private struct DiscDrag: ViewModifier {
         let lib = Library.shared
         Task {
             var failed = 0
+            var ups: [Task<Void, Error>] = []
             for (i, u) in urls.enumerated() {
-                adding = urls.count == 1 ? (lib.guest ? "Saving…" : "Uploading…") : "Adding \(i + 1) of \(urls.count)…"
+                adding = urls.count == 1 ? (lib.guest ? "Saving…" : "Uploading…") : (lib.guest ? "Adding " : "Uploading ") + "\(i + 1) of \(urls.count)…"
                 do {
                     var f = try ImportedFile.copy(u)
                     if UTType(filenameExtension: f.pathExtension)?.conforms(to: .movie) == true { f = try await AudioOnly.extract(f) }
                     let d = (try? await AVURLAsset(url: f).load(.duration).seconds) ?? 0
-                    _ = try await lib.addSong(file: f, title: u.deletingPathExtension().lastPathComponent, artist: c.artistLine, dur: d, to: c.id, reload: false)
+                    let title = u.deletingPathExtension().lastPathComponent
+                    if lib.guest {
+                        _ = try await lib.addSong(file: f, title: title, artist: c.artistLine, dur: d, to: c.id, reload: false)
+                    } else {
+                        // on the tracklist at once, playing from this iPhone; the audio goes up behind it (owner, Dec 9)
+                        ups.append(await lib.addSongNow(file: f, title: title, artist: c.artistLine, dur: d, to: c.id))
+                    }
                 } catch { failed += 1 }
             }
+            for up in ups { if (try? await up.value) == nil { failed += 1 } }
             await lib.load()
             adding = failed == 0 ? nil : failed == 1 ? "One file could not be added." : "\(failed) files could not be added."
             if failed > 0 { try? await Task.sleep(for: .seconds(4)); adding = nil }
