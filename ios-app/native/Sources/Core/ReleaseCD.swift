@@ -32,8 +32,16 @@ import UIKit
     static func make(_ c: Col, work: URL) async -> Folder? {
         if c.isFolder || c.isQuickAlbum || Auth.shared.guest { return nil }
         let ref = AlbumRef.col(c.id)
-        // fetches the saved CD into the phone's kept folder when it is not there yet (as the album page does)
-        let scene: SCNScene? = await CaseModels.shared.scene(ref, .cd)
+        // fetches the saved CD into the phone's kept folder when it is not there yet (as the album page does). The
+        // stamp (cd3d) is not in every library list, so a project without one may still have a CD: with no stamp and
+        // nothing kept, the fetch gets a few seconds instead of the album page's 20 (it carries on for next time)
+        let known: Bool = c.cd3d != nil || CaseModels.keptFile(ref, .cd) != nil
+        var scene: SCNScene? = nil
+        if known {
+            scene = await CaseModels.shared.scene(ref, .cd)
+        } else {
+            scene = await sceneWithin(ref, seconds: 5)
+        }
         guard let kept = CaseModels.keptFile(ref, .cd) else { return nil }
         let fm = FileManager.default
         let dir: URL = work.appendingPathComponent("3d-cd", isDirectory: true)
@@ -114,6 +122,28 @@ import UIKit
             out.append(ok)
         }
         return out
+    }
+
+    /// Set when the fetch is done.
+    @MainActor private final class Flag {
+        var done = false
+    }
+
+    /// The saved CD, or nil when it is not here within `seconds`.
+    private static func sceneWithin(_ ref: AlbumRef, seconds: Double) async -> SCNScene? {
+        let flag = Flag()
+        let task = Task { () -> SCNScene? in
+            let s: SCNScene? = await CaseModels.shared.scene(ref, .cd)
+            flag.done = true
+            return s
+        }
+        var waited: Double = 0
+        while !flag.done && waited < seconds {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            waited += 0.2
+        }
+        if !flag.done { return nil }
+        return await task.value
     }
 
     /// One panel picture as a PNG file, turned the right way up: the desktop's exporter stores each panel flipped
