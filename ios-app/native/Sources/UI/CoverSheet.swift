@@ -49,6 +49,11 @@ struct CoverSheet: View {
         L.append(.cd); L.append(.vinyl)
         return L
     }
+    /// The cover art's link (a Store album's cover).
+    private var mainArt: URL? {
+        if case .owned(let o) = ref { return lib.coverURL(o) }
+        return col?.cover.flatMap { links["art:" + $0] }
+    }
     private func isMain(_ it: Item) -> Bool { if case .cover(let id, _) = it { return id == col?.cover }; return false }
     /// What the album page shows now.
     private func isShown(_ it: Item) -> Bool {
@@ -127,8 +132,10 @@ struct CoverSheet: View {
                 Cover(url: lib.coverURL(o)).aspectRatio(1, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).artShadow(10)
             }
-        case .cd: AlbumArt3D(ref: ref, fmt: .cd, art: nil, ignoreFlat: true)
-        case .vinyl: AlbumArt3D(ref: ref, fmt: .vinyl, art: nil, ignoreFlat: true)
+        // with the cover art's link: an album with no saved CD or vinyl gets one made from it (owner, Dec 9: with none,
+        // the vinyl fell back to the flat cover)
+        case .cd: AlbumArt3D(ref: ref, fmt: .cd, art: mainArt, ignoreFlat: true)
+        case .vinyl: AlbumArt3D(ref: ref, fmt: .vinyl, art: mainArt, ignoreFlat: true)
         }
     }
 
@@ -187,8 +194,7 @@ struct CoverSheet: View {
     }
     /// The CD and the vinyl as the album page shows them: the saved model, else the one made from the cover.
     private func loadShots() async {
-        var art: URL? = col.flatMap { c in c.cover.flatMap { links["art:" + $0] } }
-        if case .owned(let o) = ref { art = lib.coverURL(o) }
+        let art: URL? = mainArt
         for (it, f) in [(Item.cd, CaseModels.Fmt.cd), (Item.vinyl, CaseModels.Fmt.vinyl)] where shots[it] == nil {
             var s: SCNScene? = await CaseModels.shared.scene(ref, f)
             if s == nil { s = await CaseModels.shared.made(ref, f, art: art) }
