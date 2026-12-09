@@ -152,7 +152,10 @@ struct CDPlayerView: View {
         guard p.duration > 0 else { return }
         let dx: CGFloat = at.x - d.c.x, dy: CGFloat = at.y - d.c.y
         // the middle of the disc: a few points there are a large angle, so it does not turn from there
-        if dx * dx + dy * dy < (d.r * 0.25) * (d.r * 0.25) { return }
+        if dx * dx + dy * dy < (d.r * 0.25) * (d.r * 0.25) {
+            if let t = turnFrom { turnFrom = (a: .nan, f: t.f, f0: t.f0) } // through the middle: the turn picks up where the finger comes out
+            return
+        }
         let a: Double = Double(atan2(dy, dx))
         let span: Double = DiscWave.a1 - DiscWave.a0
         if turnFrom == nil {
@@ -166,7 +169,7 @@ struct CDPlayerView: View {
         }
         guard let from = turnFrom else { return }
         // each step from the last one (the shortest way round), so a long turn past half a circle never jumps
-        var step: Double = a - from.a
+        var step: Double = from.a.isNaN ? 0 : a - from.a
         if step > .pi { step -= 2 * .pi } else if step < -.pi { step += 2 * .pi }
         let f: Double = min(1, max(0, from.f + step / span))
         turnFrom = (a: a, f: f, f0: from.f0)
@@ -242,35 +245,55 @@ struct CDPlayerView: View {
         let m = CaseModels.shared
         let art: URL? = it.art
         let key: String = ref?.id ?? ("song:" + it.id)
+        let plainKey: String = key + "|plain" // its own place: the plain case and the cover's case never replace each other
         // every await below can outlast the song (a download is not stopped by a skip): only the song still playing is shown
         func still() -> Bool { !Task.isCancelled && item?.id == it.id }
-        let face: UIImage? = await Self.discFace(art)
-        guard still() else { return }
-        var shown = false
-        if let ref {
-            // a saved CD from an older export (no edge lines) glitches: the case made from the cover stands in, as in the Music Player
-            let saved: SCNScene? = m.cached(ref, .cd).flatMap { AlbumArt3D.hasLines($0.rootNode) ? $0 : nil }
-            if let s = saved ?? m.madeCached(ref, .cd, art: art).map({ Self.withDisc($0, key: key, art: art, face: face) }) { if scene !== s { scene = s }; shown = true }
-        }
-        // nothing ready yet: the song's own plain case at once, never the last song's case or a blank, while the real one loads
-        // (a saved CD kept on the phone opens in a moment: no plain case flashes before it)
-        let keptCD: Bool = ref.map { CaseModels.keptFile($0, .cd) != nil } ?? false
-        if !shown && !keptCD {
-            let plain = await m.playerCase(key: key, art: nil, titles: [it.title])
+        // 1. a case already in memory shows at once; else never the last song's case: a saved CD kept on the phone opens
+        // in a moment (nothing until then), anything else shows the song's plain case while its own is made
+        if let s = readyCase(key: key, art: art) { if scene !== s { scene = s } }
+        else if let ref, CaseModels.keptFile(ref, .cd) != nil, !Auth.shared.guest { scene = nil }
+        else {
+            let plain = await m.playerCase(key: plainKey, art: nil, titles: [it.title])
             guard still() else { return }
-            scene = Self.withDisc(plain, key: key, art: nil, face: nil)
+            scene = Self.withDisc(plain, key: plainKey, art: nil, face: nil)
         }
+        // 2. the best there is: the saved CD, else a case made from the cover, else the song's own
         if let ref {
             if let s = await m.scene(ref, .cd), AlbumArt3D.hasLines(s.rootNode) { if still() { scene = s }; return }
             guard still() else { return }
-            if let s = await m.made(ref, .cd, art: art) { if still() { scene = Self.withDisc(s, key: key, art: art, face: face) }; return }
+            if let s = await m.made(ref, .cd, art: art) {
+                let face: UIImage? = await Self.discFace(art) // read after the cover was fetched for the case
+                if still() { scene = Self.withDisc(s, key: key, art: art, face: face) }
+                return
+            }
+            guard still() else { return }
         }
-        guard still(), art != nil else { return } // no cover: the plain case is the one
+        if art == nil {
+            // no cover: the plain case is the one (shown above, unless the kept CD was waited for and failed)
+            if scene == nil {
+                let plain = await m.playerCase(key: plainKey, art: nil, titles: [it.title])
+                if still() { scene = Self.withDisc(plain, key: plainKey, art: nil, face: nil) }
+            }
+            return
+        }
         let s = await m.playerCase(key: key, art: art, titles: [it.title])
         guard still() else { return }
-        let face2: UIImage? = await Self.discFace(art)
+        let face: UIImage? = await Self.discFace(art)
         guard still() else { return }
-        scene = Self.withDisc(s, key: key, art: art, face: face2)
+        scene = Self.withDisc(s, key: key, art: art, face: face)
+    }
+    /// A case for this song already in memory, with no waiting: the saved CD, a case made from the cover, or its own.
+    private func readyCase(key: String, art: URL?) -> SCNScene? {
+        let m = CaseModels.shared
+        let face: UIImage? = art.flatMap { CoverCache.shared.memory(CoverCache.key($0)) }
+        if let ref {
+            if let s = m.cached(ref, .cd), AlbumArt3D.hasLines(s.rootNode) { return s }
+            if let s = m.madeCached(ref, .cd, art: art) { return Self.withDisc(s, key: key, art: art, face: face) }
+        }
+        if let s = m.playerCached(key: key, art: art) { return Self.withDisc(s, key: key, art: art, face: face) }
+        // a song with no cover in no project: its plain case is the one
+        if art == nil, ref == nil, let s = m.playerCached(key: key + "|plain", art: nil) { return Self.withDisc(s, key: key + "|plain", art: nil, face: nil) }
+        return nil
     }
     /// The cover for the disc's face: from memory, else from the phone (it may have left memory since the case was made).
     private static func discFace(_ art: URL?) async -> UIImage? {

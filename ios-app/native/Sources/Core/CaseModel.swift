@@ -134,6 +134,13 @@ import GLTFKit2
         if img != nil || art == nil { cache[k] = s; madeArt[k] = ck; touch(k) }
         return s
     }
+    /// The CD Player's case if it is already in memory for this cover (no waiting).
+    func playerCached(key: String, art: URL?) -> SCNScene? {
+        let k: String = key + "|player|made"
+        let ck: String = art.map { CoverCache.key($0) } ?? ""
+        guard let s = cache[k], madeArt[k] == ck else { return nil }
+        touch(k); return s
+    }
     /// A cover for a song with none: a soft two-colour gradient from its own name, as a project with no cover shows.
     private static func plainFace(_ key: String) -> UIImage {
         let n: Int = key.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
