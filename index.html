@@ -38,7 +38,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
 a { color: inherit; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+html.kbnav :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; } /* owner: focus ring shows only while navigating by keyboard, never on a mouse-opened menu/modal auto-focus */
 h1, h2, h3 { font-family: var(--f); margin: 0; text-wrap: balance; }
 .faint { color: var(--ink2); margin: 0; } .small { font-size: 12.5px; } .pad { padding: 6px 10px; }
 .mono { font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--ink2); }
@@ -326,6 +326,7 @@ textarea.field { resize: vertical; }
   transform: translateY(16px) scale(.95); opacity: 0; visibility: hidden; transition: opacity .25s, transform .45s var(--ease), visibility 0s .45s; -webkit-backdrop-filter: blur(40px) saturate(180%); backdrop-filter: blur(40px) saturate(180%); }
 .modal.open { transform: none; opacity: 1; /* centred by margins, not translate(-50%): an odd-sized window would land on half pixels and its text would look blurry */ visibility: visible; transition: opacity .25s, transform .5s var(--ease), visibility 0s; }
 .modal h2 { font-size: 22px; } .modal .lab { margin-top: 8px; }
+.modal .md-x { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--panel2); color: var(--ink2); z-index: 3; } .modal .md-x:hover { color: var(--ink); background: var(--panel3); } .modal:has(.md-x) h2 { padding-right: 40px; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
 .sw { width: 30px; height: 30px; border-radius: 50%; background: var(--c); border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(128,128,128,.4); transition: transform .3s var(--ease); }
 .sw:hover { transform: scale(1.12); } .sw.on { border-color: var(--ink); transform: scale(1.12); }
@@ -2753,6 +2754,8 @@ html[data-noartsh] { --art-sh: none; }
 .tm-i { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); } .tm-ic { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--panel2); color: var(--ink2); } .tm-ic .daw-i { width: 30px; height: 30px; }
 .tm-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .tm-t b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tm-t small { font-size: 13.5px; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-sub { margin: 10px 0 2px; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); } .tm-empty { margin: 6px 0; }
+/* owner: "compact this, it's a lil weird to read" — a tighter Track Menu, same rows, less air */
+.tm-body { padding: 6px 18px 12px; } .tm-fold { margin-top: 6px; } .tm-fold > summary { padding: 7px 11px; font-size: 14.5px; gap: 9px; } .tm-fold > summary b { font-size: 14.5px; } .tm-fold > summary small { font-size: 12.5px; } .tm-fb { padding: 0 11px 8px; } .tm-fb .tm-i { font-size: 14px; } .tm-i { padding: 6px 0; gap: 9px; } .tm-ic { width: 26px; height: 26px; } .tm-ic .daw-i { width: 26px; height: 26px; } .tm-t b { font-size: 14px; } .tm-t small { font-size: 12.5px; } .tm-newf { margin-top: 9px; padding: 9px; font-size: 14px; }
 .tm-grp { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px 8px; } .tm-grp > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 6px 0; list-style: none; } .tm-grp > summary::-webkit-details-marker { display: none; } .tm-grp .linkbtn { font-size: 12px; margin-left: 10px; }
 .tm-mv { max-width: 120px; height: 28px; border-radius: 8px; background: var(--field); color: var(--ink); border: 1px solid var(--line); font-size: 12px; }
 
@@ -4552,7 +4555,7 @@ html[data-skin="dk"][data-tone="light"]:not([data-look]):not([data-crystal]) .ps
 .ps.psui.locked { grid-template-columns: var(--rd-rail) 0 minmax(0, 1fr) 0; }
 @media (max-width: 900px) { .ps.psui { grid-template-rows: 36px 46px 38px minmax(360px, 1fr) 32px; } }
 /* keyboard focus: a ring in the accent on everything that takes focus */
-.ps.psui :is(button, [role="tab"], [role="button"], a, summary, [tabindex]:not([tabindex="-1"])):focus-visible, body:has(#ps.psui) :is(#ctx, #ctxsub) .ctx-i:focus-visible { outline: 2px solid var(--rd-acc); outline-offset: 1px; }
+html.kbnav .ps.psui :is(button, [role="tab"], [role="button"], a, summary, [tabindex]:not([tabindex="-1"])):focus-visible, html.kbnav body:has(#ps.psui) :is(#ctx, #ctxsub) .ctx-i:focus-visible { outline: 2px solid var(--rd-acc); outline-offset: 1px; }
 .ps.psui :is(input, select, textarea):focus-visible { outline: 2px solid var(--rd-acc); outline-offset: 0; border-color: var(--rd-acc); }
 .ps.psui .rng-vw input.rng-v:focus { outline: 2px solid var(--rd-acc); outline-offset: 0; }
 .ps.psui :is(input, textarea)::placeholder { color: var(--pt2); opacity: 1; }
@@ -7744,6 +7747,15 @@ async function altCreate(id) { const t = trk(id); if (!t) return; const root = a
   if (b) { await DB.put(nt.id, b); srcs[nt.id] = URL.createObjectURL(b); } S.tracks.splice(S.tracks.indexOf(t) + 1, 0, nt); altMap.m = null;
   if (c && dgEditable(c)) { c.alt = [...(c.alt || []), nt.id]; if (c.deck && Array.isArray(c.deck.f) && !c.deck.f.includes(DECK_AL) && c.deck.f.length < DECK_MAX) c.deck.f.push(DECK_AL); deckSetOpen(c, DECK_AL, true); }
   save(); refresh(); toast('Made ' + dispTitle(nt) + (c && dgEditable(c) ? ' in Alternates of ' + c.name : '') + '. Rename it, replace its audio or link its own project file.'); }
+/* owner: Alt-drag an audio file (from the Content Drawer or the computer) onto a song imports it and links it as that song's alternate, in the Alternates drawer. */
+function altDeckShow(c) { if (c.deck && Array.isArray(c.deck.f) && !c.deck.f.includes(DECK_AL) && c.deck.f.length < DECK_MAX) c.deck.f.push(DECK_AL); deckSetOpen(c, DECK_AL, true); }
+function altAttach(c, ids, parentId) { const parent = trk(parentId); if (!c || !parent || !dgEditable(c)) return 0; let n = 0; ids.filter(trk).forEach(id => { if (id !== parentId && altLink(trk(id), parent)) { altMove(c, id, 'alt'); n++; } }); if (n) altDeckShow(c); return n; }
+async function altDropFiles(files, c, parentId) {
+  const parent = trk(parentId); if (!c || !parent || !dgEditable(c)) return false;
+  const before = S.tracks.length; await handleFiles(files); const added = S.tracks.slice(before); if (!added.length) return false;
+  let n = 0; added.forEach(t => { if (altLink(t, parent)) { altMove(c, t.id, 'alt'); n++; } });
+  altDeckShow(c); save(); refresh();
+  if (n) toast(n === 1 ? dispTitle(added[0]) + ' is now an alternate of ' + dispTitle(parent) : n + ' alternates of ' + dispTitle(parent)); return true; }
 /* a title as it's listed: an instrumental's own name, then its (first) song in brackets, a button that plays that song; a song with an instrumental gets a label that plays it */
 function instTitle(t) { const s = instOf(t), it = s.length ? null : instsFor(t)[0], so = s.length && trk(s[0]), ap = altParent(t), al = altsFor(t);
   return esc(dispTitle(t)) + (so ? ` (<button class="inst-of" data-act="inst-play" data-id="${so.id}" title="Play ${esc(instName(so))}">${esc(instName(so))}</button>)` : '')
@@ -8447,13 +8459,13 @@ function saveDetails() {
     { const ro = $$('#modal [data-m="role"]'), wo = $$('#modal [data-m="who"]'), nm = o => JSON.stringify(Object.entries(o || {}).filter(x => x[1]).sort()); /* bh-cow: a change made to a song other projects have too goes to this project's own copy */
       const same = (v('m-ttitle') || t.title) === t.title && list('artist').join(', ') === (t.artist || '') && (+v('m-bpm') || 0) === (t.bpm || 0) && v('m-key') === (t.key || '')
         && JSON.stringify(ro.map((r, i) => ({ role: r.value.trim(), name: (wo[i].value || '').trim() })).filter(c => c.role && c.name)) === JSON.stringify(t.credits || [])
-        && nm({ genre: v('m-genre'), year: v('m-year'), isrc: v('m-isrc').toUpperCase(), label: v('m-label'), copyright: v('m-copy'), explicit: $('#m-explicit').checked }) === nm(t.meta);
+        && nm({ genre: v('m-genre'), year: v('m-year'), recorded: v('m-recorded'), isrc: v('m-isrc').toUpperCase(), label: v('m-label'), copyright: v('m-copy'), explicit: $('#m-explicit').checked }) === nm(t.meta);
       if (!same) { M.id = cowId(M.id); t = trk(M.id) || t; } }
     t.title = v('m-ttitle') || t.title; t.artist = list('artist').join(', ');
     const roles = $$('#modal [data-m="role"]'), whos = $$('#modal [data-m="who"]');
     t.credits = roles.map((r, i) => ({ role: r.value.trim(), name: (whos[i].value || '').trim() })).filter(c => c.role && c.name);
     t.bpm = +v('m-bpm') || 0; t.key = v('m-key');
-    t.meta = { genre: v('m-genre'), year: v('m-year'), isrc: v('m-isrc').toUpperCase(), label: v('m-label'), copyright: v('m-copy'), explicit: $('#m-explicit').checked };
+    t.meta = { genre: v('m-genre'), year: v('m-year'), recorded: v('m-recorded'), isrc: v('m-isrc').toUpperCase(), label: v('m-label'), copyright: v('m-copy'), explicit: $('#m-explicit').checked };
     toast('Saved ' + t.title);
     if (S.editId === t.id) setTimeout(() => openDrawer(t.id), 0);
   }
@@ -8543,7 +8555,7 @@ function openModal(kind, id, x = {}) {
     const pc = S.cols.find(c => (c.tracks || []).includes(t.id)), crumb = (ic, nm, a, on) => `<button class="cdr-crumb ${on ? 'on' : ''}" ${on ? 'aria-current="location"' : `data-act="tm-crumb" data-id="${t.id}" data-k="${a}"`}>${ic}${esc(nm)}</button>`, sep = `<i class="cdr-sep" aria-hidden="true">${ico('chevR', 11)}</i>`; /* the drawer's own path bar */
     h = `<div class="cov-head tm-head tm-dw"><nav class="cdr-crumbs" aria-label="Path to this song">${crumb(ico('folder', 14), 'Content Drawer', 'drawer')}${pc ? sep + crumb(ico('disc', 14), pc.name, 'proj') : ''}${sep}${crumb(ico('wave', 14), dispTitle(t), '', true)}</nav><button class="ib cov-x" data-act="close-modal" aria-label="Close">${ico('x', 16)}</button></div>
       <div class="tm-body tm-dw">
-        <div class="tm-i"><span class="tm-ic">${ico('list', 18)}</span><span class="tm-t"><b>Details</b><small>Title, credits, key, BPM, lyrics</small></span><button class="btn sm" data-act="meta-open" data-id="${t.id}">Open</button></div>
+        <div class="tm-i"><span class="tm-ic">${ico('list', 18)}</span><span class="tm-t"><b>Details</b><small>Title, credits, key, BPM, recording date, lyrics</small></span><button class="btn sm" data-act="meta-open" data-id="${t.id}">Open</button></div>
         ${stemsOk(t) ? `<div class="tm-i"><span class="tm-ic">${ico('wave', 18)}</span><span class="tm-t"><b>Split stems</b><small>Drums, bass, other and vocals, made on this device</small></span><button class="btn sm" data-act="stems-open" data-id="${t.id}">Split…</button></div>` : ''}
         ${fold('ver', true, 'folder', SV ? 'Change version' : 'Versions', n(vs0.length, 'version'), SV ? '' : plus('Add a version', `data-act="tm-ver-add" data-id="${t.id}"`), vs0.length ? vs0.map(vRow).join('') : empty('Every version is in an audio folder below.'))}
         ${fold('prj', true, 'folder', 'Project files', n(ls0.length, 'file'), desk ? plus('Link a project file', `data-act="tm-link" data-id="${t.id}"`) : '', (ls0.length ? ls0.map(([L, i]) => lRow(L, i)).join('') : empty(links.length ? 'Every project file is in an audio folder below.' : 'No project files yet.')) + (ls0.length ? '<p class="faint tm-note">The starred one is what <b>Open in…</b> opens.</p>' : ''))}
@@ -8638,6 +8650,7 @@ function openModal(kind, id, x = {}) {
     <table class="mtable details"><tbody>
       <tr><th>Genre</th><td><input class="field" id="m-genre" value="${esc(m.genre || '')}"></td><th>Year</th><td><input class="field" id="m-year" inputmode="numeric" value="${esc(m.year || '')}"></td></tr>
       <tr><th>Tempo</th><td><input class="field" id="m-bpm" type="number" min="0" max="300" value="${esc(t.bpm || '')}" placeholder="BPM"></td><th>Key</th><td><input class="field" id="m-key" value="${esc(t.key || '')}"></td></tr>
+      <tr><th>Recorded</th><td colspan="3"><input class="field" id="m-recorded" type="date" value="${esc(m.recorded || '')}" aria-label="Recording date" style="max-width:220px"></td></tr>
       <tr><th>ISRC</th><td><input class="field" id="m-isrc" value="${esc(m.isrc || '')}" placeholder="US-XXX-26-00001"></td><th>Label</th><td><input class="field" id="m-label" value="${esc(m.label || '')}"></td></tr>
       <tr><th>Copyright</th><td colspan="3"><input class="field" id="m-copy" value="${esc(m.copyright || '')}" placeholder="© ${new Date().getFullYear()} ${esc(projArtist(projOf(t)))}"></td></tr>
       <tr><th>Explicit</th><td colspan="3"><label class="check"><input type="checkbox" id="m-explicit" ${m.explicit ? 'checked' : ''}><span>Yes</span></label></td></tr>
@@ -8758,7 +8771,7 @@ function openModal(kind, id, x = {}) {
     <div class="il-list" id="il-list">${instPickHTML(id, '')}</div>`;
   } else if (kind === 'altlink') { /* bh-alternates: Link alternate version… */
     const t = trk(id), child = x.as === 'child';
-    h = `<h2>Link alternate version</h2><div class="seg" role="group" aria-label="Which way" style="margin-top:6px">${[['child', 'This is an alternate of…'], ['parent', 'Add an alternate to this']].map(([k, l]) => `<button class="${x.as === k ? 'on' : ''}" data-act="alt-mode" data-k="${k}" aria-pressed="${x.as === k}">${l}</button>`).join('')}</div>
+    h = `<button class="ib md-x" data-act="close-modal" aria-label="Close" title="Close">${ico('x', 16)}</button><h2>Link alternate version</h2><div class="seg full" role="group" aria-label="Which way" style="margin-top:6px">${[['child', 'This is an alternate of…'], ['parent', 'Add an alternate to this']].map(([k, l]) => `<button class="${x.as === k ? 'on' : ''}" data-act="alt-mode" data-k="${k}" aria-pressed="${x.as === k}">${l}</button>`).join('')}</div>
     <p class="faint small" style="margin:8px 0 0">${child ? 'Choose the song this is an alternate version of:' : 'Choose a song that is an alternate version of'} <b>${esc(t ? dispTitle(t) : '')}</b>${child ? '.' : '. You can link more than one.'} An alternate stays its own song, with its own project files and versions.</p>
     <label class="search box" style="margin-top:8px">${ico('search', 15)}<input id="il-q" type="search" placeholder="Search your songs" autocomplete="off" aria-label="Search your songs"></label>
     <div class="il-list" id="il-list">${altPickHTML(id, '')}</div>`;
@@ -22441,7 +22454,7 @@ function songInfoText(t, n) {
   const g = {}; (t.credits || []).forEach(x => { if (x.role && x.name) (g[x.role] = g[x.role] || []).push(x.name); }); Object.entries(g).forEach(([r, ns]) => add(r, ns.join(', ')));
   add('Length', fmt(verDur(t))); add('BPM', t.bpm); add('Key', t.key); add('Status', ST[t.status]);
   const v = t.ver && t.versions.find(x => x.id === t.ver); add('Version', v ? v.name : '');
-  add('ISRC', m.isrc); add('Genre', m.genre); add('Year', m.year); add('Label', m.label); add('Copyright', m.copyright); if (m.explicit) add('Explicit', 'Yes');
+  add('ISRC', m.isrc); add('Genre', m.genre); add('Year', m.year); add('Recorded', m.recorded ? fdate(m.recorded) : ''); add('Label', m.label); add('Copyright', m.copyright); if (m.explicit) add('Explicit', 'Yes');
   if ((t.lyrics || '').trim()) L.push('', 'Lyrics:', t.lyrics.trim());
   return L.join('\n');
 }
@@ -25692,6 +25705,8 @@ document.addEventListener('dragover', e => {
   const row = e.target.closest && e.target.closest('.row[data-row="col"]');
   const d = e.target.closest && e.target.closest('[data-drop]');
   $$('.over').forEach(x => { if (x !== row) x.classList.remove('over'); }); $$('.dropping').forEach(x => { if (x !== d) x.classList.remove('dropping'); });
+  /* owner: Alt + an audio file over a song targets that song (link as alternate), not the whole-page drop overlay */
+  if (e.altKey && row && S.view === 'collection' && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); $('#drop').hidden = true; row.classList.add('over'); return; }
   if (dragId && row && row.dataset.id !== dragId && S.view === 'collection') { e.preventDefault(); row.classList.add('over'); }
   else if (dragId && e.target.closest && e.target.closest('[data-sdrop]')) { e.preventDefault(); e.target.closest('[data-sdrop]').classList.add('dropping'); }
   else if (dragId && libDropT(e)) { e.preventDefault(); const T = libDropT(e); if (T.a) T.a.classList.add('over'); }
@@ -25715,6 +25730,16 @@ document.addEventListener('drop', e => {
   if (!UI.psDrag && e.target.closest && e.target.closest('#ps') && e.dataTransfer.files && e.dataTransfer.files.length) { e.preventDefault(); cdDropHint(''); cdDropFiles(e); return; }
   const row = e.target.closest && e.target.closest('.row[data-row="col"]'), d = e.target.closest && e.target.closest('[data-drop]'), txt = e.dataTransfer.getData('text/plain');
   $$('.dropping, .over').forEach(x => x.classList.remove('dropping', 'over'));
+  /* owner: hold Alt and drop a song on another song to link it as that song's alternate, moving it into the Alternates drawer from wherever it was. */
+  if (e.altKey && row && S.view === 'collection') {
+    const c = col(S.colId), b = row.dataset.id;
+    if (txt.startsWith('track:')) { e.preventDefault(); const a = txt.slice(6);
+      if (!c || !dgEditable(c)) { toast((c ? c.name : 'This project') + ' cannot be changed'); return; }
+      if (a === b || !trk(a) || !trk(b)) return;
+      if (altLink(trk(a), trk(b))) { altMove(c, a, 'alt'); altDeckShow(c); save(); refresh(); toast(dispTitle(trk(a)) + ' is now an alternate of ' + dispTitle(trk(b))); }
+      else toast('Those two can’t be linked'); return; }
+    if (e.dataTransfer.files && e.dataTransfer.files.length) { e.preventDefault(); altDropFiles([...e.dataTransfer.files], c, b); return; }
+  }
   { const dh = e.target.closest && (e.target.closest('.dischead') || (!e.target.closest('.row') && e.target.closest('.discol'))), c = S.view === 'collection' && col(S.colId);
     if (dh && c && hasDiscs(c) && txt.startsWith('track:') && dh.dataset.disc === discOf(c, txt.slice(6))) { $$('.dischead.over').forEach(x => x.classList.remove('over')); return; }
     if (dh && c && hasDiscs(c)) { e.preventDefault(); $$('.dischead.over').forEach(x => x.classList.remove('over'));
@@ -26415,6 +26440,9 @@ document.addEventListener('keydown', e => {
   else if ((e.key === 'ArrowLeft' || e.key === 'Escape') && a && a.closest('#ctxsub')) { e.preventDefault(); e.stopImmediatePropagation(); const b = $(`#ctx [data-sub="${$('#ctxsub').dataset.of}"]`); ctxCloseSub(); if (b) b.focus(); }
 }, true);
 document.addEventListener('pointerdown', () => { UI.tmT = null; }, true); document.addEventListener('contextmenu', () => { UI.tmT = null; }, true); /* a track menu sets it again, after these */
+/* owner: "dumbass outline" — the focus ring only appears while someone is navigating by keyboard. A mouse click (which also opens menus/modals and auto-focuses their first control) turns it off. */
+addEventListener('keydown', e => { if (['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'Enter', ' '].includes(e.key)) document.documentElement.classList.add('kbnav'); }, true);
+['pointerdown', 'mousedown', 'touchstart'].forEach(ev => addEventListener(ev, () => document.documentElement.classList.remove('kbnav'), true));
 function closeCtx() { ctxCloseSub(); const m = $('#ctx'); if (m) m.remove(); }
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl+';
 function layerMenu(L) {
@@ -27366,7 +27394,7 @@ function dgMark(T) {
   else if (!dk) { clearTimeout(DG.openTm); DG.openT = null; }
 }
 function dgValid() { $$('#side [data-act="col"][data-id], #main .acard[data-id]').forEach(x => x.classList.toggle('dg-ok', dgEditable(col(x.dataset.id)))); } /* while dragging, only projects show as places to drop */
-function dgOn(on) { document.body.classList.toggle('dg-on', !!on); if (on) dgValid(); else { DG.files = false; $$('.dg-ok').forEach(x => x.classList.remove('dg-ok')); dgMark(null); clearTimeout(DG.openTm); DG.openT = null; } }
+function dgOn(on) { document.body.classList.toggle('dg-on', !!on); if (on) dgValid(); else { DG.files = false; DG.alt = false; $$('.dg-ok').forEach(x => x.classList.remove('dg-ok')); dgMark(null); clearTimeout(DG.openTm); DG.openT = null; } }
 function dgGhost(P, carry) {
   let g = $('#dgGhost'); if (!g) { g = document.createElement('div'); g.id = 'dgGhost'; document.body.appendChild(g); }
   const t = P.ids && trk(P.ids[0]), n = P.kind === 'cover' ? 1 : P.ids.length, src = P.kind === 'cover' || P.kind === 'disc' ? col(P.from) : t && (col(P.from) || S.cols.find(c => !isFolder(c) && c.tracks.includes(t.id))), art = src && artOf(src);
@@ -27407,6 +27435,7 @@ async function dgCover(from, cid, c, move) {
   save(); refresh(); toast(`${move ? 'Moved' : 'Added'} the cover to ${c.name}${main ? '' : '. Make it the main cover in Edit details.'}`);
 }
 async function dgApply(P, T, x, y) {
+  if (DG.alt && T.where === 'row' && T.ref && P.kind === 'songs') { const ids = P.ids.filter(trk), link = ids.filter(id => id !== T.ref); const n = altAttach(T.c, ids, T.ref); save(); refresh(); if (n) toast(n === 1 ? dispTitle(trk(link[0])) + ' is now an alternate of ' + dispTitle(trk(T.ref)) : n + ' alternates of ' + dispTitle(trk(T.ref))); else toast('Those can’t be linked'); return; } /* owner: Alt-drag a song onto a song */
   if (T.where === 'udir') return udToDir(P.ids, T.dir);
   const c = T.c, from = P.from && col(P.from), cross = !!(from && from !== c);
   let move = false; if (cross && dgEditable(from)) { const k = await dgAsk(x, y, P.kind === 'disc' ? P.name : P.kind === 'cover' ? 'the cover' : P.ids.filter(trk).length === 1 ? dispTitle(trk(P.ids.filter(trk)[0])) : P.ids.length + ' songs'); if (!k) return; move = k === 'move'; }
@@ -27422,6 +27451,7 @@ async function dgApply(P, T, x, y) {
   toast(`${cross && !move ? 'Added' : 'Moved'} ${what} to ${spot}`);
 }
 async function dgFiles(fs, T) {
+  if (DG.alt && T.where === 'row' && T.ref) { await altDropFiles(fs, T.c, T.ref); return; } /* owner: Alt-drop an audio file onto a song */
   if (T.where === 'deck') { await drwDrop(fs, T.c, T.fid); refresh(); return; }
   const c0 = dgCol(), before = new Set(S.tracks.map(t => t.id)); await handleFiles(fs);
   const ids = S.tracks.filter(t => !before.has(t.id)).map(t => t.id); if (!ids.length) return;
@@ -27431,7 +27461,9 @@ async function dgFiles(fs, T) {
 }
 /* is this drop for the code here, or for the older in-tracklist handlers (which animate the reorder)? */
 function dgMine(P, T, files) {
-  if (!T) return false; if (T.where === 'udir') return !files && !!P && P.kind === 'songs'; if (T.where === 'deck') return !!files; if (files) return true; if (!P) return false;
+  if (!T) return false;
+  if (DG.alt && T.where === 'row' && T.ref && (files || (P && P.kind === 'songs'))) return true; /* owner: Alt + a song or audio file onto a song links it as that song's alternate */
+  if (T.where === 'udir') return !files && !!P && P.kind === 'songs'; if (T.where === 'deck') return !!files; if (files) return true; if (!P) return false;
   if (P.kind === 'cover') return T.where === 'proj' && !!T.c && T.c.id !== P.from; /* owner: a project's cover only goes onto ANOTHER project (sidebar or Library card), never onto its own discs or songs */
   if (T.where === 'proj') return true;
   return P.from !== T.c.id || P.cut || T.where === 'cuts' || T.where === 'inst' || T.where === 'alt';
@@ -27445,13 +27477,13 @@ document.addEventListener('dragstart', e => {
   if (P.kind === 'cover') { e.dataTransfer.setData('text/plain', 'cover:' + P.from); e.dataTransfer.effectAllowed = 'copyMove'; }
 }, true);
 document.addEventListener('dragover', e => {
-  const files = !DG.p && dgFilesOf(e); if (!DG.p && !files) return; if (files && UI.modal) return;
+  const files = !DG.p && dgFilesOf(e); if (!DG.p && !files) return; if (files && UI.modal) return; DG.alt = !!e.altKey;
   if (files && !DG.files) { DG.files = true; document.body.classList.add('dg-on'); dgValid(); }
   const T = dgTarget(e.target, e.clientY); if (!dgMine(DG.p, T, files)) { dgMark(null); return; }
   e.preventDefault(); e.stopImmediatePropagation(); e.dataTransfer.dropEffect = /copy|all|uninit/i.test(e.dataTransfer.effectAllowed) ? 'copy' : 'move'; $('#drop').hidden = true; dgMark(T);
 }, true);
 document.addEventListener('drop', e => {
-  const P = DG.p, files = !P && dgFilesOf(e) ? [...e.dataTransfer.files] : null; if (!P && !files) return;
+  const P = DG.p, files = !P && dgFilesOf(e) ? [...e.dataTransfer.files] : null; if (!P && !files) return; DG.alt = !!e.altKey;
   const T = dgTarget(e.target, e.clientY); DG.p = null; dgOn(false); dgClean();
   if (!dgMine(P, T, files) || (files && (UI.modal || !files.length || files.some(f => /\.zip$/i.test(f.name))))) return;
   e.preventDefault(); e.stopImmediatePropagation(); $('#drop').hidden = true; $$('.dragging, .over, .dropping').forEach(x => x.classList.remove('dragging', 'over', 'dropping'));

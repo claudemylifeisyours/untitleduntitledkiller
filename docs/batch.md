@@ -46,3 +46,11 @@ Report → takedown flow + /admin controls, needed for DMCA safe harbor. Policy:
 - On takedown: the creator KEEPS their project. Their share link is killed. The album is removed from every library that saved it via the link — EXCEPT copies already downloaded on a device (those stay playable).
 - Pair with: strikes per account (Gizmo suggested 3 strikes → close account), a notice inbox, and a takedown button in /admin, with worker tests.
 - Builds with the social/admin pass; ties into the existing share-link + token model. Not started.
+
+## Alexis 0.4 — APM alternates / track editor (owner, Dec 9), desktop (index.html)
+These ship in the 0.4 Windows build (owner: "for alexis 4"). Light/dark visual pass still needs a real build (Electron can't be rendered in the cloud container).
+- **Focus ring only on keyboard nav ("dumbass outline").** The blue focus-visible ring was showing on the control a mouse-opened menu/modal auto-focuses (first context-menu item, the Link-alternate modal, the Alternates box). Added `html.kbnav` modality: a pointer press clears it, a Tab/Arrow/Enter/Space keydown sets it; the global ring (and the psui menu ring) now only draw under `.kbnav`. Keyboard a11y kept.
+- **Recording date in Details.** New "Recorded" date field in the song Details & credits editor (`m-recorded`, stored on `t.meta.recorded`, syncs with the track like year/ISRC). Shows in Song info.txt export; Track-menu Details subtitle updated.
+- **Compact Track Menu.** Tighter density pass on the Track-menu drill-down (folds, rows, icons). Link-alternate already lived in the Alternates fold.
+- **Link alternate version modal: X close + full-width toggle.** Added the top-right X close button (`.md-x`, generic to any modal) and made the "This is an alternate of… / Add an alternate to this" segment full-width so the active pill reads clearly.
+- **Alt-drag to link as alternate.** Hold Alt and drop a song on another song to link it as that song's alternate, moving it into the Alternates drawer. Works for project tracks (main list DnD), Content-Drawer songs and audio files (DG engine), and system files dropped on a song. Helpers: `altAttach`, `altDropFiles`, `altDeckShow`; `DG.alt` gates the Content-Drawer path.
