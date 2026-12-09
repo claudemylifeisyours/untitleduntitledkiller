@@ -56,6 +56,10 @@ struct QueueItem: Identifiable, Equatable {
     /// Follows the real audio at once (owner's rule: pause shows while it plays, play while it does not).
     private var statusObs: NSKeyValueObservation?
     private var interruptObs: NSObjectProtocol?
+    private var resetObs: NSObjectProtocol?
+    /// The audio session is already active: it is activated once, not on every load or play (an interruption or a
+    /// deactivation clears it, so playback after a call activates it again).
+    private var sessionActive = false
     /// It was playing when a call (or another app) took the sound: it starts again when that ends.
     private var resumeAfterInterruption = false
     /// A song is being fetched: it shows pause from the tap, whatever the previous song's audio does meanwhile.
@@ -97,17 +101,21 @@ struct QueueItem: Identifiable, Equatable {
                 guard let self, let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                       let kind = AVAudioSession.InterruptionType(rawValue: raw) else { return }
                 if kind == .began {
+                    self.sessionActive = false
                     self.resumeAfterInterruption = self.playing
                     self.playing = false; self.waiting = false; self.nowPlaying()
                 } else {
                     let o = AVAudioSession.InterruptionOptions(rawValue: (n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt) ?? 0)
                     if self.resumeAfterInterruption, o.contains(.shouldResume), self.current != nil {
-                        try? AVAudioSession.sharedInstance().setActive(true); self.av.play()
+                        self.activateSession(); self.av.play()
                     }
                     self.resumeAfterInterruption = false
                     self.syncPlaying()
                 }
             }
+        }
+        resetObs = NotificationCenter.default.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sessionActive = false }
         }
         endObs = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] n in
             MainActor.assumeIsolated { guard let self, (n.object as? AVPlayerItem) === self.av.currentItem else { return }; self.ended() }
@@ -167,7 +175,7 @@ struct QueueItem: Identifiable, Equatable {
     func toggle() {
         if Hub.shared.drive(.toggle) { return }
         if current == nil { return }
-        if av.timeControlStatus == .paused { try? AVAudioSession.sharedInstance().setActive(true); av.play() } else { av.pause() }
+        if av.timeControlStatus == .paused { activateSession(); av.play() } else { av.pause() }
         playing = av.timeControlStatus != .paused; nowPlaying()
         settleCheck()
     }
@@ -193,7 +201,13 @@ struct QueueItem: Identifiable, Equatable {
         queue = []; order = []; index = -1
         playing = false; waiting = false; fetching = false; time = 0; seekingTo = nil; duration = 0; peaks = []; artwork = nil; artKey = nil; error = nil
         nowPlaying()
+        sessionActive = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+    /// Activates the audio session only when it is not active already.
+    private func activateSession() {
+        if sessionActive { return }
+        do { try AVAudioSession.sharedInstance().setActive(true); sessionActive = true } catch {}
     }
     func seek(_ s: Double) {
         if Hub.shared.drive(.seek(s)) { return }
@@ -313,7 +327,7 @@ struct QueueItem: Identifiable, Equatable {
                 fetching = false
                 // an active playback session is what puts the song on the lock screen and in the Dynamic Island (owner)
                 try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
-                try? AVAudioSession.sharedInstance().setActive(true)
+                activateSession()
                 let pi = AVPlayerItem(asset: w?.asset ?? Self.asset(url)); pi.preferredForwardBufferDuration = 8 // start as soon as a few seconds are in
                 av.automaticallyWaitsToMinimizeStalling = true
                 dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; av.play(); playing = true; error = nil; settleCheck()
@@ -455,7 +469,7 @@ struct QueueItem: Identifiable, Equatable {
     }
     private func remote() {
         let c = MPRemoteCommandCenter.shared()
-        c.playCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { try? AVAudioSession.sharedInstance().setActive(true); self?.av.play(); self?.playing = true; self?.nowPlaying(); self?.settleCheck() }; return .success }
+        c.playCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.activateSession(); self?.av.play(); self?.playing = true; self?.nowPlaying(); self?.settleCheck() }; return .success }
         c.pauseCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.pause() }; return .success }
         c.togglePlayPauseCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.toggle() }; return .success }
         c.nextTrackCommand.addTarget { [weak self] _ in MainActor.assumeIsolated { self?.next() }; return .success }
