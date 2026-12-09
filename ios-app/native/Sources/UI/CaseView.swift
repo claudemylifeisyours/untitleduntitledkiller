@@ -347,7 +347,8 @@ struct CaseView: UIViewRepresentable {
             case let (a?, b?):
                 // typed step by step: one long sum timed out the compiler
                 let dx: CGFloat = abs(a.0.x - b.0.x), dy: CGFloat = abs(a.0.y - b.0.y), dr: CGFloat = abs(a.1 - b.1)
-                moved = dx + dy + dr >= 1
+                // 3 points: the hover's bob alone no longer sends a new place several times a second
+                moved = dx + dy + dr >= 3
             default: moved = true
             }
             guard moved else { return }

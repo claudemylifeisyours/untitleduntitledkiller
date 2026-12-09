@@ -19,6 +19,8 @@ struct CDPlayerView: View {
     @State private var scene: SCNScene?
     @State private var disc: (c: CGPoint, r: CGFloat)?
     @State private var scrub: Double?
+    /// The bars round the disc, made again only when the waveform or the song changes (not on every frame).
+    @State private var discBars: [Float] = []
     private var item: QueueItem? { p.current }
     private var ref: AlbumRef? {
         if let c = item?.colId { return .col(c) }
@@ -54,6 +56,13 @@ struct CDPlayerView: View {
         .foregroundStyle(t.ink)
         .background(t.ground.ignoresSafeArea())
         .task(id: ref?.id) { await loadScene() }
+        .onChange(of: p.peaks, initial: true) { _, _ in makeBars() }
+        .onChange(of: item?.id) { _, _ in makeBars() }
+    }
+
+    private func makeBars() {
+        let src: [Float] = p.peaks.isEmpty ? Player.standIn(item?.id ?? "") : p.peaks
+        discBars = Self.bars(src)
     }
 
     // MARK: now playing
@@ -101,7 +110,7 @@ struct CDPlayerView: View {
                 }
                 if let d = disc {
                     TimelineView(.animation(minimumInterval: nil, paused: !p.playing && scrub == nil)) { _ in
-                        DiscWave(peaks: Self.bars(p.peaks.isEmpty ? Player.standIn(item?.id ?? "") : p.peaks),
+                        DiscWave(peaks: discBars,
                                  played: p.duration > 0 ? (scrub ?? (p.playing ? p.liveTime : p.time)) / p.duration : 0,
                                  centre: d.c, radius: d.r, ink: t.ink, accent: t.accent)
                     }
