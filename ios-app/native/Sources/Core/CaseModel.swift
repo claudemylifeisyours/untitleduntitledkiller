@@ -119,7 +119,7 @@ import GLTFKit2
     /// the song's own. Never nil, and touches no setting.
     func playerCase(key: String, art: URL?, titles: [String]) async -> SCNScene {
         let ck: String = art.map { CoverCache.key($0) } ?? ""
-        let k: String = key + "|player"
+        let k: String = key + "|player|made" // with the made cases, so it never pushes a saved model out
         if let s = cache[k], madeArt[k] == ck { return s }
         var img: UIImage? = nil
         if let u = art {

@@ -24,7 +24,9 @@ struct CDPlayerView: View {
     @State private var disc: (c: CGPoint, r: CGFloat)?
     @State private var scrub: Double?
     /// A finger turning the disc: where it started (its angle round the disc, and the song's place then).
-    @State private var turnFrom: (a: Double, f: Double)?
+    @State private var turnFrom: (a: Double, f: Double, f0: Double)?
+    /// A finger is on the disc (reset by SwiftUI when the drag is cancelled, so a lost drag still ends the turn).
+    @GestureState private var turningNow = false
     /// How far the disc has been turned, the same angle the needle moved (nil: no finger on it).
     @State private var turnAngle: Double?
     /// The waveform shows only while the disc is turned, and a moment after (owner, Dec 9: "only pop up when u turn the disc").
@@ -128,40 +130,54 @@ struct CDPlayerView: View {
                     // the disc and the band round its open side turn it; the rest of the case still turns under a finger
                     Color.clear.contentShape(DiscWave.Grip(centre: d.c, radius: d.r))
                         // a drag, not a tap: a tap or a page scroll starting here never seeks
-                        .gesture(DragGesture(minimumDistance: 6).onChanged { v in drag(v.location, d) }.onEnded { _ in endTurn() })
+                        .gesture(DragGesture(minimumDistance: 6).updating($turningNow) { _, s, _ in s = true }
+                            .onChanged { v in drag(v.location, from: v.startLocation, d) }.onEnded { _ in endTurn() })
+                        // hold the disc: the disc alone, or the case back (as holding it did before the disc turned)
+                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.3).onEnded { _ in if turnFrom == nil { Haptic.hold(); discOnly.toggle() } })
                         .accessibilityElement().accessibilityLabel("Song position")
                         .accessibilityAdjustableAction { a in p.seek(min(p.duration, max(0, p.time + (a == .increment ? 10 : -10)))) }
                 }
             }
             .frame(width: g.size.width, height: g.size.height)
             .animation(.easeOut(duration: 0.3), value: disc == nil)
+            // a drag that ended without its end (cancelled, or the disc went back in mid-turn): the turn ends all the same
+            .onChange(of: turningNow) { _, on in if !on && turnFrom != nil { endTurn() } }
         }
         .aspectRatio(1.05, contentMode: .fit)
     }
 
     /// Turning the disc: it goes round with the finger, and the needle moves by the same angle (the waveform's arc is the
     /// whole song), so the disc and the needle keep the same pace.
-    private func drag(_ at: CGPoint, _ d: (c: CGPoint, r: CGFloat)) {
+    private func drag(_ at: CGPoint, from start: CGPoint, _ d: (c: CGPoint, r: CGFloat)) {
         guard p.duration > 0 else { return }
-        let a: Double = Double(atan2(at.y - d.c.y, at.x - d.c.x))
+        let dx: CGFloat = at.x - d.c.x, dy: CGFloat = at.y - d.c.y
+        // the middle of the disc: a few points there are a large angle, so it does not turn from there
+        if dx * dx + dy * dy < (d.r * 0.25) * (d.r * 0.25) { return }
+        let a: Double = Double(atan2(dy, dx))
         let span: Double = DiscWave.a1 - DiscWave.a0
         if turnFrom == nil {
             let now: Double = p.playing ? p.liveTime : p.time
-            turnFrom = (a: a, f: min(1, max(0, now / p.duration)))
+            let f0: Double = min(1, max(0, now / p.duration))
+            let sx: CGFloat = start.x - d.c.x, sy: CGFloat = start.y - d.c.y
+            let fromMiddle: Bool = sx * sx + sy * sy < (d.r * 0.25) * (d.r * 0.25)
+            let a0: Double = fromMiddle ? a : Double(atan2(sy, sx)) // where the finger first touched (the middle has no angle)
+            turnFrom = (a: a0, f: f0, f0: f0)
             withAnimation(.easeOut(duration: 0.2)) { waveShown = true }
         }
         guard let from = turnFrom else { return }
-        // the shortest way round from where the finger started, so crossing the left side does not jump a whole turn
-        var moved: Double = a - from.a
-        if moved > .pi { moved -= 2 * .pi } else if moved < -.pi { moved += 2 * .pi }
-        let f: Double = min(1, max(0, from.f + moved / span))
+        // each step from the last one (the shortest way round), so a long turn past half a circle never jumps
+        var step: Double = a - from.a
+        if step > .pi { step -= 2 * .pi } else if step < -.pi { step += 2 * .pi }
+        let f: Double = min(1, max(0, from.f + step / span))
+        turnFrom = (a: a, f: f, f0: from.f0)
         let s: Double = f * p.duration
         if scrub == nil { Haptic.hold() } else if let o = scrub, Int(o / 5) != Int(s / 5) { Haptic.tick() } // a tick every 5 s
         scrub = s
-        turnAngle = (f - from.f) * span // the needle's angle: the disc turns exactly as far
+        turnAngle = (f - from.f0) * span // the needle's angle: the disc turns exactly as far
     }
     private func endTurn() {
-        if let s = scrub { p.seek(s) }
+        // barely turned (a touch, not a turn): no seek
+        if let s = scrub, abs(turnAngle ?? 0) >= 0.02 { p.seek(s) }
         scrub = nil; turnFrom = nil; turnAngle = nil
         Task {
             try? await Task.sleep(for: .milliseconds(700))
@@ -226,27 +242,51 @@ struct CDPlayerView: View {
         let m = CaseModels.shared
         let art: URL? = it.art
         let key: String = ref?.id ?? ("song:" + it.id)
+        // every await below can outlast the song (a download is not stopped by a skip): only the song still playing is shown
+        func still() -> Bool { !Task.isCancelled && item?.id == it.id }
+        let face: UIImage? = await Self.discFace(art)
+        guard still() else { return }
+        var shown = false
         if let ref {
             // a saved CD from an older export (no edge lines) glitches: the case made from the cover stands in, as in the Music Player
             let saved: SCNScene? = m.cached(ref, .cd).flatMap { AlbumArt3D.hasLines($0.rootNode) ? $0 : nil }
-            if let s = saved ?? m.madeCached(ref, .cd, art: art).map({ Self.withDisc($0, key: key, art: art) }) { if scene !== s { scene = s } }
-            if let s = await m.scene(ref, .cd), AlbumArt3D.hasLines(s.rootNode) { scene = s; return }
-            if let s = await m.made(ref, .cd, art: art) { scene = Self.withDisc(s, key: key, art: art); return }
+            if let s = saved ?? m.madeCached(ref, .cd, art: art).map({ Self.withDisc($0, key: key, art: art, face: face) }) { if scene !== s { scene = s }; shown = true }
         }
-        guard item?.id == it.id else { return } // the song changed while this loaded
-        let titles: [String] = [it.title]
-        let s = await m.playerCase(key: key, art: art, titles: titles)
-        guard item?.id == it.id else { return }
-        scene = Self.withDisc(s, key: key, art: art)
+        // nothing ready yet: the song's own plain case at once, never the last song's case or a blank, while the real one loads
+        // (a saved CD kept on the phone opens in a moment: no plain case flashes before it)
+        let keptCD: Bool = ref.map { CaseModels.keptFile($0, .cd) != nil } ?? false
+        if !shown && !keptCD {
+            let plain = await m.playerCase(key: key, art: nil, titles: [it.title])
+            guard still() else { return }
+            scene = Self.withDisc(plain, key: key, art: nil, face: nil)
+        }
+        if let ref {
+            if let s = await m.scene(ref, .cd), AlbumArt3D.hasLines(s.rootNode) { if still() { scene = s }; return }
+            guard still() else { return }
+            if let s = await m.made(ref, .cd, art: art) { if still() { scene = Self.withDisc(s, key: key, art: art, face: face) }; return }
+        }
+        guard still(), art != nil else { return } // no cover: the plain case is the one
+        let s = await m.playerCase(key: key, art: art, titles: [it.title])
+        guard still() else { return }
+        let face2: UIImage? = await Self.discFace(art)
+        guard still() else { return }
+        scene = Self.withDisc(s, key: key, art: art, face: face2)
+    }
+    /// The cover for the disc's face: from memory, else from the phone (it may have left memory since the case was made).
+    private static func discFace(_ art: URL?) async -> UIImage? {
+        guard let u = art else { return nil }
+        let ck: String = CoverCache.key(u)
+        if let i = CoverCache.shared.memory(ck) { return i }
+        return await CoverCache.shared.disk(ck)
     }
 
     private static var discCache: [String: SCNScene] = [:]
     /// A copy of a made case with a disc in it, named "Record" so the case view slides and spins it like a saved CD's.
     /// The cached case other screens show is left as it is.
-    static func withDisc(_ s: SCNScene, key: String, art: URL?) -> SCNScene {
+    static func withDisc(_ s: SCNScene, key: String, art: URL?, face: UIImage?) -> SCNScene {
         let key = key + "|" + (art.map { CoverCache.key($0) } ?? "") // a new cover makes a new disc
         if let c = discCache[key] { return c }
-        let img: UIImage? = art.flatMap { CoverCache.shared.memory(CoverCache.key($0)) }
+        let img: UIImage? = face
         let out = SCNScene(), root = s.rootNode.clone()
         let g = SCNCylinder(radius: 0.58, height: 0.012)
         // no cover yet (or none at all): a plain silver disc, so the disc still slides out and spins
