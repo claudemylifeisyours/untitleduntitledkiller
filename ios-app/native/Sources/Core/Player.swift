@@ -115,7 +115,10 @@ struct QueueItem: Identifiable, Equatable {
             }
         }
         resetObs = NotificationCenter.default.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sessionActive = false }
+            MainActor.assumeIsolated {
+                self?.sessionActive = false
+                try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default) // the reset drops the category
+            }
         }
         endObs = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] n in
             MainActor.assumeIsolated { guard let self, (n.object as? AVPlayerItem) === self.av.currentItem else { return }; self.ended() }
@@ -295,7 +298,7 @@ struct QueueItem: Identifiable, Equatable {
         preTask = Task {
             guard let url = try? await it.resolve(), !Task.isCancelled, self.upcoming == i, self.queue.indices.contains(i), self.queue[i].id == id,
                   let cur = self.av.currentItem else { return }
-            let item = AVPlayerItem(asset: Self.asset(url)); item.preferredForwardBufferDuration = 30
+            let item = AVPlayerItem(asset: Self.asset(url)); item.preferredForwardBufferDuration = 10 // the next song: enough for gapless, not a rival to the stream
             self.av.insert(item, after: cur)
             self.pre = (i, id, item); self.av.actionAtItemEnd = .advance
         }
@@ -350,7 +353,10 @@ struct QueueItem: Identifiable, Equatable {
                         while true {
                             try? await Task.sleep(for: .milliseconds(500))
                             guard self.current?.id == it.id else { return }
-                            if Self.bufferedAhead(pi) >= 25 { break }
+                            // near the end (a seek into the last 25 s) there is less than 25 s left to buffer
+                            let left: Double = pi.duration.seconds - pi.currentTime().seconds
+                            let need: Double = left.isFinite ? min(25, left - 0.5) : 25
+                            if Self.bufferedAhead(pi) >= need { break }
                             if Self.fullyBuffered(pi) { break }
                         }
                         guard self.current?.id == it.id else { return }
