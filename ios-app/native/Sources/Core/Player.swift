@@ -247,13 +247,13 @@ struct QueueItem: Identifiable, Equatable {
     /// Songs made ready while their page is open (as Spotify does): the link is fetched and the file's opening read, so
     /// a tap starts at once. Kept ten minutes; a song is taken out when it plays.
     private var warmed: [String: (url: URL, asset: AVURLAsset, at: Date)] = [:]
-    func warm(_ items: [QueueItem], first: Int = 8) {
+    func warm(_ items: [QueueItem], first: Int = 3) {
         warmed = warmed.filter { Date().timeIntervalSince($0.value.at) < 600 }
         for it in items.prefix(first) where warmed[it.id] == nil {
             Task {
                 guard let url = try? await it.resolve() else { return }
                 let a = Self.asset(url)
-                _ = try? await a.load(.isPlayable, .duration)
+                _ = try? await a.load(.isPlayable)
                 self.warmed[it.id] = (url, a, Date())
             }
         }
