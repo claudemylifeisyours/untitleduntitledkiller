@@ -246,7 +246,7 @@ import UIKit
     }
 
     /// The extension of the version in use (a version can be another kind of file than the original).
-    private static func fileExt(_ t: Track) -> String {
+    static func fileExt(_ t: Track) -> String {
         let k = t.fileKey
         if k != t.id, let v = t.versions.first(where: { $0.id == k }), let e = v.ext, !e.isEmpty { return e }
         return t.ext
@@ -283,9 +283,16 @@ import UIKit
 
     /// "<Artist> - <Album> (<YYYY-MM-DD>)": the target date, else the day it was made; no date part when neither is known.
     static func releaseName(_ c: Col) -> String {
-        var s: String = c.artistLine.isEmpty ? c.name : c.artistLine + " - " + c.name
-        if let d = releaseDate(c) { s += " (" + d + ")" }
-        return safe(s)
+        let base: String = c.artistLine.isEmpty ? c.name : c.artistLine + " - " + c.name
+        let d: String? = releaseDate(c).map { safe($0) }
+        // the name is cut, not the date: " (YYYY-MM-DD)" always fits in the 80 characters
+        let room: Int = 80 - (d.map { $0.count + 3 } ?? 0)
+        var s: String = String(safe(base).prefix(room))
+        while let l = s.last, l == "." || l == " " { s.removeLast() }
+        s = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.isEmpty || s == "." || s == ".." { s = "Release" }
+        if let d { s += " (" + d + ")" }
+        return s
     }
 
     private static func releaseDate(_ c: Col) -> String? {
