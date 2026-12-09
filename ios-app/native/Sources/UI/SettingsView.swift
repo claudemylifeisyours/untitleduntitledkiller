@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var moving = false
     @State private var confirmSignOut = false
     @AppStorage(UISize.key) private var uiSize = -1
+    @AppStorage(PageLayout.key) private var pageLayout = PageLayout.compass
     var body: some View {
         NavigationStack {
             Form {
@@ -18,6 +19,10 @@ struct SettingsView: View {
                     ThemeSwitch()
                     // one Auto / Light / Dark choice instead of two switches (owner, Dec 8: simpler)
                     AppearanceSwitch()
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Project and album pages")
+                        ChoiceSwitch(choices: [(PageLayout.compass, "Compass"), (PageLayout.compact, "Compact")], value: $pageLayout)
+                    }
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             Text("Text size")
@@ -175,6 +180,37 @@ struct ThemeSwitch: View {
                 let on = themes.style == s
                 Button { withAnimation(.spring(duration: 0.3)) { themes.style = s } } label: {
                     Text(s.rawValue).font(.compass(16, .bold)).foregroundStyle(on ? t.segInk : t.ink2)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background { if on { SegPill() } }
+                        .contentShape(Capsule())
+                }.buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(Capsule().fill(t.field)).overlay(Capsule().strokeBorder(t.line, lineWidth: 1))
+    }
+}
+
+/// How project and album pages are laid out (owner, Dec 9): Compass (the default: the 3D case and big keys) or Compact
+/// (a flat cover beside the title, smaller round keys).
+enum PageLayout {
+    static let key = "page.layout"
+    static let compass = "compass"
+    static let compact = "compact"
+}
+
+/// A choice of a few, drawn as the theme switch (stored as a string).
+struct ChoiceSwitch: View {
+    var choices: [(String, String)]
+    @Binding var value: String
+    @Environment(\.theme) private var t
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(choices.indices, id: \.self) { i in
+                let c = choices[i], on = value == c.0
+                Button { withAnimation(.spring(duration: 0.3)) { value = c.0 } } label: {
+                    Text(c.1).font(.compass(16, .bold)).foregroundStyle(on ? t.segInk : t.ink2)
                         .frame(maxWidth: .infinity, minHeight: 40)
                         .background { if on { SegPill() } }
                         .contentShape(Capsule())

@@ -528,6 +528,8 @@ struct OwnedSongMenu: View {
 struct AlbumMenuButton: View {
     var ref: AlbumRef
     var big = false
+    /// A round key of this size (the Compact page's top bar; owner, Dec 9).
+    var key: CGFloat? = nil
     @State private var ask: QuickAsk?
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
@@ -537,11 +539,11 @@ struct AlbumMenuButton: View {
             // no cover choice here: Library cards follow the Library's ⋯ key (owner, Dec 7)
             QuickMenuItems(sections: QuickMenu.sections(ref, lib: lib) { k in ask = QuickAsk(kind: k, ref: ref) })
         } label: {
-            if big { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)) }
+            if big || key != nil { Image(systemName: "ellipsis").font(.system(size: key == nil ? 17 : 14, weight: .bold)) }
             // a 44-point target that takes the old 28 points in the card's layout
             else { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44).contentShape(Rectangle()) }
         }
-        .modifier(MenuKeyLook(big: big))
+        .modifier(MenuKeyLook(big: big, key: key))
         .accessibilityLabel(name.isEmpty ? "More" : "More for " + name)
         .quickMenuHost($ask)
     }
@@ -556,8 +558,10 @@ struct AlbumMenuButton: View {
 /// The ⋯ key's look: the round key on a page, a plain dot row on a card.
 private struct MenuKeyLook: ViewModifier {
     var big: Bool
+    var key: CGFloat?
     func body(content: Content) -> some View {
-        if big { content.buttonStyle(.key(42)) } else { content.buttonStyle(.plain).padding(-8) }
+        if let k = key { content.buttonStyle(.roundOnArt(k)) }
+        else if big { content.buttonStyle(.key(42)) } else { content.buttonStyle(.plain).padding(-8) }
     }
 }
 

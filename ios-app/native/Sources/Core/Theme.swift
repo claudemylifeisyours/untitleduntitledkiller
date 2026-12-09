@@ -11,7 +11,7 @@ import UIKit
 ///    key in the desktop's blue gel.
 ///  - Crystal: Liquid Glass, lightly tinted, over the open (or playing) album's colour wash (Wash below), as the
 ///    desktop's Crystal; flat keys, a white glass chosen segment, #bfe0ff accent.
-///  - Classic: flat, pure black (or white), no glass.
+///  - Classic: grey gradients, dark (or white to light grey), no glass (owner, Dec 9).
 /// Menus and sheets sit on a solid base so nothing behind reads through; anything over artwork is solid.
 struct Theme: Equatable {
     enum Style: String, CaseIterable, Identifiable {
@@ -34,14 +34,14 @@ struct Theme: Equatable {
     /// Crystal's see-through panels (over the wash).
     var clear: Bool { style == .crystal }
 
-    var bg: Color { pick(dk: (0x06080c, 0xd9dee4), classic: (0x000000, 0xffffff), crystal: (deep ? 0x040508 : 0x0a0c12, 0xf4f6fa)) }
+    var bg: Color { pick(dk: (0x06080c, 0xd9dee4), classic: (0x0f1012, 0xd9dadd), crystal: (deep ? 0x040508 : 0x0a0c12, 0xf4f6fa)) }
     /// panels and the player bar (desktop Movie #0f131a / #eef1f4; Crystal: rgba(18,20,28,.34) / white .42)
-    var panel: Color { clear ? (dark ? (deep ? Color(hex: 0x040508, alpha: 0.62) : Color(hex: 0x12141c, alpha: 0.34)) : Color.white.opacity(0.42)) : pick(dk: (0x0f131a, 0xeef1f4), classic: (0x0e0e0f, 0xf7f7f7), crystal: (0, 0)) }
+    var panel: Color { clear ? (dark ? (deep ? Color(hex: 0x040508, alpha: 0.62) : Color(hex: 0x12141c, alpha: 0.34)) : Color.white.opacity(0.42)) : pick(dk: (0x0f131a, 0xeef1f4), classic: (0x1f2023, 0xf5f5f6), crystal: (0, 0)) }
     /// keys, fields, tiles (desktop Movie #161b24 / #e2e6eb; Crystal: white .08 / .5)
-    var panel2: Color { clear ? Color.white.opacity(dark ? 0.08 : 0.5) : pick(dk: (0x161b24, 0xe2e6eb), classic: (0x161617, 0xececed), crystal: (0, 0)) }
+    var panel2: Color { clear ? Color.white.opacity(dark ? 0.08 : 0.5) : pick(dk: (0x161b24, 0xe2e6eb), classic: (0x232427, 0xf2f3f4), crystal: (0, 0)) }
     /// the chosen row (desktop Movie #222a36 / #d6dce3; Crystal: white .16, and in light a dark veil: white on Crystal's
     /// white panels did not show)
-    var sel: Color { clear ? (dark ? Color.white.opacity(0.16) : Color(hex: 0x0a0d12, alpha: 0.1)) : pick(dk: (0x222a36, 0xd6dce3), classic: (0x232325, 0xd6d6d9), crystal: (0, 0)) }
+    var sel: Color { clear ? (dark ? Color.white.opacity(0.16) : Color(hex: 0x0a0d12, alpha: 0.1)) : pick(dk: (0x222a36, 0xd6dce3), classic: (0x323337, 0xd8d9dc), crystal: (0, 0)) }
     /// a recessed field (desktop Movie #090c11 / #f7f9fb)
     var field: Color { clear ? (dark ? Color.black.opacity(0.22) : Color.white.opacity(0.45)) : chrome ? Color(hex: dark ? 0x090c11 : 0xf7f9fb) : panel2 }
     /// A solid panel for menus and sheets (the glass sits on this so the page behind never reads through).
@@ -59,7 +59,7 @@ struct Theme: Equatable {
     var line: Color {
         clear ? (dark ? Color.white.opacity(0.13) : Color(hex: 0x0a0d12, alpha: 0.14))
             : chrome ? (dark ? Color(.sRGB, red: 196 / 255, green: 218 / 255, blue: 1, opacity: 0.10) : Color(.sRGB, red: 40 / 255, green: 55 / 255, blue: 75 / 255, opacity: 0.14))
-            : (dark ? Color(hex: 0x262627) : Color(hex: 0xcfcfd2))
+            : (dark ? Color.white.opacity(0.09) : Color.black.opacity(0.1))
     }
     /// The theme's accent, as on the desktop: Movie #78bcff (#1f6fd6 in light), Crystal #bfe0ff (#1a5fbf in light).
     /// Classic has none: its accent is the ink.
@@ -92,6 +92,7 @@ struct Theme: Equatable {
     }
     /// The main key's face: Movie's silver (or blue gel) gradient, split at the middle like brushed chrome; flat elsewhere.
     var silverStyle: AnyShapeStyle {
+        if style == .classic { return AnyShapeStyle(LinearGradient(colors: dark ? [Color(hex: 0xffffff), Color(hex: 0xd4d5d9)] : [Color(hex: 0x3a3b3f), Color(hex: 0x151618)], startPoint: .top, endPoint: .bottom)) }
         guard chrome else { return AnyShapeStyle(silverFill) }
         let s: [(UInt32, Double)] = dark ? [(0xffffff, 0), (0xe4e8ed, 0.46), (0xc8ced6, 0.54), (0xe9edf1, 1)] : [(0xd7ecff, 0), (0x74b6f7, 0.46), (0x2f83e3, 0.54), (0x5aa6f2, 1)]
         return AnyShapeStyle(LinearGradient(stops: s.map { Gradient.Stop(color: Color(hex: $0.0), location: $0.1) }, startPoint: .top, endPoint: .bottom))
@@ -120,6 +121,14 @@ struct Theme: Equatable {
     }
     /// The chosen segment's label.
     var segInk: Color { style == .classic ? ink : silverInk }
+
+    /// Classic's grey gradients (owner, Dec 9: "gradients leaning toward a darker grey"): the page, a key, a panel.
+    var classicGround: LinearGradient {
+        let s: [(UInt32, Double)] = dark ? [(0x2a2b2f, 0), (0x1a1b1e, 0.38), (0x0f1012, 1)] : [(0xffffff, 0), (0xeeeff1, 0.4), (0xd9dadd, 1)]
+        return LinearGradient(stops: s.map { Gradient.Stop(color: Color(hex: $0.0), location: $0.1) }, startPoint: .top, endPoint: .bottom)
+    }
+    var classicKey: LinearGradient { LinearGradient(colors: dark ? [Color(hex: 0x2b2c30), Color(hex: 0x1b1c1f)] : [Color(hex: 0xffffff), Color(hex: 0xe6e7ea)], startPoint: .top, endPoint: .bottom) }
+    var classicPanel: LinearGradient { LinearGradient(colors: dark ? [Color(hex: 0x26272b), Color(hex: 0x18191c)] : [Color(hex: 0xffffff), Color(hex: 0xebecee)], startPoint: .top, endPoint: .bottom) }
 
     private func pick(dk: (UInt32, UInt32), classic: (UInt32, UInt32), crystal: (UInt32, UInt32)) -> Color {
         let p = style == .movie ? dk : style == .classic ? classic : crystal
@@ -243,7 +252,7 @@ struct ThemeGround: View {
                     RadialGradient(colors: [w.c2.opacity(t.deep ? 0.18 : t.dark ? 0.75 : 0.45), .clear], center: UnitPoint(x: 1.05, y: 1.05), startRadius: 0, endRadius: max(g.size.width, g.size.height) * 0.7)
                 }
             }
-        } else { t.bg }
+        } else { t.classicGround }
     }
 }
 
@@ -363,14 +372,21 @@ extension View {
     @ViewBuilder func compassSurface<S: Shape>(_ shape: S, theme t: Theme, prominent: Bool = false, fill: Color? = nil, solidBase: Bool = false, role: SurfaceRole? = nil, pressed: Bool = false) -> some View {
         if prominent {
             if t.chrome { self.modifier(SilverKeySurface(shape: shape, t: t, pressed: pressed)) }
-            else { self.background(shape.fill(t.silverFill)) }
+            else { self.background(shape.fill(t.silverStyle)) }
         } else if t.chrome {
             self.modifier(ChromeSurface(shape: shape, t: t, role: role ?? (fill == nil ? .key : .panel), solidBase: solidBase, pressed: pressed))
         } else if t.glass {
             self.modifier(GlassSurface(shape: shape, t: t, fill: fill ?? t.panel2, solidBase: solidBase))
         } else {
-            self.background(shape.fill(fill ?? t.panel2)).overlay(shape.stroke(t.line, lineWidth: 1))
+            // Classic: keys and islands lit from the top (owner, Dec 9); fields and other fills stay flat
+            self.background(shape.fill(classicFace(t, fill: fill, solidBase: solidBase, role: role)))
+                .overlay { if (fill == nil ? role != .field : solidBase) { EdgeLight(shape: shape, top: .white.opacity(t.dark ? 0.1 : 0.9), bottom: .clear) } }
+                .overlay(shape.stroke(t.line, lineWidth: 1))
         }
+    }
+    private func classicFace(_ t: Theme, fill: Color?, solidBase: Bool, role: SurfaceRole?) -> AnyShapeStyle {
+        guard let f = fill else { return role == .field ? AnyShapeStyle(t.panel2) : AnyShapeStyle(t.classicKey) }
+        return solidBase ? AnyShapeStyle(t.classicPanel) : AnyShapeStyle(f)
     }
 }
 
@@ -524,6 +540,8 @@ struct KeyStyle: ButtonStyle {
     var shape: AnyShape = AnyShape(Capsule()) // labelled keys are pills, never squares (owner)
     /// Floats over artwork: solid in every theme (desktop rule: Crystal's glass is unreadable over a cover).
     var onArt = false
+    /// A labelled key's height (the Compact page's Play key is 34; owner, Dec 9).
+    var pill: CGFloat = 44
     @Environment(\.theme) private var t
     func makeBody(configuration c: Configuration) -> some View {
         let pressed = c.isPressed
@@ -532,7 +550,7 @@ struct KeyStyle: ButtonStyle {
             .foregroundStyle(silver ? t.silverInk : t.keyInk)
             .frame(width: size, height: size)
             .padding(.horizontal, size == nil ? 18 : 0)
-            .frame(minHeight: size == nil ? 44 : nil)
+            .frame(minHeight: size == nil ? pill : nil)
             .modifier(KeySurface(bare: size != nil && !silver && !onArt, shape: shape, silver: silver, onArt: onArt, pressed: pressed))
             // pressed: the key gives under the finger and springs back when let go (owner: "very responsive and fluid")
             .scaleEffect(pressed ? 0.9 : 1)

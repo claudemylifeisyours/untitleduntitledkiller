@@ -66,6 +66,9 @@ struct AlbumView: View {
     /// Download All running: the key shows a ring that fills as the songs land.
     @State private var fetching = false
     @State private var removeSize = ""
+    /// Settings › Look › Project and album pages: Compass (the 3D case, big keys) or Compact (owner, Dec 9).
+    @AppStorage(PageLayout.key) private var layout = PageLayout.compass
+    private var compact: Bool { layout == PageLayout.compact }
     private var playMatch: (QueueItem) -> Bool {
         switch ref {
         case .owned(let o): return { $0.release == o.release }
@@ -101,62 +104,12 @@ struct AlbumView: View {
     private var page: some View {
         ScrollViewReader { proxy in ScrollView {
             VStack(spacing: 0) {
-                HStack {
-                    Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42))
-                    // the search key turns into a search bar across the top (owner, Dec 9)
-                    if findOpen {
-                        SearchField(text: $find, prompt: "Search songs", cancel: { withAnimation(.spring(duration: 0.3)) { findOpen = false } })
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
-                    } else {
-                        Spacer()
-                        if !rows.isEmpty { SearchKey { withAnimation(.spring(duration: 0.3)) { findOpen = true } } }
-                        if let c = col, isProject(c) {
-                            // Record lives in projects only (owner): never on albums (digital or local) or the Converted folder
-                            // a red dot in an ink ring (as the Record sheet's key), so it reads as a key in light and dark
-                            Button { recording = true } label: {
-                                ZStack { Circle().stroke(t.ink, lineWidth: 2).frame(width: 26, height: 26); Circle().fill(t.danger).frame(width: 16, height: 16) }
-                            }.buttonStyle(.key(42))
-                                .accessibilityLabel("Record")
-                        }
-                        AlbumMenuButton(ref: ref, big: true)
-                    }
-                }.padding(.horizontal, 16).frame(minHeight: 42)
-
-                // the real case when the album has one in the cloud (the CD Creator's, or the Store author's); else the flat cover
-                AlbumArt3D(ref: ref, art: art, showSwitch: true).id(refreshed)
-                    .aspectRatio(1, contentMode: .fit).padding(.horizontal, 40) // one square: the cover, the CD and the vinyl all the same size, and big (owner)
-                    .padding(.top, 8)
+                if compact { compactTop } else { compassTop }
 
                 // from the title down, the page sits on a solid shade, as Spotify (owner, Dec 8): the background shows
                 // around the cover and fades out above the title, so the words always read
                 VStack(spacing: 0) {
-                // preview 3 (owner): the title and one line under it, at the left; then one row of round keys:
-                // shuffle, the CD key, play, download and share
-                VStack(alignment: .leading, spacing: 4) {
-                    // a verified (digital) album carries the green seal after its name (owner)
-                    if titleEdit != nil, let c = col {
-                        // typed in place, as the reference (owner, Dec 8): Done or Return keeps it
-                        HStack(spacing: 10) {
-                            TextField("Project name", text: Binding(get: { titleEdit ?? "" }, set: { titleEdit = $0 }))
-                                .font(.compass(25, .heavy)).focused($titleFocus).submitLabel(.done)
-                                .onSubmit { saveTitle(c) }
-                                .onChange(of: titleFocus) { _, on in if !on, titleEdit != nil { saveTitle(c) } } // tapping away keeps it too
-                            Button("Done") { saveTitle(c) }.buttonStyle(.key)
-                        }
-                    } else {
-                        (Text(title) + (isVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 25)) : Text("")))
-                            .font(.compass(25, .heavy)).multilineTextAlignment(.leading)
-                            .onTapGesture { if let c = col, isProject(c) { titleEdit = c.name; DispatchQueue.main.async { titleFocus = true } } }
-                            .accessibilityHint(col.map(isProject) == true ? "Tap to rename" : "")
-                    }
-                    // while the + key's Add track uploads into this project: its progress in place of the line
-                    Text((openPage.project?.id == col?.id ? openPage.adding : nil) ?? ([artist] + [subline]).filter { !$0.isEmpty }.joined(separator: " · ")).font(.compass(15, .bold)).foregroundStyle(t.ink3)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 22).padding(.horizontal, 24)
-
-                // one centred row (preview 3): the keys keep together around play whichever of them show. Hidden while a
-                // project has no songs: greyed-out keys did nothing (owner, Dec 8: simpler)
-                if showKeys { keyRow }
+                if compact { compactHead } else { compassHead }
 
                 // Publish is no longer a key here (owner); it is in the project's full menu (⋯, More options)
 
@@ -202,63 +155,219 @@ struct AlbumView: View {
 
     /// The round keys show unless the page is a project with no songs yet (owner, Dec 8: simpler).
     private var showKeys: Bool { !(rows.isEmpty && col.map(isProject) == true) }
+
+    // MARK: Compass layout (the default): back, search, record and the menu; the 3D case; the title; one row of big keys
+
+    @ViewBuilder private var compassTop: some View {
+        HStack {
+            Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)) }.buttonStyle(.key(42))
+            // the search key turns into a search bar across the top (owner, Dec 9)
+            if findOpen {
+                SearchField(text: $find, prompt: "Search songs", cancel: { withAnimation(.spring(duration: 0.3)) { findOpen = false } })
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else {
+                Spacer()
+                if !rows.isEmpty { SearchKey { withAnimation(.spring(duration: 0.3)) { findOpen = true } } }
+                if let c = col, isProject(c) {
+                    // Record lives in projects only (owner): never on albums (digital or local) or the Converted folder
+                    // a red dot in an ink ring (as the Record sheet's key), so it reads as a key in light and dark
+                    Button { recording = true } label: {
+                        ZStack { Circle().stroke(t.ink, lineWidth: 2).frame(width: 26, height: 26); Circle().fill(t.danger).frame(width: 16, height: 16) }
+                    }.buttonStyle(.key(42))
+                        .accessibilityLabel("Record")
+                }
+                AlbumMenuButton(ref: ref, big: true)
+            }
+        }.padding(.horizontal, 16).frame(minHeight: 42)
+
+        // the real case when the album has one in the cloud (the CD Creator's, or the Store author's); else the flat cover
+        AlbumArt3D(ref: ref, art: art, showSwitch: true).id(refreshed)
+            .aspectRatio(1, contentMode: .fit).padding(.horizontal, 40) // one square: the cover, the CD and the vinyl all the same size, and big (owner)
+            .padding(.top, 8)
+    }
+
+    // preview 3 (owner): the title and one line under it, at the left; then one row of round keys:
+    // shuffle, the CD key, play, download and share
+    @ViewBuilder private var compassHead: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            titleView(25)
+            // while the + key's Add track uploads into this project: its progress in place of the line
+            Text(lineUnderTitle).font(.compass(15, .bold)).foregroundStyle(t.ink3)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 22).padding(.horizontal, 24)
+        // one centred row (preview 3): the keys keep together around play whichever of them show. Hidden while a
+        // project has no songs: greyed-out keys did nothing (owner, Dec 8: simpler)
+        if showKeys { keyRow }
+    }
+    private var addingHere: String? { openPage.project?.id == col?.id ? openPage.adding : nil }
+    private var lineUnderTitle: String { addingHere ?? ([artist] + [subline]).filter { !$0.isEmpty }.joined(separator: " · ") }
+
+    /// The name, typed in place on a project (tap it; owner, Dec 8): Done or Return keeps it. A verified (digital) album
+    /// carries the green seal after its name (owner).
+    @ViewBuilder private func titleView(_ size: CGFloat, seal: Bool = true) -> some View {
+        if titleEdit != nil, let c = col {
+            HStack(spacing: 10) {
+                TextField("Project name", text: Binding(get: { titleEdit ?? "" }, set: { titleEdit = $0 }))
+                    .font(.compass(size, .heavy)).focused($titleFocus).submitLabel(.done)
+                    .onSubmit { saveTitle(c) }
+                    .onChange(of: titleFocus) { _, on in if !on, titleEdit != nil { saveTitle(c) } } // tapping away keeps it too
+                Button("Done") { saveTitle(c) }.buttonStyle(.key)
+            }
+        } else {
+            let mark: Text = seal ? sealMark(size) : Text("")
+            (Text(title) + mark)
+                .font(.compass(size, .heavy)).multilineTextAlignment(.leading)
+                .onTapGesture { if let c = col, isProject(c) { titleEdit = c.name; DispatchQueue.main.async { titleFocus = true } } }
+                .accessibilityHint(col.map(isProject) == true ? "Tap to rename" : "")
+        }
+    }
+    private func sealMark(_ size: CGFloat) -> Text {
+        guard isVerified else { return Text("") }
+        return Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: size))
+    }
+
     /// Shuffle, the CD key, play, download and share (split out of `page`: one expression was too slow for the type checker).
     private var keyRow: some View {
         HStack(spacing: 16) {
-            Button { let q = playRows; Player.shared.play(q.map(\.item), at: Int.random(in: 0..<max(1, q.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 18, weight: .bold)) }
-                .buttonStyle(.roundOnArt(48)).accessibilityLabel("Shuffle")
-            // the CD key: the Cover window, to pick the cover art, the CD or the vinyl (owner, Dec 9)
-            Button { coverOpen = true } label: { LogoDisc().frame(width: 32, height: 32) }
-                .buttonStyle(.roundOnArt(48)).accessibilityLabel("Cover").accessibilityHint("Opens the Cover window")
-                .sheet(isPresented: $coverOpen) { CoverSheet(ref: ref).compassSheet() }
+            shuffleKey(48)
+            discKey(48)
             // pause while this album plays, play again from where it is (owner: the key stayed "static")
-            Button { if mine { Player.shared.toggle() } else { Player.shared.play(playRows.map(\.item)) } } label: {
+            Button { playOrPause() } label: {
                 Image(systemName: mine && playingNow ? "pause.fill" : "play.fill").font(.system(size: 24)).offset(x: mine && playingNow ? 0 : 2)
                     .contentTransition(.symbolEffect(.replace))
             }.buttonStyle(.key(62, silver: true)).accessibilityLabel(mine && playingNow ? "Pause" : "Play")
             .playingNow(playMatch, mine: $mine, playing: $playingNow)
-            // The download key stays once the songs are on this iPhone, hollow (owner): a tap offers to remove the
-            // download and says how much room it takes. None without an account, nor when every song is only on
-            // this iPhone (there is nothing to download or remove).
-            if !lib.guest && !cloudKeys.isEmpty {
-                if allSaved {
-                    Button { removeSize = ByteCountFormatter.string(fromByteCount: offline.size(cloudKeys), countStyle: .file); removeAsk = true } label: {
-                        Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold))
-                    }
-                    .buttonStyle(HollowKey(size: 48)).accessibilityLabel("Downloaded")
-                    // on the key itself, so it opens from the key (owner: "make it a child of the button")
-                    .confirmationDialog("Downloaded to this iPhone", isPresented: $removeAsk, titleVisibility: .visible) {
-                        Button("Remove Download", role: .destructive) { for k in cloudKeys where offline.has(k) { offline.remove(k) } }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text("It takes \(removeSize) of storage on this iPhone. The songs stay in your cloud and play from there.")
-                    }
-                } else {
-                    Button { if !fetching && !offline.albums.contains(ref.id) { saveAll() } } label: {
-                        if fetching || downloading { DownloadRing(done: savedCount, total: cloudKeys.count) }
-                        else { Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold)) }
-                    }
-                    .buttonStyle(.roundOnArt(48))
-                    .accessibilityLabel(dlLabel)
-                }
-            }
-            // a digital album from the Store: Share, not Export (owner). Its public Store page by link. Lend is hidden
-            // until the server has a loan route (Cosmo; owner, Dec 8: simpler)
-            if let o = owned, let u = URL(string: Config.api.absoluteString + "/#/album/" + o.release) {
-                Menu {
-                    ShareLink(item: u, subject: Text(o.title), message: Text(o.title + " · " + o.artist)) { Label("Share link", systemImage: "link") }
-                    Button { messaging = true } label: { Label("Send in Messages", systemImage: "message") }
-                } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
-                .buttonStyle(.roundOnArt(48)).accessibilityLabel("Share")
-                .sheet(isPresented: $messaging) { SendInMessagesSheet(text: o.title + " · " + o.artist + "\n" + u.absoluteString, what: o.title).compassSheet() }
-            }
-            if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified) {
-                Button { ShareHold.tap { sharing = c } } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
-                    .buttonStyle(.roundOnArt(48)).accessibilityLabel("Share")
-                    .shareHold(track: nil, col: c)
-            }
+            downloadKey(48)
+            shareKey(48)
         }
         .frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 18).disabled(rows.isEmpty)
+    }
+
+    // MARK: Compact layout (owner, Dec 9): a flat cover beside the title, round keys and one oval Play key. No 3D here:
+    // the disc key opens the Cover window, and the CD or vinyl picked there shows in the player.
+
+    private var compactTop: some View {
+        HStack(spacing: 8) {
+            Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold)) }
+                .buttonStyle(.roundOnArt(34)).accessibilityLabel("Back")
+            if findOpen {
+                SearchField(text: $find, prompt: "Search songs", cancel: { withAnimation(.spring(duration: 0.3)) { findOpen = false } })
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else {
+                Spacer()
+                shareKey(34)
+                if !rows.isEmpty {
+                    Button { withAnimation(.spring(duration: 0.3)) { findOpen = true } } label: { Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .bold)) }
+                        .buttonStyle(.roundOnArt(34)).accessibilityLabel("Search")
+                }
+                if let c = col, isProject(c) {
+                    Button { recording = true } label: {
+                        ZStack { Circle().stroke(t.ink, lineWidth: 1.6).frame(width: 20, height: 20); Circle().fill(t.danger).frame(width: 12, height: 12) }
+                    }.buttonStyle(.roundOnArt(34)).accessibilityLabel("Record")
+                }
+                AlbumMenuButton(ref: ref, key: 34)
+            }
+        }.padding(.horizontal, 16).frame(minHeight: 34)
+    }
+
+    @ViewBuilder private var compactHead: some View {
+        HStack(alignment: .bottom, spacing: 13) {
+            Cover(url: art).frame(width: 150, height: 150)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .shadow(color: .black.opacity(0.35), radius: 12, y: 8)
+            VStack(alignment: .leading, spacing: 4) {
+                titleView(20, seal: false)
+                if !artist.isEmpty { (Text(artist) + sealMark(13)).font(.compass(13, .bold)).foregroundStyle(t.ink2).lineLimit(2) }
+                // the LCD: songs and the whole length, or the upload's progress while songs are added
+                Text(lcdLine).font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(t.accent).lineLimit(1)
+                    .padding(.horizontal, 8).padding(.vertical, 4).compassSurface(Capsule(), theme: t).padding(.top, 2)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 16).padding(.top, 14)
+        if showKeys { compactKeys }
+    }
+    private var lcdLine: String {
+        if let a = addingHere { return a }
+        let n = rows.count == 1 ? "1 SONG" : "\(rows.count) SONGS"
+        let total = col.map { lib.tracks(of: $0).reduce(0) { $0 + $1.dur } } ?? 0
+        guard total > 0 else { return n }
+        let s = Int(total)
+        let len = s >= 3600 ? String(format: "%ld:%02ld:%02ld", s / 3600, s / 60 % 60, s % 60) : String(format: "%ld:%02ld", s / 60, s % 60)
+        return n + " · " + len
+    }
+    private var compactKeys: some View {
+        HStack(spacing: 8) {
+            Button { playOrPause() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: mine && playingNow ? "pause.fill" : "play.fill").font(.system(size: 13, weight: .bold)).contentTransition(.symbolEffect(.replace))
+                    Text(mine && playingNow ? "Pause" : "Play").font(.compass(15, .bold))
+                }.frame(maxWidth: .infinity)
+            }.buttonStyle(KeyStyle(silver: true, pill: 34)).accessibilityLabel(mine && playingNow ? "Pause" : "Play")
+            .playingNow(playMatch, mine: $mine, playing: $playingNow)
+            shuffleKey(34)
+            discKey(34)
+            downloadKey(34)
+        }
+        .padding(.horizontal, 16).padding(.top, 12).disabled(rows.isEmpty)
+    }
+
+    // MARK: the keys both layouts share, at the layout's size
+
+    private func iconSize(_ s: CGFloat) -> CGFloat { s >= 48 ? 18 : 14 }
+    private func playOrPause() { if mine { Player.shared.toggle() } else { Player.shared.play(playRows.map(\.item)) } }
+    private func shuffleKey(_ s: CGFloat) -> some View {
+        Button { let q = playRows; Player.shared.play(q.map(\.item), at: Int.random(in: 0..<max(1, q.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: iconSize(s), weight: .bold)) }
+            .buttonStyle(.roundOnArt(s)).accessibilityLabel("Shuffle")
+    }
+    /// The CD key: the Cover window, to pick the cover art, the CD or the vinyl (owner, Dec 9).
+    private func discKey(_ s: CGFloat) -> some View {
+        Button { coverOpen = true } label: { LogoDisc().frame(width: s * 2 / 3, height: s * 2 / 3) }
+            .buttonStyle(.roundOnArt(s)).accessibilityLabel("Cover").accessibilityHint("Opens the Cover window")
+            .sheet(isPresented: $coverOpen) { CoverSheet(ref: ref).compassSheet() }
+    }
+    /// The download key stays once the songs are on this iPhone, hollow (owner): a tap offers to remove the
+    /// download and says how much room it takes. None without an account, nor when every song is only on
+    /// this iPhone (there is nothing to download or remove).
+    @ViewBuilder private func downloadKey(_ s: CGFloat) -> some View {
+        if !lib.guest && !cloudKeys.isEmpty {
+            if allSaved {
+                Button { removeSize = ByteCountFormatter.string(fromByteCount: offline.size(cloudKeys), countStyle: .file); removeAsk = true } label: {
+                    Image(systemName: "arrow.down").font(.system(size: iconSize(s), weight: .bold))
+                }
+                .buttonStyle(HollowKey(size: s)).accessibilityLabel("Downloaded")
+                // on the key itself, so it opens from the key (owner: "make it a child of the button")
+                .confirmationDialog("Downloaded to this iPhone", isPresented: $removeAsk, titleVisibility: .visible) {
+                    Button("Remove Download", role: .destructive) { for k in cloudKeys where offline.has(k) { offline.remove(k) } }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("It takes \(removeSize) of storage on this iPhone. The songs stay in your cloud and play from there.")
+                }
+            } else {
+                Button { if !fetching && !offline.albums.contains(ref.id) { saveAll() } } label: {
+                    if fetching || downloading { DownloadRing(done: savedCount, total: cloudKeys.count).scaleEffect(s < 40 ? 0.8 : 1) }
+                    else { Image(systemName: "arrow.down").font(.system(size: iconSize(s), weight: .bold)) }
+                }
+                .buttonStyle(.roundOnArt(s))
+                .accessibilityLabel(dlLabel)
+            }
+        }
+    }
+    /// A digital album from the Store: Share, not Export (owner). Its public Store page by link. Lend is hidden
+    /// until the server has a loan route (Cosmo; owner, Dec 8: simpler). A project or local album: the share sheet.
+    @ViewBuilder private func shareKey(_ s: CGFloat) -> some View {
+        if let o = owned, let u = URL(string: Config.api.absoluteString + "/#/album/" + o.release) {
+            Menu {
+                ShareLink(item: u, subject: Text(o.title), message: Text(o.title + " · " + o.artist)) { Label("Share link", systemImage: "link") }
+                Button { messaging = true } label: { Label("Send in Messages", systemImage: "message") }
+            } label: { Image(systemName: "square.and.arrow.up").font(.system(size: iconSize(s), weight: .bold)).offset(y: -1) }
+            .buttonStyle(.roundOnArt(s)).accessibilityLabel("Share")
+            .sheet(isPresented: $messaging) { SendInMessagesSheet(text: o.title + " · " + o.artist + "\n" + u.absoluteString, what: o.title).compassSheet() }
+        }
+        if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified) {
+            Button { ShareHold.tap { sharing = c } } label: { Image(systemName: "square.and.arrow.up").font(.system(size: iconSize(s), weight: .bold)).offset(y: -1) }
+                .buttonStyle(.roundOnArt(s)).accessibilityLabel("Share")
+                .shareHold(track: nil, col: c)
+        }
     }
 
     var body: some View {
@@ -796,7 +905,8 @@ struct PageShade: View {
     /// How far it reaches past its view's sides (to the edges of the page or the island).
     var side: CGFloat = 0
     var body: some View {
-        let c: Color = t.dark ? t.bg : Color.white
+        // Classic: none, its grey gradient reads under words as it is (owner, Dec 9)
+        let c: Color = t.style == .classic ? .clear : t.dark ? t.bg : Color.white
         VStack(spacing: 0) {
             LinearGradient(stops: Self.eased(c), startPoint: .top, endPoint: .bottom).frame(height: span)
             c
