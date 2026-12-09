@@ -32,7 +32,6 @@ struct PlayerView: View {
     @State private var awake = true
     @State private var sheet: Sheet?
     @State private var menu = false
-    @State private var coverSheet = false
     /// Where the format switch's pill is while a finger moves it (nil: on the chosen format).
     @State private var fmtDrag: CGFloat?
     @State private var editor = false
@@ -203,12 +202,10 @@ struct PlayerView: View {
                 // where the case never turns, so the 3D drag on the upper half stays as it is.
                 .simultaneousGesture(DragGesture(minimumDistance: 24, coordinateSpace: .global).onEnded { v in caseSwipe(v) })
         } else {
-            // swipe the cover: the next or the previous song (owner), its cover sliding in beside; tap: the cover sheet
-            // (every cover, the CD and the vinyl), as on the album page
+            // swipe the cover: the next or the previous song (owner), its cover sliding in beside. No cover window here
+            // (owner, Dec 9: the cover selector is not in the player)
             CoverSwipe(current: item?.art, before: p.previousItem?.art, after: p.nextItem?.art, id: item?.id ?? "",
-                       next: { p.next() }, previous: { p.previous(restart: false) },
-                       tap: { if ref != nil { coverSheet = true } })
-                .sheet(isPresented: $coverSheet) { if let ref { CoverSheet(ref: ref).compassSheet() } }
+                       next: { p.next() }, previous: { p.previous(restart: false) })
         }
     }
 
@@ -526,7 +523,6 @@ struct CoverSwipe: View {
     var id: String
     var next: () -> Void
     var previous: () -> Void
-    var tap: () -> Void
     /// Where the cover was let go, for the snap on or back.
     @State private var dx: CGFloat = 0
     /// The finger's pull while it is down. It goes back to nothing by itself when a swipe is cut short (the sheet's own
@@ -543,7 +539,6 @@ struct CoverSwipe: View {
             }
             .frame(width: w, height: g.size.height)
             .contentShape(Rectangle())
-            .onTapGesture(perform: tap)
             .gesture(DragGesture(minimumDistance: 10)
                 .updating($pull) { v, st, _ in
                     if st.sideways == nil { st.sideways = abs(v.translation.width) > abs(v.translation.height) }
@@ -578,7 +573,6 @@ struct CoverSwipe: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(named: "Next song") { next() }
         .accessibilityAction(named: "Previous song") { previous() }
-        .accessibilityAction { tap() }
     }
 
     /// Nothing that way: it only gives a little.
