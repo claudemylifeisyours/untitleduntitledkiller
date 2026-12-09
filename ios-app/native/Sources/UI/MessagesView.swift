@@ -345,6 +345,8 @@ struct MsgThread: Equatable {
     }
 
     func stop() { poll?.cancel(); poll = nil; closeSocket(); clearFiles() }
+    /// Polling is on (Messages, or a sheet that started the store, is using it).
+    var running: Bool { poll != nil }
 
     private func ready() {
         stage = .ready

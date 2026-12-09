@@ -130,7 +130,7 @@ struct ShareLinkSheet: View {
         .onDisappear { if storeOwned { store.stop() } }
         .sheet(item: $sending) { u in ShareSheet(items: [LinkCard(url: u, title: info.map { $0.title + ($0.artist.isEmpty ? "" : " · " + $0.artist) } ?? "", image: coverImg)]) }
         .sheet(isPresented: $posting) { FeedComposer(onPosted: { _ in toast("Posted to your feed.") }, draftCol: info?.col, draftText: feedDraft).compassSheet() }
-        .sheet(isPresented: $exportOpen) { ShareSheet(items: exportFiles) }
+        .sheet(isPresented: $exportOpen, onDismiss: { dropExports() }) { ShareSheet(items: exportFiles, done: { dropExports() }) }
         .overlay(alignment: .bottom) {
             if let n = note { Text(n).font(.compass(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10).background(Capsule().fill(t.ink)).foregroundStyle(t.panel).padding(.bottom, 24).transition(.opacity) }
         }
@@ -237,19 +237,24 @@ struct ShareLinkSheet: View {
     private var shown: [MsgPerson] {
         let all = ordered
         let q = typed
+        // the people picked come first, so one found by a search stays in sight when the search is cleared
+        let pickedKeys: Set<String> = Set(picked.map { $0.handle.lowercased() })
         if q.isEmpty {
             let n: Int = all.count >= 6 ? 6 : min(3, all.count)
-            return Array(all.prefix(n))
+            let rest: [MsgPerson] = all.filter { !pickedKeys.contains($0.handle.lowercased()) }
+            return Array((picked + rest).prefix(max(n, picked.count)))
         }
-        var out: [MsgPerson] = all.filter { Search.hit(q, $0.name ?? "", $0.handle) }
-        var seen: Set<String> = Set(out.map { $0.handle.lowercased() })
+        var hits: [MsgPerson] = all.filter { Search.hit(q, $0.name ?? "", $0.handle) }
+        var seen: Set<String> = Set(hits.map { $0.handle.lowercased() })
         for p in found {
             let k = p.handle.lowercased()
             if seen.contains(k) { continue }
             seen.insert(k)
-            out.append(p)
+            hits.append(p)
         }
-        return Array(out.prefix(9))
+        let first: [MsgPerson] = hits.filter { pickedKeys.contains($0.handle.lowercased()) }
+        let others: [MsgPerson] = hits.filter { !pickedKeys.contains($0.handle.lowercased()) }
+        return Array((first + others).prefix(9))
     }
     private var showGrid: Bool {
         if lib.guest { return false }
@@ -340,6 +345,7 @@ struct ShareLinkSheet: View {
             Button(action: act) { Image(systemName: icon).font(.system(size: 20, weight: .semibold)) }
                 .buttonStyle(style).accessibilityLabel(title)
             Text(title).font(.compass(13, .bold)).foregroundStyle(t.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                .accessibilityHidden(true) // the key carries the same label
         }
         .frame(width: 66).disabled(off).opacity(off ? 0.45 : 1)
     }
@@ -363,15 +369,22 @@ struct ShareLinkSheet: View {
         return "Send to " + names.joined(separator: ", ")
     }
 
+    /// Messages' store is still opening (store.start()).
+    private var storeLoading: Bool {
+        if case .busy = store.stage { return true }
+        return false
+    }
+
     private func sendArea(_ I: Info) -> some View {
         let online: Bool = net.online
-        let blocked: Bool = linkBlocked(I)
+        let blocked: Bool = linkBlocked(I) || storeLoading
         return VStack(spacing: 0) {
             TextField("Write a message…", text: $message).font(.compass(17))
                 .padding(.horizontal, 16).frame(height: 44).modifier(Slot())
             Button { sendToPicked(I) } label: { Text(sendBusy ? "Sending…" : sendTitle).lineLimit(1).frame(maxWidth: .infinity) }
                 .buttonStyle(.silver).disabled(!online || blocked).padding(.top, 10)
             if !online { line("Sending needs a connection.", faint: true) }
+            else if storeLoading { line("Opening Messages…", faint: true) }
             if let e = sendErr { Text(e).font(.compass(15, .bold)).foregroundStyle(t.danger).frame(maxWidth: .infinity, alignment: .leading).padding(12) }
         }
         .padding(.horizontal, 10).padding(.bottom, 6)
@@ -675,12 +688,17 @@ struct ShareLinkSheet: View {
             var out: [URL] = []
             for (n, i) in I.items.enumerated() {
                 exportBusy = I.items.count == 1 ? "Preparing the file…" : "Preparing \(n + 1) of \(I.items.count)…"
-                guard let tr = lib.track(i.id), let u = await FileExport.song(tr) else { exportBusy = nil; err = "\(i.title) could not be exported. Download it to this iPhone to export it offline."; return }
+                guard let tr = lib.track(i.id), let u = await FileExport.song(tr) else {
+                    out.forEach(FileExport.discard)
+                    exportBusy = nil; err = "\(i.title) could not be exported. Download it to this iPhone to export it offline."; return
+                }
                 out.append(u)
             }
             exportBusy = nil; exportFiles = out; exportOpen = !out.isEmpty
         }
     }
+    /// The exported files are deleted once iOS's share window is done with them.
+    private func dropExports() { exportFiles.forEach(FileExport.discard); exportFiles = [] }
     private func copy(_ url: String, _ msg: String = "Link copied") { UIPasteboard.general.string = url; toast(msg) }
     /// The name line and the link, as a message carries them.
     private func msgText(_ I: Info, _ url: String) -> String {
@@ -732,7 +750,10 @@ struct ShareLinkSheet: View {
     /// The link (and a song itself) to each person picked, in their Compass Messages chat.
     private func sendToPicked(_ I: Info) {
         guard !sendBusy, !busy, !picked.isEmpty, net.online else { return }
-        guard store.stage == .ready else { sendErr = "Open Messages once on this iPhone, then send from here."; return }
+        guard store.stage == .ready else {
+            if !storeLoading { sendErr = "Open Messages once on this iPhone, then send from here." }
+            return
+        }
         let words = message.trimmingCharacters(in: .whitespacesAndNewlines)
         let tr = song
         sendBusy = true; busy = true; sendErr = nil; err = nil
@@ -752,7 +773,9 @@ struct ShareLinkSheet: View {
                 Uploads.shared.say("Sent")
                 dismiss()
             } catch {
-                sendErr = FeedAPI.message(error, fallback: "This was not sent. Please try again.")
+                let m = FeedAPI.message(error, fallback: "This was not sent. Please try again.")
+                sendErr = m
+                Uploads.shared.say(m) // the sheet may be closed by now
             }
             sendBusy = false; busy = false
         }
@@ -762,7 +785,7 @@ struct ShareLinkSheet: View {
     private func startMessages() async {
         guard !lib.guest, !peopleStarted else { return }
         peopleStarted = true
-        storeOwned = store.stage != .ready
+        storeOwned = !store.running
         await store.start()
     }
     /// Your friends (mutual follows), as Send in Messages and New message load them.
@@ -845,9 +868,22 @@ enum FileExport {
             return (try? FileManager.default.copyItem(at: f, to: out)) != nil ? out : nil
         }
         if !Net.shared.online { return kept() }
-        guard let u = await Library.shared.links([tr.fileKey])[tr.fileKey], let (tmp, _) = try? await URLSession.shared.download(from: u) else { return kept() }
-        let out = dir.appendingPathComponent(name + "." + tr.ext)
+        guard let u = await Library.shared.links([tr.fileKey])[tr.fileKey], let (tmp, res) = try? await URLSession.shared.download(from: u) else { return kept() }
+        // an error page is not the song (as ReleaseZip's download)
+        if let code = (res as? HTTPURLResponse)?.statusCode, !(200..<300).contains(code) {
+            try? FileManager.default.removeItem(at: tmp)
+            return kept()
+        }
+        let out = dir.appendingPathComponent(name + "." + ReleaseZip.fileExt(tr))
         return (try? FileManager.default.moveItem(at: tmp, to: out)) != nil ? out : nil
+    }
+
+    /// Deletes a file made for exporting, with the folder it was made in (export-… or release-…).
+    static func discard(_ u: URL) {
+        let dir = u.deletingLastPathComponent()
+        let n = dir.lastPathComponent
+        let own: Bool = n.hasPrefix("export-") || n.hasPrefix("release-")
+        try? FileManager.default.removeItem(at: own ? dir : u)
     }
 }
 
@@ -867,6 +903,8 @@ enum ShareMemo {
 enum ShareHold {
     /// A hold just fired: the tap that ends it does not open the share window too.
     @MainActor static var swallow = false
+    /// An export from a held Share key is being made: one at a time, from any key.
+    @MainActor static var exporting = false
     /// A Share key's tap: opens the share window unless the press was a hold.
     @MainActor static func tap(_ open: () -> Void) {
         if swallow { swallow = false; return }
@@ -885,7 +923,7 @@ extension View {
     }
 }
 
-private struct ShareHoldKey: ViewModifier {
+@MainActor private struct ShareHoldKey: ViewModifier {
     var track: Track?
     var col: Col?
     var pressing: ((Bool) -> Void)?
@@ -893,7 +931,8 @@ private struct ShareHoldKey: ViewModifier {
     @State private var making = false
     @State private var file: URL?
     @State private var part: Double?      // the release zip's progress, 0...1 (nil: a song, the ring only turns)
-    @State private var zip: URL?          // the release zip, deleted when the share window closes
+    @State private var made: URL?         // the file made, deleted when the share window is done with it
+    @State private var job: Task<Void, Never>?
     @Environment(\.theme) private var t
 
     func body(content: Content) -> some View {
@@ -901,16 +940,27 @@ private struct ShareHoldKey: ViewModifier {
             .overlay { if making { ring } }
             .simultaneousGesture(hold)
             .onChange(of: down) { _, d in
-                if d { ShareHold.swallow = false }
+                if d { ShareHold.swallow = false } else { releaseSoon() }
                 pressing?(d)
             }
-            .sheet(item: $file, onDismiss: cleanUp) { u in ShareSheet(items: [u]) }
+            .accessibilityAction(named: "Export") { start(fromHold: false) }
+            .onDisappear { job?.cancel(); job = nil }
+            .sheet(item: $file, onDismiss: { cleanUp() }) { u in ShareSheet(items: [u], done: { cleanUp() }) }
     }
 
+    /// Hold 0.5 s; the drag after it keeps `down` set until the finger lifts, slides off or the touch is cancelled.
     private var hold: some Gesture {
         LongPressGesture(minimumDuration: 0.5)
-            .updating($down) { v, s, _ in s = v }
-            .onEnded { _ in fire() }
+            .onEnded { _ in start(fromHold: true) }
+            .sequenced(before: DragGesture(minimumDistance: 0))
+            .updating($down) { _, s, _ in s = true }
+    }
+    /// The touch is over: a hold's swallow must not eat a later tap or VoiceOver activation.
+    private func releaseSoon() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            ShareHold.swallow = false
+        }
     }
 
     /// A ring round the key while the file is made: turning for a song, filling for a release zip.
@@ -927,42 +977,48 @@ private struct ShareHoldKey: ViewModifier {
             .rotationEffect(.degrees(angle))
     }
     private func cleanUp() {
-        guard let z = zip else { return }
-        zip = nil
-        let dir = z.deletingLastPathComponent()
-        try? FileManager.default.removeItem(at: dir.lastPathComponent.hasPrefix("release-") ? dir : z)
+        guard let u = made else { return }
+        made = nil
+        FileExport.discard(u)
     }
 
-    private func fire() {
-        if let tr = track {
-            guard !making else { return }
-            ShareHold.swallow = true
-            Haptic.hold()
-            making = true
-            Task { @MainActor in
-                let u = await FileExport.song(tr)
-                making = false
-                if let u { file = u } else { Uploads.shared.say("\(tr.title.isEmpty ? "Untitled" : tr.title) could not be exported. Download it to this iPhone to export it offline.") }
+    private func start(fromHold: Bool) {
+        guard track != nil || col != nil else { return }
+        // first: a hold while an export runs must not open the share window either
+        if fromHold { ShareHold.swallow = true }
+        guard !ShareHold.exporting else { Haptic.tap(); return }
+        ShareHold.exporting = true
+        Haptic.hold()
+        making = true
+        if let tr = track { job = Task { @MainActor in await song(tr) } }
+        else if let c = col { part = 0; job = Task { @MainActor in await release(c) } }
+    }
+    private func song(_ tr: Track) async {
+        let u = await FileExport.song(tr)
+        let name: String = tr.title.isEmpty ? "Untitled" : tr.title
+        finish(u, failed: u == nil ? name + " could not be exported. Download it to this iPhone to export it offline." : nil)
+    }
+    private func release(_ c: Col) async {
+        var said = ""
+        do {
+            let u = try await ShareHold.project(c) { p, line in
+                part = p
+                if line != said { said = line; Uploads.shared.say(line) }
             }
-        } else if let c = col {
-            guard !making else { return }
-            ShareHold.swallow = true
-            Haptic.hold()
-            making = true; part = 0
-            Task { @MainActor in
-                var said = ""
-                do {
-                    let u = try await ShareHold.project(c) { p, line in
-                        part = p
-                        if line != said { said = line; Uploads.shared.say(line) }
-                    }
-                    making = false; part = nil
-                    zip = u; file = u
-                } catch {
-                    making = false; part = nil
-                    Uploads.shared.say(FeedAPI.message(error, fallback: "The release zip could not be made. Please try again."))
-                }
-            }
+            finish(u, failed: nil)
+        } catch {
+            let m: String? = Task.isCancelled ? nil : FeedAPI.message(error, fallback: "The release zip could not be made. Please try again.")
+            finish(nil, failed: m)
         }
+    }
+    /// Shows what was made; when the key has gone meanwhile (the task cancelled), deletes it instead.
+    private func finish(_ u: URL?, failed: String?) {
+        making = false; part = nil; job = nil
+        ShareHold.exporting = false
+        if Task.isCancelled {
+            if let u { FileExport.discard(u) }
+            return
+        }
+        if let u { made = u; file = u } else if let m = failed { Uploads.shared.say(m) }
     }
 }

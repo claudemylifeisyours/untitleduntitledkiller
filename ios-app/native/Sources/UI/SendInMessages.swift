@@ -40,7 +40,7 @@ struct SendInMessagesSheet: View {
         .menuDetents()
         .task {
             guard !started else { return }; started = true
-            owned = store.stage != .ready
+            owned = !store.running
             await store.start()
             if let j = try? await API.json("/v1/me/friends"), let list = j["friends"] as? [[String: Any]] {
                 friends = list.compactMap { f in (f["handle"] as? String).flatMap { $0.isEmpty ? nil : MsgPerson(handle: $0, name: f["name"] as? String, avatar: f["avatar"] as? String) } }
