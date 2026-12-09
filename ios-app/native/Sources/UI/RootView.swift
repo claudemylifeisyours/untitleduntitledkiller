@@ -18,9 +18,9 @@ struct RootView: View {
     @State private var cdPlayer = false
     @State private var settings = false
     @State private var playerOpen = false
-    @State private var drag: CGFloat = 0
-    /// The page behind the player fades back in as the player is pulled down (typed out: an Intel compiler found `/` ambiguous).
-    private var backdropFade: Double { let d: CGFloat = max(0, drag); return Double(1 - min(1, d / 400)) }
+    /// How far the Music Player is pulled down. Held in a box that this view does not observe: only PullFade and
+    /// PullOffset redraw while a finger pulls, never the Library behind.
+    @State private var pull = PlayerPull()
     @State private var blades = false
     @ObservedObject private var openPage = OpenPage.shared
     /// Uploads behind the Library: "Move the song to" rises when they are in (owner, Dec 8)
@@ -31,9 +31,6 @@ struct RootView: View {
     @State private var sheet: AddSheet?
     @State private var hasSong = false
     @State private var currentId: String?
-    /// The Music Player's album art on screen, and whether the current drag started on it (it turns the 3D case then).
-    @State private var artFrame: CGRect = .zero
-    @State private var dragFromArt: Bool?
     /// importSong is Add music (songs and albums in one); itunes is From your music library (owner, Dec 8: simpler).
     enum AddSheet: String, Identifiable { case importSong, itunes, convert, newProject, newFolder, addTrack; var id: String { rawValue } }
 
@@ -90,30 +87,13 @@ struct RootView: View {
 
                 if playerOpen {
                     // the page stays in sight behind the island, softened; a tap on it closes the player
-                    ZStack { Rectangle().fill(.ultraThinMaterial); Color.black.opacity(0.25) }
-                        .ignoresSafeArea().onTapGesture(perform: close)
-                        .opacity(backdropFade)
+                    PullFade(pull: pull, content: playerBackdrop)
                         .transition(.opacity).zIndex(5)
                     // the Music Player is an island in front of the page (owner): the page shows around its edges, never
                     // through it. Pull it down anywhere (or tap its handle) to close it; it follows the finger.
                     // A sideways drag on the album art turns the 3D case or changes the song instead.
-                    PlayerView(close: close)
-                        .onPreferenceChange(PlayerArtFrameKey.self) { artFrame = $0 }
-                        .offset(y: max(0, drag))
-                        .simultaneousGesture(DragGesture(minimumDistance: 14, coordinateSpace: .global)
-                            .onChanged { v in
-                                // on the art only a sideways drag is the art's (turning the case, the next song); a downward
-                                // pull closes the player from anywhere on it (owner, Dec 7)
-                                if dragFromArt == nil { dragFromArt = abs(v.translation.width) > abs(v.translation.height) } // one way per drag: sideways never pulls, a pull never slides (owner)
-                                if dragFromArt == true { return }
-                                if v.translation.height > 0 && v.translation.height > abs(v.translation.width) { drag = v.translation.height }
-                            }
-                            .onEnded { v in
-                                let fromArt = dragFromArt == true
-                                dragFromArt = nil
-                                if !fromArt && (drag > 120 || (drag > 20 && v.predictedEndTranslation.height > 380)) { close() }
-                                else { withAnimation(.spring(duration: 0.3)) { drag = 0 } }
-                            })
+                    PullOffset(pull: pull, content: PlayerView(close: close))
+                        .simultaneousGesture(pullToClose)
                         .transition(.move(edge: .bottom)).zIndex(6)
                 }
                 if side { SideMenu(close: { withAnimation(.spring(duration: 0.3)) { side = false } },
@@ -177,20 +157,80 @@ struct RootView: View {
             // the mini player shows it, and a tap there opens the Music Player
         }
     }
+    /// The page stays in sight behind the Music Player, softened; a tap on it closes the player.
+    private var playerBackdrop: some View {
+        ZStack { Rectangle().fill(.ultraThinMaterial); Color.black.opacity(0.25) }
+            .ignoresSafeArea().onTapGesture(perform: close)
+    }
+    /// Pull the Music Player down anywhere to close it. The pull is written to the box, so only the player and its
+    /// backdrop redraw while the finger moves.
+    private var pullToClose: some Gesture {
+        DragGesture(minimumDistance: 14, coordinateSpace: .global)
+            .onChanged { v in
+                // on the art only a sideways drag is the art's (turning the case, the next song); a downward
+                // pull closes the player from anywhere on it (owner, Dec 7)
+                if pull.fromArt == nil { pull.fromArt = abs(v.translation.width) > abs(v.translation.height) } // one way per drag: sideways never pulls, a pull never slides (owner)
+                if pull.fromArt == true { return }
+                if v.translation.height > 0 && v.translation.height > abs(v.translation.width) { pull.drag = v.translation.height }
+            }
+            .onEnded { v in
+                let fromArt: Bool = pull.fromArt == true
+                pull.fromArt = nil
+                let d: CGFloat = pull.drag
+                let flung: Bool = d > 20 && v.predictedEndTranslation.height > 380
+                if !fromArt && (d > 120 || flung) { close() }
+                else { withAnimation(.spring(duration: 0.3)) { pull.drag = 0 } }
+            }
+    }
     /// The island pulled up: the Music Player rises with the finger (`by` is how far it has been pulled).
     private func lift(_ by: CGFloat) {
         let h = UIScreen.main.bounds.height
         if !playerOpen { var tx = Transaction(); tx.disablesAnimations = true; withTransaction(tx) { playerOpen = true } }
-        drag = max(0, h - by)
+        pull.drag = max(0, h - by)
     }
     /// The pull ends: past a third of the way (or flicked up) it opens; otherwise it drops back.
     private func lifted(_ by: CGFloat, _ flick: CGFloat) {
         let h = UIScreen.main.bounds.height
-        if by > h / 3 || flick < -300 { withAnimation(.spring(duration: 0.38, bounce: 0.1)) { drag = 0 } }
-        else { withAnimation(.spring(duration: 0.32)) { drag = h } completion: { playerOpen = false; drag = 0 } }
+        if by > h / 3 || flick < -300 { withAnimation(.spring(duration: 0.38, bounce: 0.1)) { pull.drag = 0 } }
+        else { withAnimation(.spring(duration: 0.32)) { pull.drag = h } completion: { playerOpen = false; pull.drag = 0 } }
     }
-    private func open() { drag = 0; withAnimation(.spring(duration: 0.42, bounce: 0.12)) { playerOpen = true } }
-    private func close() { withAnimation(.spring(duration: 0.38)) { playerOpen = false; drag = 0 } }
+    private func open() { pull.drag = 0; withAnimation(.spring(duration: 0.42, bounce: 0.12)) { playerOpen = true } }
+    private func close() { withAnimation(.spring(duration: 0.38)) { playerOpen = false; pull.drag = 0 } }
+}
+
+/// How far the Music Player is pulled down, and whether the current drag started sideways (it turns the case then).
+/// RootView keeps it in @State without observing it; PullFade and PullOffset observe it, so a pull redraws only them.
+final class PlayerPull: ObservableObject {
+    @Published var drag: CGFloat = 0
+    /// Not published: read only by the gesture, never drawn.
+    var fromArt: Bool?
+}
+
+/// A place on screen kept for a gesture to read. A plain reference, not observed: writing it never redraws anything
+/// (a frame written to @State on every frame of a drag redrew the whole view each frame).
+final class FrameBox {
+    var rect: CGRect = .zero
+}
+
+/// The page behind the player fades back in as the player is pulled down (typed out: an Intel compiler found `/` ambiguous).
+private struct PullFade<Content: View>: View {
+    @ObservedObject var pull: PlayerPull
+    var content: Content
+    var body: some View {
+        let d: CGFloat = max(0, pull.drag)
+        let k: Double = Double(1 - min(1, d / 400))
+        return content.opacity(k)
+    }
+}
+
+/// The Music Player follows the finger down.
+private struct PullOffset<Content: View>: View {
+    @ObservedObject var pull: PlayerPull
+    var content: Content
+    var body: some View {
+        let y: CGFloat = max(0, pull.drag)
+        return content.offset(y: y)
+    }
 }
 
 /// Behind the + menu and the ☰ menu: a plain dim, no blur (owner: no frosting; and not too dark). The player island
@@ -255,10 +295,11 @@ struct MiniPlayer: View {
     @Environment(\.theme) private var t
     @EnvironmentObject private var lib: Library
     @State private var sharing = false
-    /// The waveform's place on screen: a hold that starts there zooms it; a hold on the name opens its page.
-    @State private var waveFrame: CGRect = .zero
+    /// The waveform's place on screen: a hold that starts there zooms it; a hold on the name opens its page. Kept in
+    /// boxes, not drawn: the island does not redraw when they move (it moves with the finger on a swipe down).
+    @State private var waveBox = FrameBox()
     @State private var onName = false
-    @State private var nameFrame: CGRect = .zero
+    @State private var nameBox = FrameBox()
     private var progress: Double { p.duration > 0 ? p.time / p.duration : 0 }
 
     var lift: (CGFloat) -> Void = { _ in }
@@ -335,9 +376,9 @@ struct MiniPlayer: View {
                     if touch == nil {
                         touch = Date(); moved = false
                         let started = touch
-                        let atWave = waveFrame.insetBy(dx: -10, dy: -14).contains(v.startLocation)
+                        let atWave = waveBox.rect.insetBy(dx: -10, dy: -14).contains(v.startLocation)
                         onWave = atWave
-                        onName = nameFrame.contains(v.startLocation)
+                        onName = nameBox.rect.contains(v.startLocation)
                         Task {
                             try? await Task.sleep(for: .seconds(0.35))
                             guard touch == started, !moved else { return }
@@ -429,7 +470,7 @@ struct MiniPlayer: View {
                 Text(p.error ?? subline).font(.compass(14)).foregroundStyle(p.error != nil ? t.danger : t.ink3).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(GeometryReader { g in Color.clear.onAppear { nameFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in nameFrame = f } })
+            .background(GeometryReader { g in Color.clear.onAppear { nameBox.rect = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in nameBox.rect = f } })
             // always the zoomed waveform: the song slides under a fixed needle in the middle, with the time over it (owner's reference)
             // drawn every frame while playing, from the player's own clock (owner: it moved at about 2 frames a second)
             TimelineView(.animation(minimumInterval: nil, paused: !p.playing || scrubbing)) { _ in
@@ -448,7 +489,7 @@ struct MiniPlayer: View {
                         .allowsHitTesting(false)
                         .transition(.opacity.combined(with: .scale(scale: 0.9))) }
                 }
-            .background(GeometryReader { g in Color.clear.onAppear { waveFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in waveFrame = f } })
+            .background(GeometryReader { g in Color.clear.onAppear { waveBox.rect = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in waveBox.rect = f } })
             Button { if shareTrack != nil { ShareHold.tap { sharing = true } } } label: {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .semibold)).frame(width: 40, height: 44)
             }

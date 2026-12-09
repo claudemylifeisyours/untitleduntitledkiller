@@ -26,7 +26,8 @@ struct PlayerView: View {
     /// own cover setting, which is left as it is (owner, Dec 8: the pick lasted one song).
     private static var sessionFmt: Fmt?
     /// The album's square on screen: a sideways swipe that starts on its lower half skips (the case turns on the upper half).
-    @State private var artFrame: CGRect = .zero
+    /// In a box, not drawn: it moves on every frame of a pull down, and the player does not redraw for it.
+    @State private var artBox = FrameBox()
     @State private var touched = Date()
     @State private var awake = true
     @State private var sheet: Sheet?
@@ -102,9 +103,7 @@ struct PlayerView: View {
 
             Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
                 .overlay { stage }
-                // the art's place on screen: RootView's pull-to-close ignores drags that start here (they turn the 3D case)
-                .background { GeometryReader { g in Color.clear.preference(key: PlayerArtFrameKey.self, value: g.frame(in: .global)) } }
-                .background(GeometryReader { g in Color.clear.onAppear { artFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in artFrame = f } })
+                .background(GeometryReader { g in Color.clear.onAppear { artBox.rect = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in artBox.rect = f } })
                 // room for the turning case's near corners, which reach a little past its square
                 .padding(.top, hasCD || hasVinyl ? 22 : 0)
             songBlock
@@ -236,7 +235,8 @@ struct PlayerView: View {
     private func caseSwipe(_ v: DragGesture.Value) {
         let dx: CGFloat = v.translation.width
         let dy: CGFloat = v.translation.height
-        guard artFrame != .zero, v.startLocation.y > artFrame.midY else { return }
+        let art: CGRect = artBox.rect
+        guard art != .zero, v.startLocation.y > art.midY else { return }
         guard abs(dx) > 50, abs(dx) > abs(dy) * 1.5 else { return }
         Haptic.tap()
         if dx < 0 { p.next() } else { p.previous(restart: false) }
@@ -415,12 +415,6 @@ struct Ambient: ViewModifier {
             }
             .opacity(awake ? 1 : 0.3)
     }
-}
-
-/// The Music Player's album art, in global coordinates (RootView keeps the pull-to-close off it).
-struct PlayerArtFrameKey: PreferenceKey {
-    static var defaultValue: CGRect = .zero
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { let n = nextValue(); if n != .zero { value = n } }
 }
 
 // MARK: - The bottom bar's sheets
