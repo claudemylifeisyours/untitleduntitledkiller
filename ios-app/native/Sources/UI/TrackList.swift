@@ -95,7 +95,7 @@ struct TrackList: View {
                         .opacity(sent == id ? 0 : 1)
                         .scaleEffect(on ? 1.03 : 1)
                         .shadow(color: .black.opacity(on ? 0.25 : 0), radius: on ? 10 : 0, y: on ? 4 : 0)
-                        .offset(y: on ? offset(id) : 0)
+                        .offset(y: on && (canReorder || onCarry != nil) ? offset(id) : 0) // a list that cannot reorder never lets a song wander (owner: no moving songs in albums)
                         .zIndex(on ? 10 : 0)
                         .contentShape(Rectangle())
                         .onTapGesture { if held == nil, let k = lines.firstIndex(where: { $0.id == id }) { onTap(k) } }
@@ -177,7 +177,7 @@ struct TrackList: View {
             }
             // nothing behind the words: the page's solid shade (AlbumView PageShade) keeps them readable (owner, Dec 8)
             Spacer(minLength: 6)
-            if l.dur > 0 { Text(clock(l.dur)).font(.compass(small ? 12 : 14).monospacedDigit()).foregroundStyle(t.ink3) }
+            // no song length on the rows (owner, Dec 9)
             if let onShare, let k = lines.firstIndex(where: { $0.id == l.id }), canShare(k) {
                 Button { ShareHold.tap { onShare(k) } } label: {
                     Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .bold)).foregroundStyle(t.ink2).frame(width: 36, height: 44).contentShape(Rectangle())

@@ -53,7 +53,8 @@ struct AlbumView: View {
     @State private var renaming: Col.Disc?
     @State private var discName = ""
     /// Your own projects and local albums can be put in a new order; digital albums, collabs and archived ones can't.
-    private var canReorder: Bool { guard let c = col else { return false }; return c.co == nil && c.archived != true && !c.verified }
+    // an album's songs never move (owner, Dec 9): only projects reorder
+    private var canReorder: Bool { guard let c = col else { return false }; return c.co == nil && c.archived != true && !c.verified && !c.isLocalAlbum }
     @State private var playingId: String?
     /// The song that plays is from this album (mine), and it plays now: the big key shows pause.
     @State private var mine = false
