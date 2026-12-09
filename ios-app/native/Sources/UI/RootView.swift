@@ -566,12 +566,17 @@ struct DialWave: View {
     var duration: Double
     var seek: (Double) -> Void
     var window: Double = 24
+    /// Playing: drawn every frame. Paused with no finger on it: drawn only when it changes, so a still dial costs nothing.
+    var playing: Bool = true
+    /// Where the song stands (the player's published time): a seek while paused changes it, so the dial is drawn again.
+    var place: Double = 0
     @Environment(\.theme) private var t
     @State private var from: Double?
     @State private var at: Double?
+    private var still: Bool { !playing && from == nil }
     var body: some View {
         GeometryReader { g in
-            TimelineView(.animation) { _ in
+            TimelineView(.animation(minimumInterval: nil, paused: still)) { _ in
                 ZoomWave(peaks: peaks, time: at ?? time(), duration: duration, window: window)
             }
             .overlay { Capsule().fill(t.accent).frame(width: 2).allowsHitTesting(false) }

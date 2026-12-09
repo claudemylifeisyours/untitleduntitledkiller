@@ -115,12 +115,13 @@ struct PlayerView: View {
                         let pos: Double = hub.position(r.state)
                         let dur: Double = r.state.duration
                         VStack(spacing: 6) {
-                            DialWave(peaks: [], time: { pos }, duration: dur) { _ = hub.drive(.seek($0)) }.frame(height: 44)
+                            // drawn when the place moves (each second here), not every frame: it stands still between reports
+                            DialWave(peaks: [], time: { pos }, duration: dur, seek: { _ = hub.drive(.seek($0)) }, playing: false, place: pos).frame(height: 44)
                             LCD(text: clock(pos) + " / " + clock(dur), size: 14)
                         }
                     }
                 } else {
-                    DialWave(peaks: p.peaks, time: { p.playing ? p.liveTime : p.time }, duration: p.duration) { p.seek($0) }.frame(height: 44)
+                    DialWave(peaks: p.peaks, time: { p.playing ? p.liveTime : p.time }, duration: p.duration, seek: { p.seek($0) }, playing: p.playing, place: p.time).frame(height: 44)
                     LCD(text: clock(p.time) + " / " + clock(p.duration), size: 14)
                 }
             }.padding(.top, 20)
