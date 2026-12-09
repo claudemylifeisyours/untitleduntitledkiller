@@ -40,7 +40,8 @@ struct RootView: View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 t.ground.ignoresSafeArea()
-                LibraryView(openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }, openMessages: { messages = true })
+                LibraryView(openSide: { if !playerOpen { withAnimation(.spring(duration: 0.35)) { side = true } } }, openMessages: { messages = true })
+                .allowsHitTesting(!playerOpen) // the full player owns every swipe: none reaches the Library under it (owner, Dec 9)
                 .safeAreaInset(edge: .bottom) { Color.clear.frame(height: hasSong ? 182 : 106) } // the page scrolls on until its last title stands clear above the + key and the island (owner: the last card's title was under the + key)
 
                 // the + key: the only thing the island moves (it sits right above it). None on an album page (owner, Dec 8).
