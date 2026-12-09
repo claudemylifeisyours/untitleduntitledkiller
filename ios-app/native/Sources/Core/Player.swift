@@ -344,15 +344,13 @@ struct QueueItem: Identifiable, Equatable {
                 else if url.isFileURL { Task.detached(priority: .userInitiated) { await self.makePeaks(url, for: it.id) } }
                 else {
                     // a streamed song gets its waveform too (owner: "fix wave form it's flat"). The second download waits so
-                    // the song keeps the bandwidth first: on Wi-Fi until the song can keep playing, on a metered connection
-                    // until the whole song is buffered. The waveform is then kept on the phone.
+                    // the song keeps the bandwidth first: until 25 s ahead of the playhead are buffered, or the whole song.
+                    // The waveform is then kept on the phone.
                     Task {
                         while true {
                             try? await Task.sleep(for: .milliseconds(500))
                             guard self.current?.id == it.id else { return }
-                            let keepsUp = self.av.currentItem?.isPlaybackLikelyToKeepUp == true
-                            let onWiFi = !Net.shared.expensive
-                            if onWiFi && keepsUp { break }
+                            if Self.bufferedAhead(pi) >= 25 { break }
                             if Self.fullyBuffered(pi) { break }
                         }
                         guard self.current?.id == it.id else { return }
@@ -367,6 +365,19 @@ struct QueueItem: Identifiable, Equatable {
         }
     }
 
+    /// Seconds buffered ahead of the playhead (the end of the loaded range it is in, minus where it is).
+    private static func bufferedAhead(_ item: AVPlayerItem) -> Double {
+        let now: Double = item.currentTime().seconds
+        guard now.isFinite else { return 0 }
+        var ahead: Double = 0
+        for v in item.loadedTimeRanges {
+            let r = v.timeRangeValue
+            let start: Double = r.start.seconds
+            let end: Double = start + r.duration.seconds
+            if start <= now + 0.5, end > now, end - now > ahead { ahead = end - now }
+        }
+        return ahead
+    }
     /// The item's loaded ranges cover the whole song.
     private static func fullyBuffered(_ item: AVPlayerItem) -> Bool {
         let d = item.duration.seconds
