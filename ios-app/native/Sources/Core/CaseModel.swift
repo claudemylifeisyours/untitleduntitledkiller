@@ -198,7 +198,14 @@ import GLTFKit2
         root.addChildNode(box(W, H, D * 0.6, UIColor(white: 0.08, alpha: 1)))           // the tray
         let front = plane(1.2, 1.2, img); front.position = SCNVector3(Float(W / 2 - 0.62), 0, Float(D / 2 + 0.002)); root.addChildNode(front)
         let back = plane(1.2, 1.2, backImg); back.position = SCNVector3(Float(-(W / 2 - 0.62)), 0, Float(-D / 2 - 0.002)); back.eulerAngles.y = .pi; root.addChildNode(back)
-        let spine = box(0.16, H, D, UIColor(white: 0.12, alpha: 1)); spine.position = SCNVector3(Float(-W / 2 + 0.08), 0, 0); root.addChildNode(spine)
+        // a light spine and silver edges, as a saved CD's case shows on the shelf (owner, Dec 9: a made case read as a flat
+        // square next to them; the card leaves the clear lid out, so these carry the case's shape)
+        let spine = box(0.16, H, D, UIColor(white: 0.55, alpha: 1)); spine.position = SCNVector3(Float(-W / 2 + 0.08), 0, 0); root.addChildNode(spine)
+        let hinge = box(0.014, H, D + 0.014, UIColor(white: 0.86, alpha: 1)); hinge.position = SCNVector3(Float(-W / 2 + 0.165), 0, 0); root.addChildNode(hinge)
+        let rim = UIColor(white: 0.78, alpha: 1), t: CGFloat = 0.026
+        let top = box(W, t, D + 0.012, rim); top.position = SCNVector3(0, Float(H / 2 - t / 2), 0); root.addChildNode(top)
+        let bottom = box(W, t, D + 0.012, rim); bottom.position = SCNVector3(0, Float(-H / 2 + t / 2), 0); root.addChildNode(bottom)
+        let right = box(t, H, D + 0.012, rim); right.position = SCNVector3(Float(W / 2 - t / 2), 0, 0); root.addChildNode(right)
         let lid = box(W, H, D + 0.01, .white, clear: true); lid.name = "Lid"; root.addChildNode(lid) // the clear case over it all (named like the desktop's lid, so the Library card can leave it out)
         // the disc, printed with the cover, named "Record" as a saved CD's is: it slides out and spins the same way, so a
         // case made from the cover looks like the saved ones on the shelf (owner, Dec 9: The Master Plan had no disc)
