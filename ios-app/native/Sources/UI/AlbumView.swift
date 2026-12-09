@@ -234,8 +234,9 @@ struct AlbumView: View {
                 .sheet(isPresented: $messaging) { SendInMessagesSheet(text: o.title + " · " + o.artist + "\n" + u.absoluteString, what: o.title).compassSheet() }
             }
             if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified) {
-                Button { sharing = c } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
+                Button { ShareHold.tap { sharing = c } } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
                     .buttonStyle(.roundOnArt(48)).accessibilityLabel("Share")
+                    .shareHold(track: nil, col: c)
             }
         }
         .frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 18).disabled(rows.isEmpty)
@@ -394,13 +395,14 @@ struct AlbumView: View {
                             list(part, queue: d.solo == true ? part : playRows, renumber: true, c: c, disc: d.id)
                         }
                     }
-                    // where each disc sits, so a song let go over it goes there; the disc being dragged from stays on top
-                    .background { GeometryReader { g in Color.clear.preference(key: DiscFramesKey.self, value: [d.id: g.frame(in: .global)]) } }
+                    // where each disc sits, so a song let go over it goes there; the disc being dragged from stays on top.
+                    // Measured only while a song is held (the page cannot scroll then), not on every scroll frame.
+                    .background { if dragDisc != nil { GeometryReader { g in Color.clear.preference(key: DiscFramesKey.self, value: [d.id: g.frame(in: .global)]) } } }
                     .zIndex(dragDisc == d.id ? 1 : 0)
                 }
                 if canEditDiscs { addDiscKey(c) }
             }
-            .onPreferenceChange(DiscFramesKey.self) { discFrames = $0 }
+            .onPreferenceChange(DiscFramesKey.self) { f in if !f.isEmpty { discFrames = f } }
         } else {
             VStack(spacing: 12) {
                 list(rows, queue: rows, renumber: false, c: col)
@@ -449,6 +451,7 @@ struct AlbumView: View {
                   dragging: $listDragging,
                   onShare: lib.guest ? nil : { i in shareSong = part[i].track },
                   canShare: { i in part[i].track != nil },
+                  shareTrack: { i in part[i].track },
                   lit: lit,
                   onDropAway: away,
                   onHold: hold)

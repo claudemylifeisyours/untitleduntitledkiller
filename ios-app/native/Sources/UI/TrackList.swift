@@ -29,6 +29,8 @@ struct TrackList: View {
     /// A share key beside each song's ⋯ key (owner, Dec 7); nil for a song that cannot be shared.
     var onShare: ((Int) -> Void)? = nil
     var canShare: (Int) -> Bool = { _ in true }
+    /// The song behind a share key, for hold to export (owner, Dec 9).
+    var shareTrack: (Int) -> Track? = { _ in nil }
     /// The song an instrumental's tag jumped to: lit (the desktop's hl-new) until it plays.
     var lit: String? = nil
     /// A song let go outside this list (on another disc): the page moves it there and answers true (owner, Dec 8).
@@ -47,6 +49,8 @@ struct TrackList: View {
     @State private var grabDY: CGFloat?
     @State private var start: CGPoint?
     @State private var moved = false
+    /// A share key under the finger: the row does not lift for a drag, the key's hold exports (owner, Dec 9).
+    @State private var shareDown: String?
 
     private let space = "tracklist"
     private var order: [String] { live ?? lines.map(\.id) }
@@ -61,7 +65,8 @@ struct TrackList: View {
                     row(l, n: live == nil ? l.n : i + 1)
                         .background { if lit == id { LitRow() } }
                         .id(id) // the instrumental tag scrolls here
-                        .background { GeometryReader { g in Color.clear.preference(key: TrackFramesKey.self, value: [id: g.frame(in: .named(space))]) } }
+                        // each row's place, measured once when a song is lifted (as ReorderGrid), not on every scroll frame
+                        .background { if held != nil && slots.isEmpty { GeometryReader { g in Color.clear.preference(key: TrackFramesKey.self, value: [id: g.frame(in: .named(space))]) } } }
                         .background(on ? t.panel : Color.clear)
                         .scaleEffect(on ? 1.03 : 1)
                         .shadow(color: .black.opacity(on ? 0.25 : 0), radius: on ? 10 : 0, y: on ? 4 : 0)
@@ -72,7 +77,7 @@ struct TrackList: View {
                         .holdDrag(space: space) { phase, p in
                             switch phase {
                             case .began:
-                                guard held == nil else { return }
+                                guard held == nil, shareDown == nil else { return }
                                 lift(id); finger = p; start = p != .zero ? p : nil; moved = false
                                 if p != .zero, let f = slot(of: id) { grabDY = p.y - f.midY }
                             case .changed:
@@ -89,7 +94,8 @@ struct TrackList: View {
             }
         }
         .coordinateSpace(name: space)
-        .background { GeometryReader { g in Color.clear.onAppear { listFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in listFrame = f } } }
+        // the list's place on screen, taken when a song is lifted (the page cannot scroll while one is held)
+        .background { if held != nil { GeometryReader { g in Color.clear.onAppear { listFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in listFrame = f } } } }
         .onPreferenceChange(TrackFramesKey.self) { f in
             frames = f
             guard held != nil, slots.isEmpty, !f.isEmpty else { return }
@@ -123,9 +129,10 @@ struct TrackList: View {
             Spacer(minLength: 6)
             if l.dur > 0 { Text(clock(l.dur)).font(.compass(14).monospacedDigit()).foregroundStyle(t.ink3) }
             if let onShare, let k = lines.firstIndex(where: { $0.id == l.id }), canShare(k) {
-                Button { onShare(k) } label: {
+                Button { ShareHold.tap { onShare(k) } } label: {
                     Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .bold)).foregroundStyle(t.ink2).frame(width: 36, height: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Share \(l.title)")
+                .shareHold(track: shareTrack(k), col: nil) { d in shareDown = d ? l.id : nil }
             }
             Button { if let k = lines.firstIndex(where: { $0.id == l.id }) { onMenu(k) } } label: {
                 Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 40, height: 44).contentShape(Rectangle())

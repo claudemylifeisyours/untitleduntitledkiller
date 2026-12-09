@@ -366,7 +366,15 @@ enum ImportedFile {
 
 struct ShareSheet: UIViewControllerRepresentable {
     var items: [Any]
-    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
+    /// Called when the share window finishes (shared or cancelled), so files made for it can be deleted.
+    var done: (() -> Void)? = nil
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let finish = done
+        // an extension opened and cancelled reports (type, false) while the window stays open: keep the file then
+        vc.completionWithItemsHandler = { type, completed, _, _ in if completed || type == nil { finish?() } }
+        return vc
+    }
     func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
 }
 

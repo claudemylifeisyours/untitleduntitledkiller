@@ -107,7 +107,10 @@ import GLTFKit2
             if let cd { back = Self.backCover(cd) }
         }
         let list = Self.songTitles(ref)
-        let s = f == .vinyl ? Self.sleeve(img, back: back ?? Self.gradient(img, list)) : Self.jewel(img, back: Self.gradient(img, list))
+        // the back with the songs is drawn off the main thread (only a vinyl ever has a saved back)
+        let backImg: Any
+        if let back { backImg = back } else { backImg = await Self.gradientOffMain(img, list) }
+        let s = f == .vinyl ? Self.sleeve(img, back: backImg) : Self.jewel(img, back: backImg)
         cache[k] = s; madeArt[k] = ck; touch(k)
         return s
     }
@@ -180,9 +183,17 @@ import GLTFKit2
         case .folder: return []
         }
     }
-    static func gradient(_ img: UIImage, _ list: [String] = []) -> UIImage {
+    /// gradient(), drawn on a background thread.
+    private static func gradientOffMain(_ img: UIImage, _ list: [String]) async -> UIImage {
+        let t = Task.detached(priority: .userInitiated) { () -> UIImage in CaseModels.gradient(img, list) }
+        return await t.value
+    }
+    /// 512 × 512 pixels (scale 1): a texture, so the screen's scale only made it nine times the work.
+    nonisolated static func gradient(_ img: UIImage, _ list: [String] = []) -> UIImage {
         let r = CGRect(x: 0, y: 0, width: 512, height: 512)
-        return UIGraphicsImageRenderer(size: r.size).image { ctx in
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: r.size, format: format).image { ctx in
             img.draw(in: r)
             let cs = CGColorSpaceCreateDeviceRGB()
             let cols = [UIColor.black.withAlphaComponent(0.15).cgColor, UIColor.black.withAlphaComponent(0.85).cgColor] as CFArray

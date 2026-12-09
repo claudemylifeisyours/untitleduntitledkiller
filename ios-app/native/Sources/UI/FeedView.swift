@@ -210,8 +210,21 @@ struct FeedAvatar: View {
 
 // MARK: - one post
 
+/// A song post's progress while it plays: the only part of the card that follows the player's clock.
+private struct PostSongScrubber: View {
+    @ObservedObject private var player = Player.shared
+    var body: some View {
+        let d: Double = player.duration
+        let progress: Double = d > 0 ? player.time / d : 0
+        Scrubber(progress: progress, height: 3, knob: 10) { player.seek($0 * player.duration) }
+    }
+}
+
 struct PostCard: View {
-    @ObservedObject private var player = Player.shared // the song's own play and pause key, and its progress
+    /// The song's own play and pause key: whether this post's song is the one loaded, and whether it plays. Only those
+    /// changes redraw the card (not the player's clock); its progress bar observes the player on its own.
+    @State private var songMine = false
+    @State private var songPlaying = false
     var post: FeedPost
     var changed: (FeedPost) -> Void
     /// Opens the post with its comments; nil inside that sheet.
@@ -373,21 +386,25 @@ struct PostCard: View {
                     .font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1)
             }
             Spacer(minLength: 0)
-            let mine = player.current?.id == "post:" + post.id
-            Button { if mine { player.toggle() } else { play(s) } } label: {
-                PlayPauseIcon(playing: mine && player.playing, font: .system(size: 16))
+            Button { if songMine { Player.shared.toggle() } else { play(s) } } label: {
+                PlayPauseIcon(playing: songMine && songPlaying, font: .system(size: 16))
             }
-            .buttonStyle(.key(42, silver: true)).accessibilityLabel((mine && player.playing ? "Pause " : "Play ") + s.title)
+            .buttonStyle(.key(42, silver: true)).accessibilityLabel((songMine && songPlaying ? "Pause " : "Play ") + s.title)
         }
         .padding(8)
         // while this song plays: where it is, and a scrubber to move through it (owner: there were no playback controls)
         .overlay(alignment: .bottom) {
-            if player.current?.id == "post:" + post.id {
-                Scrubber(progress: player.duration > 0 ? player.time / player.duration : 0, height: 3, knob: 10) { player.seek($0 * player.duration) }
-                    .padding(.horizontal, 14).padding(.bottom, 3)
+            if songMine {
+                PostSongScrubber().padding(.horizontal, 14).padding(.bottom, 3)
             }
         }
         .slot(12)
+        .playingNow(songMatch, mine: $songMine, playing: $songPlaying)
+    }
+
+    private var songMatch: (QueueItem) -> Bool {
+        let id = "post:" + post.id
+        return { $0.id == id }
     }
 
     /// A song post plays in the Music Player, like any other song.

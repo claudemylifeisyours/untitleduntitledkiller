@@ -26,7 +26,8 @@ struct PlayerView: View {
     /// own cover setting, which is left as it is (owner, Dec 8: the pick lasted one song).
     private static var sessionFmt: Fmt?
     /// The album's square on screen: a sideways swipe that starts on its lower half skips (the case turns on the upper half).
-    @State private var artFrame: CGRect = .zero
+    /// In a box, not drawn: it moves on every frame of a pull down, and the player does not redraw for it.
+    @State private var artBox = FrameBox()
     @State private var touched = Date()
     @State private var awake = true
     @State private var sheet: Sheet?
@@ -102,9 +103,7 @@ struct PlayerView: View {
 
             Color.clear.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
                 .overlay { stage }
-                // the art's place on screen: RootView's pull-to-close ignores drags that start here (they turn the 3D case)
-                .background { GeometryReader { g in Color.clear.preference(key: PlayerArtFrameKey.self, value: g.frame(in: .global)) } }
-                .background(GeometryReader { g in Color.clear.onAppear { artFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in artFrame = f } })
+                .background(GeometryReader { g in Color.clear.onAppear { artBox.rect = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in artBox.rect = f } })
                 // room for the turning case's near corners, which reach a little past its square
                 .padding(.top, hasCD || hasVinyl ? 22 : 0)
             songBlock
@@ -116,12 +115,13 @@ struct PlayerView: View {
                         let pos: Double = hub.position(r.state)
                         let dur: Double = r.state.duration
                         VStack(spacing: 6) {
-                            DialWave(peaks: [], time: { pos }, duration: dur) { _ = hub.drive(.seek($0)) }.frame(height: 44)
+                            // drawn when the place moves (each second here), not every frame: it stands still between reports
+                            DialWave(peaks: [], time: { pos }, duration: dur, seek: { _ = hub.drive(.seek($0)) }, playing: false, place: pos).frame(height: 44)
                             LCD(text: clock(pos) + " / " + clock(dur), size: 14)
                         }
                     }
                 } else {
-                    DialWave(peaks: p.peaks, time: { p.playing ? p.liveTime : p.time }, duration: p.duration) { p.seek($0) }.frame(height: 44)
+                    DialWave(peaks: p.peaks, time: { p.playing ? p.liveTime : p.time }, duration: p.duration, seek: { p.seek($0) }, playing: p.playing, place: p.time).frame(height: 44)
                     LCD(text: clock(p.time) + " / " + clock(p.duration), size: 14)
                 }
             }.padding(.top, 20)
@@ -236,7 +236,8 @@ struct PlayerView: View {
     private func caseSwipe(_ v: DragGesture.Value) {
         let dx: CGFloat = v.translation.width
         let dy: CGFloat = v.translation.height
-        guard artFrame != .zero, v.startLocation.y > artFrame.midY else { return }
+        let art: CGRect = artBox.rect
+        guard art != .zero, v.startLocation.y > art.midY else { return }
         guard abs(dx) > 50, abs(dx) > abs(dy) * 1.5 else { return }
         Haptic.tap()
         if dx < 0 { p.next() } else { p.previous(restart: false) }
@@ -417,12 +418,6 @@ struct Ambient: ViewModifier {
     }
 }
 
-/// The Music Player's album art, in global coordinates (RootView keeps the pull-to-close off it).
-struct PlayerArtFrameKey: PreferenceKey {
-    static var defaultValue: CGRect = .zero
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { let n = nextValue(); if n != .zero { value = n } }
-}
-
 // MARK: - The bottom bar's sheets
 
 /// What plays next. Tap a song to play it.
@@ -436,7 +431,7 @@ struct QueueSheet: View {
                 ForEach(Array(p.queue.enumerated()), id: \.offset) { i, q in
                     Button { p.jump(to: i) } label: {
                         HStack(spacing: 12) {
-                            Cover(url: q.art).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6))
+                            Cover(url: q.art, px: CoverCache.small).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(q.title).font(.compass(16, .bold)).foregroundStyle(i == p.index ? t.ink : t.ink2).lineLimit(2)
                                 Text(q.artist).font(.compass(14)).foregroundStyle(t.ink3).lineLimit(1)

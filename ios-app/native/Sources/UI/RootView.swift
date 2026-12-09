@@ -18,9 +18,11 @@ struct RootView: View {
     @State private var cdPlayer = false
     @State private var settings = false
     @State private var playerOpen = false
-    @State private var drag: CGFloat = 0
-    /// The page behind the player fades back in as the player is pulled down (typed out: an Intel compiler found `/` ambiguous).
-    private var backdropFade: Double { let d: CGFloat = max(0, drag); return Double(1 - min(1, d / 400)) }
+    /// How far the Music Player is pulled down. Held in a box that this view does not observe: only PullFade and
+    /// PullOffset redraw while a finger pulls, never the Library behind.
+    @State private var pull = PlayerPull()
+    /// A finger is pulling the Music Player (down or up from the island): the island shows through, so its waveform runs.
+    @State private var pulling = false
     @State private var blades = false
     @ObservedObject private var openPage = OpenPage.shared
     /// Uploads behind the Library: "Move the song to" rises when they are in (owner, Dec 8)
@@ -31,9 +33,6 @@ struct RootView: View {
     @State private var sheet: AddSheet?
     @State private var hasSong = false
     @State private var currentId: String?
-    /// The Music Player's album art on screen, and whether the current drag started on it (it turns the 3D case then).
-    @State private var artFrame: CGRect = .zero
-    @State private var dragFromArt: Bool?
     /// importSong is Add music (songs and albums in one); itunes is From your music library (owner, Dec 8: simpler).
     enum AddSheet: String, Identifiable { case importSong, itunes, convert, newProject, newFolder, addTrack; var id: String { rawValue } }
 
@@ -86,34 +85,17 @@ struct RootView: View {
                         }
                         .allowsHitTesting(false).transition(.opacity).zIndex(1)
                 }
-                if hasSong { MiniPlayer(open: { open() }, lift: lift, lifted: lifted).padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
+                if hasSong { MiniPlayer(open: { open() }, lift: lift, lifted: lifted, covered: (playerOpen && !pulling) || cdPlayer).padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
 
                 if playerOpen {
                     // the page stays in sight behind the island, softened; a tap on it closes the player
-                    ZStack { Rectangle().fill(.ultraThinMaterial); Color.black.opacity(0.25) }
-                        .ignoresSafeArea().onTapGesture(perform: close)
-                        .opacity(backdropFade)
+                    PullFade(pull: pull, content: playerBackdrop)
                         .transition(.opacity).zIndex(5)
                     // the Music Player is an island in front of the page (owner): the page shows around its edges, never
                     // through it. Pull it down anywhere (or tap its handle) to close it; it follows the finger.
                     // A sideways drag on the album art turns the 3D case or changes the song instead.
-                    PlayerView(close: close)
-                        .onPreferenceChange(PlayerArtFrameKey.self) { artFrame = $0 }
-                        .offset(y: max(0, drag))
-                        .simultaneousGesture(DragGesture(minimumDistance: 14, coordinateSpace: .global)
-                            .onChanged { v in
-                                // on the art only a sideways drag is the art's (turning the case, the next song); a downward
-                                // pull closes the player from anywhere on it (owner, Dec 7)
-                                if dragFromArt == nil { dragFromArt = abs(v.translation.width) > abs(v.translation.height) } // one way per drag: sideways never pulls, a pull never slides (owner)
-                                if dragFromArt == true { return }
-                                if v.translation.height > 0 && v.translation.height > abs(v.translation.width) { drag = v.translation.height }
-                            }
-                            .onEnded { v in
-                                let fromArt = dragFromArt == true
-                                dragFromArt = nil
-                                if !fromArt && (drag > 120 || (drag > 20 && v.predictedEndTranslation.height > 380)) { close() }
-                                else { withAnimation(.spring(duration: 0.3)) { drag = 0 } }
-                            })
+                    PullOffset(pull: pull, content: PlayerView(close: close))
+                        .simultaneousGesture(pullToClose)
                         .transition(.move(edge: .bottom)).zIndex(6)
                 }
                 if side { SideMenu(close: { withAnimation(.spring(duration: 0.3)) { side = false } },
@@ -177,20 +159,86 @@ struct RootView: View {
             // the mini player shows it, and a tap there opens the Music Player
         }
     }
+    /// The page stays in sight behind the Music Player, softened; a tap on it closes the player.
+    private var playerBackdrop: some View {
+        ZStack { Rectangle().fill(.ultraThinMaterial); Color.black.opacity(0.25) }
+            .ignoresSafeArea().onTapGesture(perform: close)
+    }
+    /// Pull the Music Player down anywhere to close it. The pull is written to the box, so only the player and its
+    /// backdrop redraw while the finger moves.
+    private var pullToClose: some Gesture {
+        DragGesture(minimumDistance: 14, coordinateSpace: .global)
+            .onChanged { v in
+                // on the art only a sideways drag is the art's (turning the case, the next song); a downward
+                // pull closes the player from anywhere on it (owner, Dec 7)
+                if pull.fromArt == nil { pull.fromArt = abs(v.translation.width) > abs(v.translation.height) } // one way per drag: sideways never pulls, a pull never slides (owner)
+                if pull.fromArt == true { return }
+                if v.translation.height > 0 && v.translation.height > abs(v.translation.width) {
+                    if !pulling { pulling = true }
+                    pull.drag = v.translation.height
+                }
+            }
+            .onEnded { v in
+                let fromArt: Bool = pull.fromArt == true
+                pull.fromArt = nil
+                pulling = false
+                let d: CGFloat = pull.drag
+                let flung: Bool = d > 20 && v.predictedEndTranslation.height > 380
+                if !fromArt && (d > 120 || flung) { close() }
+                else { withAnimation(.spring(duration: 0.3)) { pull.drag = 0 } }
+            }
+    }
     /// The island pulled up: the Music Player rises with the finger (`by` is how far it has been pulled).
     private func lift(_ by: CGFloat) {
         let h = UIScreen.main.bounds.height
         if !playerOpen { var tx = Transaction(); tx.disablesAnimations = true; withTransaction(tx) { playerOpen = true } }
-        drag = max(0, h - by)
+        if !pulling { pulling = true }
+        pull.drag = max(0, h - by)
     }
     /// The pull ends: past a third of the way (or flicked up) it opens; otherwise it drops back.
     private func lifted(_ by: CGFloat, _ flick: CGFloat) {
         let h = UIScreen.main.bounds.height
-        if by > h / 3 || flick < -300 { withAnimation(.spring(duration: 0.38, bounce: 0.1)) { drag = 0 } }
-        else { withAnimation(.spring(duration: 0.32)) { drag = h } completion: { playerOpen = false; drag = 0 } }
+        pulling = false
+        if by > h / 3 || flick < -300 { withAnimation(.spring(duration: 0.38, bounce: 0.1)) { pull.drag = 0 } }
+        else { withAnimation(.spring(duration: 0.32)) { pull.drag = h } completion: { playerOpen = false; pull.drag = 0 } }
     }
-    private func open() { drag = 0; withAnimation(.spring(duration: 0.42, bounce: 0.12)) { playerOpen = true } }
-    private func close() { withAnimation(.spring(duration: 0.38)) { playerOpen = false; drag = 0 } }
+    private func open() { pull.drag = 0; withAnimation(.spring(duration: 0.42, bounce: 0.12)) { playerOpen = true } }
+    private func close() { withAnimation(.spring(duration: 0.38)) { playerOpen = false; pull.drag = 0 } }
+}
+
+/// How far the Music Player is pulled down, and whether the current drag started sideways (it turns the case then).
+/// RootView keeps it in @State without observing it; PullFade and PullOffset observe it, so a pull redraws only them.
+final class PlayerPull: ObservableObject {
+    @Published var drag: CGFloat = 0
+    /// Not published: read only by the gesture, never drawn.
+    var fromArt: Bool?
+}
+
+/// A place on screen kept for a gesture to read. A plain reference, not observed: writing it never redraws anything
+/// (a frame written to @State on every frame of a drag redrew the whole view each frame).
+final class FrameBox {
+    var rect: CGRect = .zero
+}
+
+/// The page behind the player fades back in as the player is pulled down (typed out: an Intel compiler found `/` ambiguous).
+private struct PullFade<Content: View>: View {
+    @ObservedObject var pull: PlayerPull
+    var content: Content
+    var body: some View {
+        let d: CGFloat = max(0, pull.drag)
+        let k: Double = Double(1 - min(1, d / 400))
+        return content.opacity(k)
+    }
+}
+
+/// The Music Player follows the finger down.
+private struct PullOffset<Content: View>: View {
+    @ObservedObject var pull: PlayerPull
+    var content: Content
+    var body: some View {
+        let y: CGFloat = max(0, pull.drag)
+        return content.offset(y: y)
+    }
 }
 
 /// Behind the + menu and the ☰ menu: a plain dim, no blur (owner: no frosting; and not too dark). The player island
@@ -255,14 +303,18 @@ struct MiniPlayer: View {
     @Environment(\.theme) private var t
     @EnvironmentObject private var lib: Library
     @State private var sharing = false
-    /// The waveform's place on screen: a hold that starts there zooms it; a hold on the name opens its page.
-    @State private var waveFrame: CGRect = .zero
+    /// The waveform's place on screen: a hold that starts there zooms it; a hold on the name opens its page. Kept in
+    /// boxes, not drawn: the island does not redraw when they move (it moves with the finger on a swipe down).
+    @State private var waveBox = FrameBox()
     @State private var onName = false
-    @State private var nameFrame: CGRect = .zero
+    @State private var nameBox = FrameBox()
     private var progress: Double { p.duration > 0 ? p.time / p.duration : 0 }
 
     var lift: (CGFloat) -> Void = { _ in }
     var lifted: (CGFloat, CGFloat) -> Void = { _, _ in }
+    /// The Music Player or the CD Player is open over the island: its waveform stops moving every frame (it is under
+    /// the player's blur, which would be redrawn each frame with it).
+    var covered = false
     /// A hold on the island: the waveform zooms in under a fixed needle and slides with the finger (owner).
     @State private var scrubbing = false
     /// Where the song stood when the hold began, and where the finger has slid it.
@@ -335,9 +387,9 @@ struct MiniPlayer: View {
                     if touch == nil {
                         touch = Date(); moved = false
                         let started = touch
-                        let atWave = waveFrame.insetBy(dx: -10, dy: -14).contains(v.startLocation)
+                        let atWave = waveBox.rect.insetBy(dx: -10, dy: -14).contains(v.startLocation)
                         onWave = atWave
-                        onName = nameFrame.contains(v.startLocation)
+                        onName = nameBox.rect.contains(v.startLocation)
                         Task {
                             try? await Task.sleep(for: .seconds(0.35))
                             guard touch == started, !moved else { return }
@@ -409,7 +461,7 @@ struct MiniPlayer: View {
         HStack(spacing: 12) {
             Button { p.toggle() } label: {
                 ZStack {
-                    Cover(url: p.current?.art)
+                    Cover(url: p.current?.art, px: CoverCache.small)
                     // a song with no cover of its own (a loose song): the Compass disc (owner)
                     if p.current?.art == nil { ZStack { t.panel2; LogoDisc(color: t.ink2).padding(11) } }
                     // the key sits on the art itself, no dark wash (owner): white with a shadow so it reads on any cover
@@ -429,10 +481,10 @@ struct MiniPlayer: View {
                 Text(p.error ?? subline).font(.compass(14)).foregroundStyle(p.error != nil ? t.danger : t.ink3).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(GeometryReader { g in Color.clear.onAppear { nameFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in nameFrame = f } })
+            .background(GeometryReader { g in Color.clear.onAppear { nameBox.rect = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in nameBox.rect = f } })
             // always the zoomed waveform: the song slides under a fixed needle in the middle, with the time over it (owner's reference)
             // drawn every frame while playing, from the player's own clock (owner: it moved at about 2 frames a second)
-            TimelineView(.animation(minimumInterval: nil, paused: !p.playing || scrubbing)) { _ in
+            TimelineView(.animation(minimumInterval: nil, paused: !p.playing || scrubbing || covered)) { _ in
                 ZoomWave(peaks: p.peaks, time: scrubAt ?? (p.playing ? p.liveTime : p.time), duration: p.duration, window: window)
             }
                 .frame(width: 150, height: 34)
@@ -448,12 +500,13 @@ struct MiniPlayer: View {
                         .allowsHitTesting(false)
                         .transition(.opacity.combined(with: .scale(scale: 0.9))) }
                 }
-            .background(GeometryReader { g in Color.clear.onAppear { waveFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in waveFrame = f } })
-            Button { if shareTrack != nil { sharing = true } } label: {
+            .background(GeometryReader { g in Color.clear.onAppear { waveBox.rect = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in waveBox.rect = f } })
+            Button { if shareTrack != nil { ShareHold.tap { sharing = true } } } label: {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .semibold)).frame(width: 40, height: 44)
             }
             .buttonStyle(.plain).foregroundStyle(shareTrack != nil ? t.ink : t.ink3).disabled(shareTrack == nil)
             .accessibilityLabel("Share")
+            .shareHold(track: shareTrack, col: nil)
         }
         .padding(.leading, 8).padding(.trailing, 10).padding(.vertical, 8)
         .background(IslandBlur())
@@ -521,12 +574,17 @@ struct DialWave: View {
     var duration: Double
     var seek: (Double) -> Void
     var window: Double = 24
+    /// Playing: drawn every frame. Paused with no finger on it: drawn only when it changes, so a still dial costs nothing.
+    var playing: Bool = true
+    /// Where the song stands (the player's published time): a seek while paused changes it, so the dial is drawn again.
+    var place: Double = 0
     @Environment(\.theme) private var t
     @State private var from: Double?
     @State private var at: Double?
+    private var still: Bool { !playing && from == nil }
     var body: some View {
         GeometryReader { g in
-            TimelineView(.animation) { _ in
+            TimelineView(.animation(minimumInterval: nil, paused: still)) { _ in
                 ZoomWave(peaks: peaks, time: at ?? time(), duration: duration, window: window)
             }
             .overlay { Capsule().fill(t.accent).frame(width: 2).allowsHitTesting(false) }
@@ -607,6 +665,8 @@ struct Cover: View {
     var key: String? = nil
     /// Nothing behind while it loads (a profile picture over its initial), instead of the grey square.
     var clearWhileLoading = false
+    /// The pixels the picture is decoded at: CoverCache.small for covers drawn 100 points or less (lists, the island).
+    var px: Int = CoverCache.full
     @Environment(\.theme) private var t
     /// The picture shown and the key it belongs to: a new song's cover never borrows the last one's picture
     /// (owner, Dec 8: the player showed Movie (Deluxe)'s cover while Power Of The Dollar played).
@@ -624,16 +684,22 @@ struct Cover: View {
             // no key for a moment (the library reloading, a link being refreshed): keep the picture already shown
             // (owner, Dec 7: an album page's cover turned into a grey square)
             guard let k = cacheKey else { return }
-            if let i = CoverCache.shared.memory(k) { img = (k, i); return }
-            if let i = await CoverCache.shared.disk(k) { img = (k, i); return }
-            guard let u = url, let i = await CoverCache.shared.fetch(u, key: k) else { return }
+            if let i = cached(k) { img = (k, i); return }
+            if let i = await CoverCache.shared.disk(k, size: px) { img = (k, i); return }
+            guard let u = url, let i = await CoverCache.shared.fetch(u, key: k, size: px) else { return }
             withAnimation(.easeOut(duration: 0.2)) { img = (k, i) }
         }
     }
     /// No key for a moment (a link being refreshed): the last picture stays; otherwise only this key's picture.
     private var shown: UIImage? {
         guard let k = cacheKey else { return img?.pic }
-        return CoverCache.shared.memory(k) ?? (img?.key == k ? img?.pic : nil)
+        return cached(k) ?? (img?.key == k ? img?.pic : nil)
+    }
+    /// This size's picture in memory, or the full one when it is there already (no second decode for a small cover).
+    private func cached(_ k: String) -> UIImage? {
+        if let i = CoverCache.shared.memory(k, size: px) { return i }
+        if px == CoverCache.full { return nil }
+        return CoverCache.shared.memory(k)
     }
 }
 
@@ -644,7 +710,23 @@ final class CoverCache: @unchecked Sendable {
     private let dir: URL = {
         return KeptDir.url("covers")
     }()
-    init() { mem.countLimit = 400 }
+    /// The pixels a cover is decoded at for the player and album pages, and for lists, grids and the island.
+    static let full: Int = 900
+    static let small: Int = 300
+    /// Up to 150 MB of decoded covers (a 900-pixel cover is about 3 MB); the oldest are let go first.
+    init() { mem.countLimit = 400; mem.totalCostLimit = 300 * 1024 * 1024 // about 90 grid covers at 900 px, so scrolling back never shows grey; iOS empties it under memory pressure }
+    /// The memory key of a cover decoded at `size` pixels: the full size keeps the plain key.
+    static func memKey(_ k: String, _ size: Int) -> String {
+        if size == CoverCache.full { return k }
+        return k + "|" + String(size) + "px"
+    }
+    /// Kept in memory at its decoded size in bytes, so the limit above counts real memory.
+    private func keep(_ i: UIImage, _ key: String) {
+        let w: Int = Int(i.size.width * i.scale)
+        let h: Int = Int(i.size.height * i.scale)
+        let cost: Int = w * h * 4
+        mem.setObject(i, forKey: key as NSString, cost: cost)
+    }
     static func key(_ u: URL) -> String {
         if u.isFileURL { return u.path }
         if let k = signedFile(u) { return k }
@@ -671,11 +753,11 @@ final class CoverCache: @unchecked Sendable {
     /// A hash that stays the same between launches (String.hashValue does not).
     static func fnv(_ s: String) -> UInt64 { s.utf8.reduce(14695981039346656037) { ($0 ^ UInt64($1)) &* 1099511628211 } }
     /// Covers are drawn at most about 600 points wide, so a big picture is shrunk once instead of decoded in full on
-    /// every scroll (owner: scrolling stalled while full-size covers loaded).
-    static func thumb(_ d: Data) -> UIImage? {
+    /// every scroll (owner: scrolling stalled while full-size covers loaded). Small covers ask for fewer pixels.
+    static func thumb(_ d: Data, size: Int = CoverCache.full) -> UIImage? {
         guard let src = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
         let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-                                  kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: 900]
+                                  kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: size]
         return CGImageSourceCreateThumbnailAtIndex(src, 0, o as CFDictionary).map { UIImage(cgImage: $0) }
     }
     /// A cover on the Compass server goes with the sign-in: an unlisted release's cover opens only for its owners
@@ -687,34 +769,41 @@ final class CoverCache: @unchecked Sendable {
         }
         return r
     }
-    func memory(_ k: String) -> UIImage? { mem.object(forKey: k as NSString) }
+    func memory(_ k: String, size: Int = CoverCache.full) -> UIImage? { mem.object(forKey: Self.memKey(k, size) as NSString) }
     /// Settings › Storage: empty the covers kept on disk (those on screen stay in memory; the rest are fetched again).
     func clearDisk() {
         for f in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
     }
-    func disk(_ k: String) async -> UIImage? {
+    /// The cover kept on disk (always the full size), decoded at `size` pixels.
+    func disk(_ k: String, size: Int = CoverCache.full) async -> UIImage? {
         let f = file(k)
+        let px: Int = size
         let i: UIImage? = await Task.detached(priority: .userInitiated) {
             guard let d = try? Data(contentsOf: f) else { return nil }
-            return CoverCache.thumb(d)
+            return CoverCache.thumb(d, size: px)
         }.value
-        if let i { mem.setObject(i, forKey: k as NSString) }
+        if let i { keep(i, Self.memKey(k, size)) }
         return i
     }
-    func fetch(_ u: URL, key k: String) async -> UIImage? {
+    /// Fetched and kept on disk at the full size; given back (and kept in memory) at `size` pixels.
+    func fetch(_ u: URL, key k: String, size: Int = CoverCache.full) async -> UIImage? {
         let data: Data?
         if u.isFileURL { data = try? Data(contentsOf: u) }
         else if let (d, r) = try? await URLSession.shared.data(for: await Self.request(u)), (r as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true { data = d }
         else { data = nil }
         guard let d = data else { return nil }
         let f = u.isFileURL ? nil : file(k)
-        // shrink and write off the main thread; the small copy is what is kept on disk
-        let i: UIImage? = await Task.detached(priority: .userInitiated) {
-            guard let i = CoverCache.thumb(d) else { return nil }
-            if let f, let j = i.jpegData(compressionQuality: 0.85) { try? j.write(to: f, options: .atomic) }
-            return i
+        let px: Int = size
+        // shrink and write off the main thread; the shrunk full-size copy is what is kept on disk
+        let i: UIImage? = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            let isFull: Bool = px == CoverCache.full
+            if f == nil && !isFull { return CoverCache.thumb(d, size: px) }
+            guard let big = CoverCache.thumb(d) else { return nil }
+            if let f, let j = big.jpegData(compressionQuality: 0.85) { try? j.write(to: f, options: .atomic) }
+            if isFull { return big }
+            return CoverCache.thumb(d, size: px) ?? big
         }.value
-        if let i { mem.setObject(i, forKey: k as NSString) }
+        if let i { keep(i, Self.memKey(k, size)) }
         return i
     }
 }
