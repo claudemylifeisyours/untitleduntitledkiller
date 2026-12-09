@@ -730,7 +730,8 @@ extension AlbumMenu {
             let tracks = library.tracks(of: c)
             let L = await PlayActions.items(col: c)
             var failed = false
-            for (tr, it) in zip(tracks, L) where !off.has(tr.fileKey) {
+            // a song already on this iPhone (kept, not only saved for offline) is not downloaded again, as on the album page
+            for (tr, it) in zip(tracks, L) where !off.has(tr.fileKey) && !LocalMigration.isOnThisPhone(tr.fileKey) {
                 do {
                     let u = try await it.resolve()
                     try await off.save(tr.fileKey, from: u)
