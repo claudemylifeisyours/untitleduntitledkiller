@@ -151,22 +151,23 @@ struct CDPlayerView: View {
     private func drag(_ at: CGPoint, from start: CGPoint, _ d: (c: CGPoint, r: CGFloat)) {
         guard p.duration > 0 else { return }
         let dx: CGFloat = at.x - d.c.x, dy: CGFloat = at.y - d.c.y
+        let hole: CGFloat = (d.r * 0.25) * (d.r * 0.25)
+        if turnFrom == nil {
+            let now: Double = p.playing ? p.liveTime : p.time
+            let f0: Double = min(1, max(0, now / p.duration))
+            let sx: CGFloat = start.x - d.c.x, sy: CGFloat = start.y - d.c.y
+            // where the finger first touched; in the middle there is no angle yet (NaN): the turn starts where it comes out
+            let a0: Double = sx * sx + sy * sy < hole ? .nan : Double(atan2(sy, sx))
+            turnFrom = (a: a0, f: f0, f0: f0)
+            withAnimation(.easeOut(duration: 0.2)) { waveShown = true }
+        }
         // the middle of the disc: a few points there are a large angle, so it does not turn from there
-        if dx * dx + dy * dy < (d.r * 0.25) * (d.r * 0.25) {
+        if dx * dx + dy * dy < hole {
             if let t = turnFrom { turnFrom = (a: .nan, f: t.f, f0: t.f0) } // through the middle: the turn picks up where the finger comes out
             return
         }
         let a: Double = Double(atan2(dy, dx))
         let span: Double = DiscWave.a1 - DiscWave.a0
-        if turnFrom == nil {
-            let now: Double = p.playing ? p.liveTime : p.time
-            let f0: Double = min(1, max(0, now / p.duration))
-            let sx: CGFloat = start.x - d.c.x, sy: CGFloat = start.y - d.c.y
-            let fromMiddle: Bool = sx * sx + sy * sy < (d.r * 0.25) * (d.r * 0.25)
-            let a0: Double = fromMiddle ? a : Double(atan2(sy, sx)) // where the finger first touched (the middle has no angle)
-            turnFrom = (a: a0, f: f0, f0: f0)
-            withAnimation(.easeOut(duration: 0.2)) { waveShown = true }
-        }
         guard let from = turnFrom else { return }
         // each step from the last one (the shortest way round), so a long turn past half a circle never jumps
         var step: Double = from.a.isNaN ? 0 : a - from.a
@@ -251,8 +252,18 @@ struct CDPlayerView: View {
         // 1. a case already in memory shows at once; else never the last song's case: a saved CD kept on the phone opens
         // in a moment (nothing until then), anything else shows the song's plain case while its own is made
         if let s = readyCase(key: key, art: art) { if scene !== s { scene = s } }
-        else if let ref, CaseModels.keptFile(ref, .cd) != nil, !Auth.shared.guest { scene = nil }
+        else if let ref, CaseModels.keptFile(ref, .cd) != nil, !Auth.shared.guest {
+            scene = nil
+            // an older kept copy may wait on the server: after a moment the plain case shows meanwhile
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                guard still(), scene == nil else { return }
+                let plain = await m.playerCase(key: plainKey, art: nil, titles: [it.title])
+                if still(), scene == nil { scene = Self.withDisc(plain, key: plainKey, art: nil, face: nil) }
+            }
+        }
         else {
+            scene = nil // never the last song's case, even for the moment the plain one takes
             let plain = await m.playerCase(key: plainKey, art: nil, titles: [it.title])
             guard still() else { return }
             scene = Self.withDisc(plain, key: plainKey, art: nil, face: nil)

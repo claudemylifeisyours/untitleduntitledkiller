@@ -127,7 +127,7 @@ import GLTFKit2
             if img == nil { img = await CoverCache.shared.disk(ck) }
             if img == nil { img = await CoverCache.shared.fetch(u, key: ck) }
         }
-        let face: UIImage = img ?? Self.plainFace(key)
+        let face: UIImage = img ?? Self.plainFace(key.hasSuffix("|plain") ? String(key.dropLast(6)) : key) // the same colours as the song's plain case
         let back: UIImage = await Self.gradientOffMain(face, titles)
         let s = Self.jewel(face, back: back)
         // a stand-in face is not kept, so the cover shows once it arrives
