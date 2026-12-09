@@ -65,7 +65,8 @@ struct TrackList: View {
                     row(l, n: live == nil ? l.n : i + 1)
                         .background { if lit == id { LitRow() } }
                         .id(id) // the instrumental tag scrolls here
-                        .background { GeometryReader { g in Color.clear.preference(key: TrackFramesKey.self, value: [id: g.frame(in: .named(space))]) } }
+                        // each row's place, measured once when a song is lifted (as ReorderGrid), not on every scroll frame
+                        .background { if held != nil && slots.isEmpty { GeometryReader { g in Color.clear.preference(key: TrackFramesKey.self, value: [id: g.frame(in: .named(space))]) } } }
                         .background(on ? t.panel : Color.clear)
                         .scaleEffect(on ? 1.03 : 1)
                         .shadow(color: .black.opacity(on ? 0.25 : 0), radius: on ? 10 : 0, y: on ? 4 : 0)
@@ -93,7 +94,8 @@ struct TrackList: View {
             }
         }
         .coordinateSpace(name: space)
-        .background { GeometryReader { g in Color.clear.onAppear { listFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in listFrame = f } } }
+        // the list's place on screen, taken when a song is lifted (the page cannot scroll while one is held)
+        .background { if held != nil { GeometryReader { g in Color.clear.onAppear { listFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in listFrame = f } } } }
         .onPreferenceChange(TrackFramesKey.self) { f in
             frames = f
             guard held != nil, slots.isEmpty, !f.isEmpty else { return }
