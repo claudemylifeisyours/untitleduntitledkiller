@@ -57,6 +57,15 @@
 - **Covers, CDs and vinyls of downloaded projects and albums are kept on the device,** so they never have to load from the server again. A cover, CD or vinyl seen in the Library shows from the same kept copy everywhere else (album page, player, lock screen, menus).
 - **Screens open from what the device remembers** and refresh from the server behind it; they never sit on "Checking…" waiting for Wi-Fi.
 
+## Going dark until Saturday (owner, 2026-12-09)
+- "we going dark til the weekend on this project after we reach 80%. only bug fixes from then on. saturday will push a huge build with any proposed new features i come up with in the meantime."
+- "80%" is the owner's weekly Claude usage (owner, 2026-12-09: "80 percent weekly usage, but we pushing for 82. just to end this nights work."). The night of 2026-12-09 may run to 82% to finish that night's work.
+- Once that is reached: ship only bug fixes. Every new feature the owner proposes in the meantime is built and kept off the shipped branch, then goes out together in one large build on Saturday, 2026-12-12.
+
+## Testing phase (owner, 2026-12-09)
+- "this new build has to work. don't ship it without it passing bug testing." Every build is bug-reviewed (agents test the buttons and audit for compile errors) and every finding is fixed before it is pushed.
+- "heavy performance optimizations, and pro motion for support devices. other devices will offer 60fps. non negotiable. no lag, no stutter. music." 120 Hz on ProMotion iPhones, a steady 60 fps elsewhere, and playback that never glitches. Animations drop to low rates when idle.
+
 ## DAWs (owner, 2026-11-30)
 - The advanced project tools (drum kit scanning and linking, kits sent with projects, plug-in tools) are **FL Studio only** for now: we can't test other DAWs. Other DAWs keep project management and Launcher features. Saving your sound library (kits, MIDI, plug-ins) works for everyone from the Launcher, with a default "Sounds" folder in the Content Drawer. FL Studio's data folders (presets, templates, settings and the user data folder) are saved to the cloud too, so a new computer gets them back (owner, 2026-11-30).
 
