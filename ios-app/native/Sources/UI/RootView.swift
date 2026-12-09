@@ -714,7 +714,8 @@ final class CoverCache: @unchecked Sendable {
     static let full: Int = 900
     static let small: Int = 300
     /// Up to 150 MB of decoded covers (a 900-pixel cover is about 3 MB); the oldest are let go first.
-    init() { mem.countLimit = 400; mem.totalCostLimit = 300 * 1024 * 1024 // about 90 grid covers at 900 px, so scrolling back never shows grey; iOS empties it under memory pressure }
+    // about 90 grid covers at 900 px, so scrolling back never shows grey; iOS empties it under memory pressure
+    init() { mem.countLimit = 400; mem.totalCostLimit = 300 * 1024 * 1024 }
     /// The memory key of a cover decoded at `size` pixels: the full size keeps the plain key.
     static func memKey(_ k: String, _ size: Int) -> String {
         if size == CoverCache.full { return k }
