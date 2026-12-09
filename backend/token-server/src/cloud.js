@@ -254,7 +254,7 @@ export async function mpuCleanup(env, now = Date.now()) {
 /* The plan (cloud_users.plan, set from the admin panel until payments are wired) is the one store: trial (the free week; free after it), supporter and custom
    (the old plans, treated as Artist level so nobody loses anything), and the tiers of docs/plan-pricing.md. Drawer sync needs Artist or higher. */
 export const TIER_GB = { listener: 100, artist: 500, producer: 1024, collective: 3072, label: 10240 };
-const TIER_RANK = { free: 0, listener: 1, tester: 2, artist: 2, producer: 3, collective: 4, label: 5 }; /* tester ranks at Artist level for feature gates; its APM (drawer) is gated separately by owner approval */
+const TIER_RANK = { free: 0, listener: 1, standard: 1, tester: 2, artist: 2, artist_pro: 2, producer: 3, producer_pro: 3, collective: 4, collective_pro: 4, label: 5 }; /* tester ranks at Artist level for feature gates; its APM (drawer) is gated separately by owner approval. The six new plans sit beside the old names so tierAtLeast keeps working for both. */
 export const tierOf = a => { const p = a && a.plan; if (!p || p === 'trial') return 'free'; if (a.plan_until && Date.now() >= a.plan_until) return 'free'; /* an ended plan is no plan */ return TIER_RANK[p] != null ? p : 'artist'; /* supporter, custom and other named plans: Artist level */ };
 export const tierAtLeast = (a, t) => TIER_RANK[tierOf(a)] >= TIER_RANK[t];
 /* ENFORCE_PLANS (a worker variable, default OFF; set it to 1 in wrangler.toml [vars] or the dashboard to turn plan rules on): while off, every signed-in account
@@ -262,6 +262,34 @@ export const tierAtLeast = (a, t) => TIER_RANK[tierOf(a)] >= TIER_RANK[t];
 export const enforced = env => /^(1|true|on|yes)$/i.test(String((env && env.ENFORCE_PLANS) || ''));
 export const hasPro = a => !!(a && a.pro); /* Music Player Pro, bought or subscribed (cloud_users.pro, set from the admin Accounts page) */
 export const drawerSync = (a, env) => isTester(a) ? apmOk(a) : (!enforced(env) || tierAtLeast(a, 'artist') || hasPro(a)); /* a tester's APM/drawer syncs only once the owner approves, regardless of ENFORCE_PLANS */
+/* ---------- Six-plan model (docs/plan-subscriptions.md §1; Stripe lookup keys, 2026-12-09) ----------
+   PLANS is the one catalog every piece reads (resolver, checkout, webhook, admin). Prices in cents, USD.
+   Two pools: track storage (a count cap; each cloud copy a 25 MB hard max) and APM storage (metered GB, Artist Pro+).
+   `bytes`/limitOf still meter a single pool while the storage-v2 accounting is built (ENFORCE_PLANS off); the resolver
+   already reports BOTH pools so clients never compute plan rules. apmGbWeb is the higher GB for a web/Stripe purchase. */
+export const GB = 1024 ** 3, CLOUD_TRACK_MAX_MB = 25;
+export const PLANS = {
+  free:           { key: 'free',           tier: 'free',           label: 'Free',           apm: false, seats: 1,  trackCap: 0,     apmGb: 0,    cut: 15 },
+  standard:       { key: 'standard',       tier: 'standard',       label: 'Standard',       apm: false, seats: 1,  trackCap: 10000, trackCapYear: 7000, apmGb: 0, cut: 15, monthly: 499,  yearly: 3999,  lk: { monthly: 'standard_monthly',     yearly: 'standard_yearly' } },
+  artist_pro:     { key: 'artist_pro',     tier: 'artist_pro',     label: 'Artist Pro',     apm: true,  seats: 1,  trackCap: 10000, apmGb: 250, apmGbWeb: 300, cut: 13, monthly: 799,  yearly: 7900,  lk: { monthly: 'artist_pro_monthly',   yearly: 'artist_pro_yearly' } },
+  producer_pro:   { key: 'producer_pro',   tier: 'producer_pro',   label: 'Producer Pro',   apm: true,  seats: 1,  trackCap: 10000, apmGb: 600, cut: 10, monthly: 1299, yearly: 12900, lk: { monthly: 'producer_pro_monthly', yearly: 'producer_pro_yearly' } },
+  collective_pro: { key: 'collective_pro', tier: 'collective_pro', label: 'Collective Pro', apm: true,  seats: 4,  trackCap: 15000, apmGb: 1536, cut: 10, monthly: 2999, yearly: 29900, lk: {} }, /* not created in Stripe yet (owner) */
+  label:          { key: 'label',          tier: 'label',          label: 'Label',          apm: true,  seats: 15, trackCap: 30000, apmGb: 4096, cut: 8,  monthly: 7999, yearly: 79900, lk: {} },
+};
+/* the one-time $9.99 app: APM + the LOCAL drawer forever + 2 months Artist Pro (incl. APM storage) + 300 GB web / 50 GB Mac */
+export const APP_ONETIME = { lk: 'app_onetime', price: 999, bonusPlan: 'artist_pro', bonusMonths: 2, bonusApmGbWeb: 300, bonusApmGbMac: 50 };
+const LEGACY_PLAN = { trial: 'free', tester: 'artist_pro', supporter: 'artist_pro', custom: 'artist_pro', listener: 'standard', artist: 'artist_pro', producer: 'producer_pro', collective: 'collective_pro' };
+export const planKeyOf = a => { const p = a && a.plan; if (!p || p === 'trial') return 'free'; if (a.plan_until && Date.now() >= a.plan_until) return 'free'; /* an ended plan is no plan */ return PLANS[p] ? p : (LEGACY_PLAN[p] || 'artist_pro'); };
+export const planDef = a => PLANS[planKeyOf(a)] || PLANS.free;
+export const trackCapOf = a => { const d = planDef(a); return d.trackCapYear && a && a.plan_year ? d.trackCapYear : d.trackCap; };
+export const apmGbOf = a => { const d = planDef(a); if (!d.apm) return 0; return a && a.apm_gb ? a.apm_gb : d.apmGb; }; /* apm_gb column overrides (e.g. 300 for a web Artist Pro) */
+export const cutOf = a => (!a || !a.plan || a.plan === 'trial' || (a.plan_until && Date.now() >= a.plan_until)) ? 15 : planDef(a).cut; /* lapsed → 15% */
+export const seatsOf = a => planDef(a).seats;
+export const apmEnabled = a => planDef(a).apm || tierAtLeast(a, 'artist') || hasPro(a); /* cloud Content Drawer: Artist Pro+ (or legacy Artist+, or pro) */
+export const compressOn = a => planKeyOf(a) !== 'free'; /* own uploads: free keeps full-size originals (upsell), paid gets 25 MB-max streaming copies; digital albums always compress */
+/* limit_bytes for a plan: APM plans meter their GB; Standard has no APM but unlimited tracks (cap × 25 MB), so give it that
+   byte room until the two-pool accounting lands; free/trial keep the 5 GB trial size. The admin/webhook write this on grant. */
+export const planLimitBytes = (key, apmGbOverride) => { const d = PLANS[key]; if (!d) return TRIAL_BYTES; if (d.apm) return Math.round((apmGbOverride || d.apmGb) * GB); if (d.trackCap) return Math.round(d.trackCap * CLOUD_TRACK_MAX_MB * 1024 ** 2); return TRIAL_BYTES; };
 export const isDrawerKey = k => typeof k === 'string' && /^(?:s:)?dr:/.test(k);
 const DRAWER_NO = 'Syncing the Content Drawer to the cloud needs the Artist tier or higher. Your drawer stays on this computer.';
 const APM_WAIT = 'Your APM storage is waiting to be approved. Until then your Content Drawer stays on this computer.';
@@ -281,9 +309,16 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
   if (!env.FILES) return fail(503, 'Cloud storage is not enabled');
   const a = await account(env, user.uid), base = `users/${user.uid}/`;
   const fresh = async () => { const r = await env.DB.prepare('SELECT bytes FROM cloud_users WHERE uid = ?').bind(user.uid).first(); if (r) a.bytes = r.bytes; };
-  const info = () => ({ tier: tierOf(a), drawerSync: drawerSync(a, env), pro: hasPro(a), enforced: enforced(env), bytes: a.bytes, limit: limitOf(a), plan: a.plan,
-    ...(isTester(a) ? { tester: true, tracks: { unlimited: true }, apm: { quotaGb: TESTER_APM_GB, quotaBytes: TESTER_APM_BYTES, status: apmOk(a) ? 'active' : 'pending' }, testerApproved: apmOk(a) } : {}),
-    trialEnds: a.plan === 'trial' && trialRuns(env) ? a.trial_start + TRIAL_MS : null, planUntil: a.plan_until || null, canUpload: canUpload(a, env), libraryAt: a.library_at });
+  /* the one entitlement blob every client reads (web, desktop, iOS): both storage pools, plan, cut, seats, sub source. */
+  const info = () => { const def = planDef(a), key = planKeyOf(a), apmGb = apmGbOf(a), cap = trackCapOf(a);
+    const base = { tier: tierOf(a), plan: a.plan, planKey: key, planLabel: def.label, drawerSync: drawerSync(a, env), pro: hasPro(a), enforced: enforced(env),
+      bytes: a.bytes, limit: limitOf(a), seats: seatsOf(a), cut: cutOf(a), founder: !!a.founder,
+      apm: { enabled: apmEnabled(a), quotaGb: apmGb, quotaBytes: apmGb * GB },
+      tracks: { cap, maxMb: CLOUD_TRACK_MAX_MB, compress: compressOn(a) },
+      sub: a.sub_id ? { id: a.sub_id, source: a.sub_source || 'stripe', status: a.sub_status || 'active', until: a.plan_until || null } : null,
+      trialEnds: a.plan === 'trial' && trialRuns(env) ? a.trial_start + TRIAL_MS : null, planUntil: a.plan_until || null, canUpload: canUpload(a, env), libraryAt: a.library_at };
+    if (isTester(a)) { base.tester = true; base.testerApproved = apmOk(a); base.apm = { enabled: apmEnabled(a), quotaGb: TESTER_APM_GB, quotaBytes: TESTER_APM_BYTES, status: apmOk(a) ? 'active' : 'pending' }; base.tracks = { unlimited: true, maxMb: CLOUD_TRACK_MAX_MB, compress: compressOn(a) }; }
+    return base; };
   if (p === '/v1/cloud' && m === 'GET') return json(info());
   if (p === '/v1/cloud/library' && m === 'GET') { const o = await env.FILES.get(base + 'library.json'); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } }) : json({ empty: true }); }
   if (p === '/v1/cloud/library' && m === 'PUT') {

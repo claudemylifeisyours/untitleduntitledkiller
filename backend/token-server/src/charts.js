@@ -288,6 +288,7 @@ async function webhook(req, env, x) {
   let ev; try { ev = JSON.parse(raw); } catch (e) { return fail(400, 'Bad JSON'); }
   const o = (ev.data && ev.data.object) || {}, at = ev.created ? ev.created * 1000 : Date.now();
   if (x.tipsWebhook) { const tr = await x.tipsWebhook(env, ev, { json }); if (tr) return tr; } // tips (src/stream.js): paid, refunded, disputed
+  if (x.plansWebhook) { const pr = await x.plansWebhook(env, ev, { json }); if (pr) return pr; } // subscriptions + the $9.99 app (src/plans.js): plan + app checkout, renewals, cancels
   if (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded') {
     if (o.mode !== 'payment' || o.payment_status !== 'paid') return json({ ok: true, ignored: 'not paid yet' });
     const r = await fulfil(env, o, x.mint, at); if (r.error) return json({ ok: true, ignored: r.error });

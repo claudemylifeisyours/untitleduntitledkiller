@@ -43,6 +43,7 @@ import { shareRoute } from './share.js'; // link sharing: /v1/shares (owner) and
 import { soundcloudRoute } from './soundcloud.js'; // Add to Library by link, SoundCloud side: /v1/soundcloud/peek and /v1/soundcloud/file (bh-linkadd)
 import { untitledRoute } from './untitled.js'; // Match to an Untitled link: /v1/untitled/peek and its cover (bh-zipimp)
 import { chartsRoute, payConfig, chartStatus, checkUpc, checkIsrcs, songsOf, checkReleased, checkTitles, songTitles } from './charts.js'; // chart tracking (bh-charts): Stripe checkout, sales, UPC/ISRC, weekly report
+import { billingRoute, plansWebhook } from './plans.js'; // subscriptions + the $9.99 app: checkout, portal, sync, and the plan webhook (migration 049)
 import { featuresPublic, featuresAdmin } from './features.js'; // the switch for The Stream (owner, 2026-12-01)
 import { shareAdminRoute } from './follow.js';
 import { collabRoute, collabPublic, collabAdminRoute } from './collab.js'; // group projects: collaborators, roles, contributions (bh-collab, docs/plan-collab.md)
@@ -210,7 +211,8 @@ async function route(req, env, ctx) {
     const res = new Response(obj.body, { headers: { 'content-type': obj.httpMetadata && obj.httpMetadata.contentType || 'image/jpeg', 'cache-control': !rel.listed ? 'private, max-age=600' : url.searchParams.get('v') ? 'public, max-age=2592000, immutable' : 'public, max-age=3600, stale-while-revalidate=86400', 'access-control-allow-origin': '*', ...SAFE_HDRS } });
     if (rel.listed && ctx && ctx.waitUntil) ctx.waitUntil(ce.put(ck, res.clone()).catch(() => { })); /* only listed releases are kept at the edge: a draft's cover stays private to its creator */ return res; } }
 
-  { const ch = await chartsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin, mint, hit, clientIp, slowDown, PAGE_HDRS, tipsWebhook }); if (ch) return ch; } // checkout, Stripe webhook, buy page, sales (src/charts.js); each checks sign-in itself
+  { const bl = await billingRoute(req, env, p, m, { json, fail, firebaseUser, hit, slowDown, clientIp }); if (bl) return bl; } // subscriptions + the $9.99 app: config, checkout, portal, sync (src/plans.js); applies immediately
+  { const ch = await chartsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin, mint, hit, clientIp, slowDown, PAGE_HDRS, tipsWebhook, plansWebhook }); if (ch) return ch; } // checkout, Stripe webhook, buy page, sales (src/charts.js); each checks sign-in itself
   { const pk = await packsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin: u => isAdmin(u, env), sha256, normCode, hit }); if (pk) return pk; } // wholesale code packs
   { const ar = await artistsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin: u => isAdmin(u, env) }); if (ar) return ar; } // artist pages (src/artists.js)
   { const rr = await removalsRoute(req, env, p, m, { json, fail, firebaseUser, isAdmin: u => isAdmin(u, env) }); if (rr) return rr; } // /v1/me/library-state, the artist's removal totals, the admin's Removals (src/removals.js); before partners, which owns the rest of /v1/me/releases
