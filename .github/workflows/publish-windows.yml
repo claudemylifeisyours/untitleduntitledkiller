@@ -1,0 +1,81 @@
+# Publishes an already-built Windows installer to Cloudflare R2 (the compass-files bucket),
+# so installed copies and /download/windows serve it from Compass's own worker (/dl/...), never from GitHub.
+# Run "Build Windows installer" first; it leaves a draft release build-<version>-<run_id>. Then run this with that run_id
+# (or leave it blank to take the newest build-* draft). Copies Compass-Setup.exe, latest.json, icon.png and the app files to R2,
+# then checks the live update path. The Cloudflare token stays in Actions; it is never handled locally.
+name: Publish Windows installer to R2
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Build run id (the number in the build-<version>-<run_id> draft release). Blank = newest build-* draft."
+        required: false
+        default: ""
+permissions:
+  contents: write
+concurrency: build-windows
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch the built installer from its draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.inputs.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -n "$RUN_ID" ]; then
+            TAG=$(gh release list --limit 50 --json tagName,isDraft -q ".[] | select(.isDraft) | .tagName" | grep -E "^build-.*-${RUN_ID}$" | head -1 || true)
+          else
+            TAG=$(gh release list --limit 50 --json tagName,isDraft,createdAt -q "[.[] | select(.isDraft) | select(.tagName|startswith(\"build-\"))] | sort_by(.createdAt) | reverse | .[0].tagName" || true)
+          fi
+          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then echo "No matching draft release found"; exit 1; fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "Publishing from draft release: $TAG"
+          mkdir -p out
+          gh release download "$TAG" -D out -p "Compass-Setup.exe" -p "latest.json" -p "icon.png" -p "app.zip"
+          test -f out/Compass-Setup.exe && test -f out/latest.json
+          SIZE=$(stat -c%s out/Compass-Setup.exe)
+          if [ "$SIZE" -lt 20000000 ]; then echo "Installer too small ($SIZE bytes) - refusing to publish"; exit 1; fi
+          mkdir -p out/app && (cd out && unzip -o -q app.zip)
+          test -d out/app
+      - name: Publish to Cloudflare R2 (never to git)
+        working-directory: desktop
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node r2-publish.js \
+            dl/Compass-Setup.exe=../out/Compass-Setup.exe \
+            dl/latest.json=../out/latest.json \
+            dl/icon.png=../out/icon.png \
+            dir:dl/app=../out/app
+      - name: Verify the live update path
+        run: |
+          set -euo pipefail
+          BASE="https://compass-tokens.compassmusicplayer.workers.dev"
+          echo "--- feed ---"
+          curl -fsS "$BASE/dl/latest.json?t=$(date +%s)" -o live.json
+          node -e '
+          const fs=require("fs"), live=JSON.parse(fs.readFileSync("live.json","utf8")), local=JSON.parse(fs.readFileSync("out/latest.json","utf8"));
+          for (const k of ["version","build","installerVersion","file","size","sha256"]) {
+            if (JSON.stringify(live[k])!==JSON.stringify(local[k])) { console.error("MISMATCH "+k+": live="+live[k]+" built="+local[k]); process.exit(1); }
+          }
+          console.log("feed ok: version="+live.version+" build="+live.build+" size="+live.size);
+          '
+          echo "--- installer file sha256 ---"
+          curl -fsSL "$BASE/dl/Compass-Setup.exe" -o live.exe
+          GOT=$(sha256sum live.exe | cut -d" " -f1)
+          WANT=$(node -e 'console.log(require("./out/latest.json").sha256)')
+          test "$GOT" = "$WANT" || { echo "sha256 mismatch: got $GOT want $WANT"; exit 1; }
+          echo "installer sha256 matches"
+          echo "--- /download/windows redirect ---"
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$BASE/download/windows")
+          echo "/download/windows -> $code"
+          case "$code" in 200|302) ;; *) echo "unexpected status"; exit 1;; esac
+          echo "LIVE OK"
