@@ -422,14 +422,16 @@ import UIKit
 
     /// m:ss
     private static func clock(_ d: Double) -> String {
-        let s: Int = d.isFinite ? Int(max(0, d.rounded(.down))) : 0
+        let ok: Bool = d.isFinite && d <= 1e7 // a broken length (huge or not a number) counts as 0
+        let s: Int = ok ? Int(max(0, d.rounded(.down))) : 0
         let sec: Int = s % 60
         return String(s / 60) + ":" + (sec < 10 ? "0" : "") + String(sec)
     }
 
     /// "12 min 5 sec", or "1 hr 3 min" from an hour.
     private static func totalText(_ secs: Double) -> String {
-        let s: Int = secs.isFinite ? Int(max(0, secs.rounded())) : 0
+        let ok: Bool = secs.isFinite && secs <= 1e7
+        let s: Int = ok ? Int(max(0, secs.rounded())) : 0
         let h = s / 3600, m = s % 3600 / 60, x = s % 60
         return h > 0 ? "\(h) hr \(m) min" : "\(m) min \(x) sec"
     }
