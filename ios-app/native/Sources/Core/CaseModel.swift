@@ -34,7 +34,7 @@ import GLTFKit2
     private var madeArt: [String: String] = [:]
     private init() {
         NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { let c = CaseModels.shared; c.cache = [:]; c.order = []; c.madeOrder = [] }
+            MainActor.assumeIsolated { let c = CaseModels.shared; c.cache = [:]; c.order = []; c.madeOrder = []; CardSnaps.clear() }
         }
     }
     /// The last used stays longest.

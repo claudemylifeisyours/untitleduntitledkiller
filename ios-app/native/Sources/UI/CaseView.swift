@@ -94,7 +94,8 @@ struct AlbumArt3D: View {
     private func cardPicture(_ s: SCNScene) -> UIImage? {
         _ = snapTick
         guard still, !soloed, records.playing != playKey || playKey == nil else { return nil }
-        return CardSnaps.get(snapKey(s))
+        if box.width < 1 { return nil }
+        return CardSnaps.get(snapKey(s), s)
     }
     private func snapKey(_ s: SCNScene) -> String {
         let id: String = String(UInt(bitPattern: ObjectIdentifier(s).hashValue))
@@ -106,7 +107,7 @@ struct AlbumArt3D: View {
     }
     private func keepPicture(_ img: UIImage, _ s: SCNScene) {
         guard box.width > 1 else { return }
-        CardSnaps.put(img, snapKey(s))
+        CardSnaps.put(img, snapKey(s), s)
         snapTick += 1
     }
     var body: some View {
@@ -116,6 +117,9 @@ struct AlbumArt3D: View {
                 // switching shelves and opening projects). The card whose album plays stays live, so its disc spins.
                 Image(uiImage: pic).resizable()
                     .shadow(color: t.dark ? Color.white.opacity(0.22) : .clear, radius: 1.2)
+            }
+            else if scene != nil, still, !flat, box.width < 1 {
+                Color.clear // a card's size comes first: no live 3D view is set up only to be swapped for its picture
             }
             else if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn, recordSpin: playKey != nil && records.playing == playKey, solo: soloed, onSolo: { on in withAnimation(.snappy) { soloed = on } },
                                                               onSnap: snapHandler(scene))
@@ -394,9 +398,11 @@ struct CaseView: UIViewRepresentable {
             snapAsked = key
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self, weak v] in
                 guard let self, let v, self.snapAsked == key, v.window != nil, let cb = self.onSnap else { return }
+                // never in the background (the picture would come out empty); a failed picture is asked for again later
+                guard UIApplication.shared.applicationState == .active else { self.snapAsked = ""; return }
                 let img: UIImage = v.snapshot()
-                // only a picture that kept the clear around the case: else the card stays a live 3D view
-                if CardSnaps.seeThrough(img) { cb(img) }
+                // only a real picture with the clear around the case: else the card stays a live 3D view
+                if CardSnaps.usable(img) { cb(img) } else { self.snapAsked = "" }
             }
         }
         /// The Library card: the front lid's clear plastic is left out, so nothing lies over the cover; the back and the
@@ -661,6 +667,7 @@ struct CaseView: UIViewRepresentable {
         /// The model in a fresh stage: centred on its own middle, sized to fill the view, lit softly from the front.
         func stage(_ s: SCNScene) -> SCNScene {
             let stage = SCNScene(); source = s
+            recNode = nil // the render thread never measures the last case's disc while this one is set up
             let m = s.rootNode.clone()
             if clearFront { Self.clearLid(m) }
             let (lo, hi) = m.boundingBox
@@ -855,36 +862,41 @@ struct CaseView: UIViewRepresentable {
     }
 }
 
-/// An SCNView that reports its size once laid out, so the vinyl's record comes out only as far as it shows whole.
 /// Pictures of Library cards that were drawn in 3D once (owner, Dec 9: switching shelves and opening projects dropped
 /// frames, each card being its own live 3D view). The newest 36 are kept.
 @MainActor enum CardSnaps {
-    private static var pics: [String: UIImage] = [:]
+    private final class Kept { let img: UIImage; weak var scene: SCNScene?; init(_ i: UIImage, _ s: SCNScene) { img = i; scene = s } }
+    private static var pics: [String: Kept] = [:]
     private static var order: [String] = []
-    static func get(_ k: String) -> UIImage? { pics[k] }
-    static func put(_ img: UIImage, _ k: String) {
+    /// Only for the very case it was taken of: a new case at the same place in memory never gets an old picture.
+    static func get(_ k: String, _ s: SCNScene) -> UIImage? { guard let e = pics[k], e.scene === s else { return nil }; return e.img }
+    static func put(_ img: UIImage, _ k: String, _ s: SCNScene) {
         if pics[k] == nil { order.append(k) }
-        pics[k] = img
+        pics[k] = Kept(img, s)
         while order.count > 36 { pics[order.removeFirst()] = nil }
     }
-    /// Whether any corner of the picture is see-through (the view's clear ground came through).
-    static func seeThrough(_ img: UIImage) -> Bool {
+    static func clear() { pics = [:]; order = [] }
+    /// A real picture of the case: something solid in the middle, and the clear ground showing at a corner.
+    static func usable(_ img: UIImage) -> Bool {
         guard let cg = img.cgImage else { return false }
         let w: CGFloat = CGFloat(cg.width), h: CGFloat = CGFloat(cg.height)
+        guard alpha(cg, at: CGPoint(x: -(w / 2).rounded(.down), y: -(h / 2).rounded(.down))) > 200 else { return false }
         let corners: [CGPoint] = [CGPoint(x: 0, y: 0), CGPoint(x: -(w - 1), y: 0), CGPoint(x: 0, y: -(h - 1)), CGPoint(x: -(w - 1), y: -(h - 1))]
-        for o in corners {
-            var px = [UInt8](repeating: 255, count: 4)
-            let space = CGColorSpaceCreateDeviceRGB()
-            let info: UInt32 = CGImageAlphaInfo.premultipliedLast.rawValue
-            guard let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space, bitmapInfo: info) else { return false }
-            ctx.clear(CGRect(x: 0, y: 0, width: 1, height: 1))
-            ctx.draw(cg, in: CGRect(x: o.x, y: o.y, width: w, height: h))
-            if px[3] < 8 { return true }
-        }
-        return false
+        return corners.contains { alpha(cg, at: $0) < 8 }
+    }
+    /// The alpha of one pixel: the picture drawn at this offset into a one-pixel context.
+    private static func alpha(_ cg: CGImage, at o: CGPoint) -> UInt8 {
+        let buf = UnsafeMutablePointer<UInt8>.allocate(capacity: 4)
+        defer { buf.deallocate() }
+        buf.initialize(repeating: 0, count: 4)
+        let info: UInt32 = CGImageAlphaInfo.premultipliedLast.rawValue
+        guard let ctx = CGContext(data: buf, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info) else { return 0 }
+        ctx.draw(cg, in: CGRect(x: o.x, y: o.y, width: CGFloat(cg.width), height: CGFloat(cg.height)))
+        return buf[3]
     }
 }
 
+/// An SCNView that reports its size once laid out, so the vinyl's record comes out only as far as it shows whole.
 final class SizedSCNView: SCNView {
     var onLayout: ((CGSize) -> Void)?
     override func layoutSubviews() { super.layoutSubviews(); onLayout?(bounds.size) }
