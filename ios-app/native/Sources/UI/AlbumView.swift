@@ -271,16 +271,16 @@ struct AlbumView: View {
     }
 
     @ViewBuilder private var compactHead: some View {
-        HStack(alignment: .bottom, spacing: 13) {
+        HStack(alignment: .center, spacing: 13) { // the words centred on the cover (owner, Dec 9)
             Cover(url: art).frame(width: 150, height: 150)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .shadow(color: .black.opacity(0.35), radius: 12, y: 8)
             VStack(alignment: .leading, spacing: 4) {
                 titleView(20, seal: false).lineLimit(3).minimumScaleFactor(0.8)
                 if !artist.isEmpty { (Text(artist) + sealMark(13)).font(.compass(13)).foregroundStyle(t.ink2).lineLimit(2) }
-                // the LCD: songs and the whole length, or the upload's progress while songs are added
-                Text(lcdLine).font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(t.accent).lineLimit(1)
-                    .padding(.horizontal, 8).padding(.vertical, 4).compassSurface(Capsule(), theme: t, role: .field).padding(.top, 2)
+                // songs and the whole length (or the upload's progress while songs are added): plain small grey type,
+                // always smaller than the name, no bubble (owner, Dec 9)
+                Text(lcdLine).font(.system(size: 10.5, weight: .bold, design: .monospaced)).foregroundStyle(t.ink3).lineLimit(2).padding(.top, 2)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 16).padding(.top, 14)

@@ -28,6 +28,10 @@ struct CoverSheet: View {
     @State private var camera = false
     @State private var busy: String?
     @State private var error: String?
+    /// The Compact page layout has no 3D (owner, Dec 9): the CD and the vinyl show locked, and a tap offers to switch.
+    @AppStorage(PageLayout.key) private var layout = PageLayout.compass
+    private var compact: Bool { layout == PageLayout.compact }
+    @State private var lockedAsk = false
 
     enum Item: Hashable { case cover(String, Double?), store, cd, vinyl }
 
@@ -45,7 +49,7 @@ struct CoverSheet: View {
             if let m = c.cover, !c.covers.contains(where: { $0.id == m }) { L.insert(.cover(m, nil), at: 0) }
         } else if case .owned = ref { L = [.store] }
         // always both: an album with no saved CD or vinyl shows the one made from its cover, as the page does
-        L.append(.cd); L.append(.vinyl)
+        if !compact { L.append(.cd); L.append(.vinyl) }
         return L
     }
     /// The cover art's link (a Store album's cover).
@@ -115,6 +119,10 @@ struct CoverSheet: View {
         .fullScreenCover(isPresented: $camera) {
             CoverCamera { img in camera = false; if let img { Task { await upload(img) } } }.ignoresSafeArea()
         }
+        .alert("Only available in the Compass layout", isPresented: $lockedAsk) {
+            Button("Switch to Compass") { withAnimation(.spring(duration: 0.35)) { layout = PageLayout.compass } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("The CD and the vinyl show on album pages in the Compass layout. Switch to use them.") }
         .confirmationDialog("Delete this cover?", isPresented: $askDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { delete(cur) }
         } message: { Text("It comes off " + (col?.name ?? "this project") + " on every device.") }
@@ -227,6 +235,21 @@ struct CoverSheet: View {
                         }
                         .buttonStyle(.plain).id(i)
                         .accessibilityLabel(label(it)).accessibilityAddTraits(i == sel ? .isSelected : [])
+                    }
+                    if compact {
+                        ForEach([Item.cd, Item.vinyl], id: \.self) { it in
+                            Button { lockedAsk = true } label: {
+                                thumb(it).frame(width: 64, height: 64)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    .opacity(0.4)
+                                    .overlay {
+                                        Image(systemName: "lock.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                                            .frame(width: 26, height: 26).background(Circle().fill(.black.opacity(0.65)))
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(label(it)).accessibilityHint("Only available in the Compass layout")
+                        }
                     }
                 }
                 .padding(.horizontal, 24).padding(.vertical, 12)
