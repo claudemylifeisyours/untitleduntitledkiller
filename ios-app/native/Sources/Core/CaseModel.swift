@@ -44,6 +44,14 @@ import GLTFKit2
     }
 
     /// Pictures on the model are shrunk to this many pixels on the long side.
+    /// The middle square of a picture that is not square, so a case's face never stretches it (owner, Dec 9).
+    nonisolated static func squared(_ img: UIImage) -> UIImage {
+        guard let cg = img.cgImage, cg.width != cg.height else { return img }
+        let s: Int = min(cg.width, cg.height)
+        let r = CGRect(x: (cg.width - s) / 2, y: (cg.height - s) / 2, width: s, height: s)
+        guard let c = cg.cropping(to: r) else { return img }
+        return UIImage(cgImage: c, scale: img.scale, orientation: img.imageOrientation)
+    }
     nonisolated static let maxTexture: CGFloat = ProcessInfo.processInfo.physicalMemory > 5_000_000_000 ? 1024 : 768
 
     /// Whether this album has a saved case in this format (a quick check; the model itself is fetched by `scene`).
@@ -97,7 +105,8 @@ import GLTFKit2
         var img = CoverCache.shared.memory(ck)
         if img == nil { img = await CoverCache.shared.disk(ck) }
         if img == nil { img = await CoverCache.shared.fetch(u, key: ck) }
-        guard let img else { return nil }
+        guard let got = img else { return nil }
+        let pic: UIImage = Self.squared(got) // a cover that is not square is cut to its middle, never stretched (owner, Dec 9)
         // a made case's back: the saved CD's back cover, else the track list on the cover in a gradient (owner, Dec 7)
         var back: Any? = nil
         // only a CD already here: a made vinyl never waits on the server for its back (owner, Dec 8: cards sat flat)
@@ -109,8 +118,8 @@ import GLTFKit2
         let list = Self.songTitles(ref)
         // the back with the songs is drawn off the main thread (only a vinyl ever has a saved back)
         let backImg: Any
-        if let back { backImg = back } else { backImg = await Self.gradientOffMain(img, list) }
-        let s = f == .vinyl ? Self.sleeve(img, back: backImg) : Self.jewel(img, back: backImg)
+        if let back { backImg = back } else { backImg = await Self.gradientOffMain(pic, list) }
+        let s = f == .vinyl ? Self.sleeve(pic, back: backImg) : Self.jewel(pic, back: backImg)
         cache[k] = s; madeArt[k] = ck; touch(k)
         return s
     }
@@ -127,7 +136,9 @@ import GLTFKit2
             if img == nil { img = await CoverCache.shared.disk(ck) }
             if img == nil { img = await CoverCache.shared.fetch(u, key: ck) }
         }
-        let face: UIImage = img ?? Self.plainFace(key.hasSuffix("|plain") ? String(key.dropLast(6)) : key) // the same colours as the song's plain case
+        var sq: UIImage? = nil
+        if let i = img { sq = Self.squared(i) }
+        let face: UIImage = sq ?? Self.plainFace(key.hasSuffix("|plain") ? String(key.dropLast(6)) : key) // the same colours as the song's plain case
         let back: UIImage = await Self.gradientOffMain(face, titles)
         let s = Self.jewel(face, back: back)
         // a stand-in face is not kept, so the cover shows once it arrives

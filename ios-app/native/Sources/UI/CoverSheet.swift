@@ -23,7 +23,6 @@ struct CoverSheet: View {
     @State private var shots: [Item: UIImage] = [:]
     @State private var askDelete = false
     @State private var picking = false
-    @State private var photo: PhotosPickerItem?
     /// The cover whose picture Replace puts a new one in place of (nil: Upload adds a new cover).
     @State private var replacing: String?
     @State private var camera = false
@@ -108,8 +107,11 @@ struct CoverSheet: View {
             await loadShare()
             await loadShots()
         }
-        .photosPicker(isPresented: $picking, selection: $photo, matching: .images)
-        .onChange(of: photo) { _, p in if let p { Task { await pick(p) } } }
+        // Apple's own picker with its square crop, so a cover is never stretched (owner, Dec 9: "use the proprietary
+        // apple ios tool for it for now")
+        .sheet(isPresented: $picking) {
+            CoverCamera(source: .photoLibrary) { img in picking = false; if let img { Task { await upload(img) } } else { replacing = nil } }.ignoresSafeArea()
+        }
         .fullScreenCover(isPresented: $camera) {
             CoverCamera { img in camera = false; if let img { Task { await upload(img) } } }.ignoresSafeArea()
         }
@@ -301,13 +303,6 @@ struct CoverSheet: View {
             sel = L.firstIndex(where: isMain) ?? min(sel, max(0, L.count - 1))
         }
     }
-    private func pick(_ p: PhotosPickerItem) async {
-        defer { photo = nil }
-        guard let d = try? await p.loadTransferable(type: Data.self), let ui = UIImage(data: d) else {
-            replacing = nil; error = "That picture could not be read. Choose another one."; return
-        }
-        await upload(ui)
-    }
     /// Upload (or a photo from the camera) adds the picture as the cover art; Replace puts it in place of the cover you
     /// are looking at (it stays the cover art if it was).
     private func upload(_ ui: UIImage) async {
@@ -348,12 +343,14 @@ struct CoverSheet: View {
 
 /// Camera (desktop: Take a cover photo): one photo, cut to a square from its middle ("Square photos work best").
 struct CoverCamera: UIViewControllerRepresentable {
+    var source: UIImagePickerController.SourceType = .camera
     var done: (UIImage?) -> Void
     func makeCoordinator() -> Coordinator { Coordinator(done: done) }
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let p = UIImagePickerController()
-        p.sourceType = .camera
-        p.cameraCaptureMode = .photo
+        p.sourceType = source
+        if source == .camera { p.cameraCaptureMode = .photo }
+        p.allowsEditing = true // the system's square crop: move and scale the picture inside the square
         p.delegate = context.coordinator
         return p
     }
@@ -362,7 +359,8 @@ struct CoverCamera: UIViewControllerRepresentable {
         let done: (UIImage?) -> Void
         init(done: @escaping (UIImage?) -> Void) { self.done = done }
         func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            done((info[.originalImage] as? UIImage).map(Self.square))
+            let img: UIImage? = (info[.editedImage] as? UIImage) ?? (info[.originalImage] as? UIImage)
+            done(img.map(Self.square))
         }
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { done(nil) }
         /// The middle square, at most 1600 pixels a side (as the desktop's camera).
