@@ -117,7 +117,9 @@ import Foundation
         let key = t.fileKey
         return QueueItem(id: "c:" + t.id, title: t.title, artist: t.artist.isEmpty ? (c?.artistLine ?? "") : t.artist, album: c?.name ?? "", art: art,
                          trackId: t.id, colId: c?.id, explicit: t.explicit, peakKey: "c:" + key) {
-            if let f = await Offline.shared.file(key) { return f }
+            // saved for offline, or kept on this iPhone (a guest's library, music imported to the phone): no link needed
+            let kept: URL? = await MainActor.run { Offline.shared.file(key) ?? LocalFiles.file(key) }
+            if let f = kept { return f }
             let online = await MainActor.run { Net.shared.online }
             if !online { throw API.Failure(message: "This song is not on this iPhone. Connect to the internet to play it.", status: 0) }
             guard let u = await Library.shared.links([key], play: true)[key] else { throw API.Failure(message: "This song is not in your cloud yet.", status: 404) }
