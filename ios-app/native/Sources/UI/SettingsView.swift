@@ -38,6 +38,13 @@ struct SettingsView: View {
                     }
                 }
                 .listRowBackground(t.panel2)
+                // Settings › Look › Buttons (owner, Dec 9, as the approved preview): one row each, with a line saying what it is
+                Section {
+                    KeyLookRow(look: .normal, name: "Normal", note: "Solid keys, lit along the top.")
+                    KeyLookRow(look: .clear, name: "Transparent", note: "Clear keys with a thin ring.")
+                    KeyLookRow(look: .glass, name: "Liquid Glass", note: "Frosted glass with a bright rim.")
+                } header: { Text("Buttons") } footer: { Text("Changes the keys and pills across the app, in every theme and on both page layouts.") }
+                .listRowBackground(t.panel2)
                 // Account: Sign in (the only one), or who is signed in, storage and Sign out (owner, Dec 8: simpler)
                 AccountSection(moving: $moving, signOut: { confirmSignOut = true })
                 // the rare switches, behind one row (owner, Dec 8: simpler)
@@ -200,6 +207,29 @@ enum PageLayout {
     static let compact = "compact"
 }
 
+/// One button look in Settings › Look › Buttons: its name, what it is, and a tick when it is the one in use.
+private struct KeyLookRow: View {
+    var look: Theme.KeyLook
+    var name: String
+    var note: String
+    @EnvironmentObject private var themes: ThemeStore
+    @Environment(\.theme) private var t
+    var body: some View {
+        let on = themes.keys == look
+        Button { withAnimation(.spring(duration: 0.3)) { themes.keys = look } } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.compass(16, .bold)).foregroundStyle(t.ink)
+                    Text(note).font(.compass(13)).foregroundStyle(t.ink3)
+                }
+                Spacer(minLength: 8)
+                if on { Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(t.accent) }
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
 /// A choice of a few, drawn as the theme switch (stored as a string).
 struct ChoiceSwitch: View {
     var choices: [(String, String)]
@@ -210,7 +240,7 @@ struct ChoiceSwitch: View {
             ForEach(choices.indices, id: \.self) { i in
                 let c = choices[i], on = value == c.0
                 Button { withAnimation(.spring(duration: 0.3)) { value = c.0 } } label: {
-                    Text(c.1).font(.compass(16, .bold)).foregroundStyle(on ? t.segInk : t.ink2)
+                    Text(c.1).font(.compass(16, .bold)).foregroundStyle(on ? t.segInk : t.ink2).lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, minHeight: 40)
                         .background { if on { SegPill() } }
                         .contentShape(Capsule())

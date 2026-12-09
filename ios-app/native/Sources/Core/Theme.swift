@@ -26,6 +26,9 @@ struct Theme: Equatable {
     /// Crystal's dark mode: the wash and glass much darker ("darker still", owner's pick Dec 8: 12% colour, faint glow).
     /// Crystal's light mode is its original light (owner, Dec 8: "yup this is the way").
     var deep = false
+    /// Settings › Look › Buttons (owner, Dec 9): the theme's own keys, transparent keys, or Liquid Glass keys.
+    enum KeyLook: String { case normal, clear, glass }
+    var keys: KeyLook = .normal
 
     /// Crystal is made of Liquid Glass; Movie is the desktop's chrome; Classic is flat.
     var glass: Bool { style == .crystal }
@@ -41,7 +44,7 @@ struct Theme: Equatable {
     var panel2: Color { clear ? Color.white.opacity(dark ? 0.08 : 0.5) : pick(dk: (0x161b24, 0xe2e6eb), classic: (0x232427, 0xf2f3f4), crystal: (0, 0)) }
     /// the chosen row (desktop Movie #222a36 / #d6dce3; Crystal: white .16, and in light a dark veil: white on Crystal's
     /// white panels did not show)
-    var sel: Color { clear ? (dark ? Color.white.opacity(0.16) : Color(hex: 0x0a0d12, alpha: 0.1)) : pick(dk: (0x222a36, 0xd6dce3), classic: (0x323337, 0xd8d9dc), crystal: (0, 0)) }
+    var sel: Color { clear ? (dark ? Color.white.opacity(0.16) : Color(hex: 0x0a0d12, alpha: 0.1)) : pick(dk: (0x222a36, 0xd6dce3), classic: (0x323337, 0xc8c9ce), crystal: (0, 0)) }
     /// a recessed field (desktop Movie #090c11 / #f7f9fb)
     var field: Color { clear ? (dark ? Color.black.opacity(0.22) : Color.white.opacity(0.45)) : chrome ? Color(hex: dark ? 0x090c11 : 0xf7f9fb) : panel2 }
     /// A solid panel for menus and sheets (the glass sits on this so the page behind never reads through).
@@ -97,6 +100,8 @@ struct Theme: Equatable {
         let s: [(UInt32, Double)] = dark ? [(0xffffff, 0), (0xe4e8ed, 0.46), (0xc8ced6, 0.54), (0xe9edf1, 1)] : [(0xd7ecff, 0), (0x74b6f7, 0.46), (0x2f83e3, 0.54), (0x5aa6f2, 1)]
         return AnyShapeStyle(LinearGradient(stops: s.map { Gradient.Stop(color: Color(hex: $0.0), location: $0.1) }, startPoint: .top, endPoint: .bottom))
     }
+    /// The main key's ink: on a transparent main key (Settings › Look › Buttons) the page's ink, as it has no fill.
+    var mainInk: Color { keys == .clear ? keyInk : silverInk }
     var silverInk: Color { chrome ? (dark ? Color(hex: 0x10141a) : .white) : dark ? Color(hex: 0x0b0e13) : .white }
     /// Movie's silver key: its edge and the ledge under it (desktop --s-edge, --s-ledge).
     var silverEdge: Color { chrome ? Color(hex: dark ? 0x7a828d : 0x1b5fb8) : .clear }
@@ -200,7 +205,7 @@ struct Theme: Equatable {
 
 /// The ground under everything. Crystal: the wash (two soft colour lights over a deep or pale blend of them, as on the
 /// desktop). Movie: the desktop's ground (near-black under a soft blue light at the top right and a fainter one at the
-/// bottom left; in light, brushed metal). Classic: flat.
+/// bottom left; in light, brushed metal). Classic: a grey gradient, lighter at the top.
 struct ThemeGround: View {
     var t: Theme
     /// Pages: drawn as one flat layer. Sheets: drawn live, since a flattened layer kept the size of the sheet's first
@@ -333,11 +338,13 @@ extension Color {
     @Published var dark: Bool { didSet { UserDefaults.standard.set(dark, forKey: "theme.dark") } }
     /// Light or dark as the iPhone is set (Settings, Look), as the web app's Auto.
     @Published var auto: Bool { didSet { UserDefaults.standard.set(auto, forKey: "theme.auto") } }
-    var theme: Theme { Theme(style: style, dark: dark, deep: style == .crystal && dark) }
+    @Published var keys: Theme.KeyLook { didSet { UserDefaults.standard.set(keys.rawValue, forKey: "look.keys") } }
+    var theme: Theme { Theme(style: style, dark: dark, deep: style == .crystal && dark, keys: keys) }
     init() {
         style = Theme.Style.named(UserDefaults.standard.string(forKey: "theme.style")) // Crystal is the default (owner, Dec 7)
         dark = UserDefaults.standard.object(forKey: "theme.dark") as? Bool ?? true
         auto = UserDefaults.standard.bool(forKey: "theme.auto")
+        keys = Theme.KeyLook(rawValue: UserDefaults.standard.string(forKey: "look.keys") ?? "") ?? .normal
     }
 }
 
@@ -367,10 +374,12 @@ enum SurfaceRole { case key, field, panel }
 extension View {
     /// A surface in this shape. Movie: the desktop's chrome, by `role` (a key without a fill, a panel with one, unless
     /// told). Crystal: clear Liquid Glass tinted with the surface's colour, never frosted; before iOS 26 that colour, with
-    /// glass's bright rim. `solidBase`: on a solid panel (menus, sheets, anything over artwork). Classic: flat, a solid fill
-    /// and a hairline edge. `prominent` is the main action: Movie's silver key, or the solid main colour.
+    /// glass's bright rim. `solidBase`: on a solid panel (menus, sheets, anything over artwork). Classic: keys and islands in
+    /// a grey gradient lit along the top, other fills flat, and a hairline edge. `prominent` is the main action: Movie's silver key, or the solid main colour.
     @ViewBuilder func compassSurface<S: Shape>(_ shape: S, theme t: Theme, prominent: Bool = false, fill: Color? = nil, solidBase: Bool = false, role: SurfaceRole? = nil, pressed: Bool = false) -> some View {
-        if prominent {
+        if t.keys != .normal && fill == nil && (role == nil || role == .key) {
+            self.modifier(KeyLookSurface(shape: shape, t: t, prominent: prominent, solidBase: solidBase))
+        } else if prominent {
             if t.chrome { self.modifier(SilverKeySurface(shape: shape, t: t, pressed: pressed)) }
             else { self.background(shape.fill(t.silverStyle)) }
         } else if t.chrome {
@@ -387,6 +396,37 @@ extension View {
     private func classicFace(_ t: Theme, fill: Color?, solidBase: Bool, role: SurfaceRole?) -> AnyShapeStyle {
         guard let f = fill else { return role == .field ? AnyShapeStyle(t.panel2) : AnyShapeStyle(t.classicKey) }
         return solidBase ? AnyShapeStyle(t.classicPanel) : AnyShapeStyle(f)
+    }
+}
+
+/// Settings › Look › Buttons (owner, Dec 9), for keys in every theme. Transparent: no fill, a thin ring (the main key's
+/// ring in the ink); over artwork a faint veil so the icon still reads. Liquid Glass: Apple's frosted glass (the main key
+/// tinted with the theme's main colour); before iOS 26 a frosted material with a bright rim.
+private struct KeyLookSurface<S: Shape>: ViewModifier {
+    var shape: S
+    var t: Theme
+    var prominent: Bool
+    var solidBase: Bool
+    func body(content: Content) -> some View {
+        if t.keys == .clear {
+            content.contentShape(shape)
+                .background { if solidBase { shape.fill(t.dark ? Color.black.opacity(0.28) : Color.white.opacity(0.35)) } }
+                .overlay(shape.stroke(prominent ? t.ink : t.ink.opacity(0.3), lineWidth: prominent ? 1.6 : 1.3))
+        } else { glass(content) }
+    }
+    @ViewBuilder private func glass(_ content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.contentShape(shape).glassEffect(prominent ? Glass.regular.tint(t.silverFill.opacity(0.8)).interactive() : Glass.regular.interactive(), in: shape)
+        } else { frosted(content) }
+        #else
+        frosted(content)
+        #endif
+    }
+    private func frosted(_ content: Content) -> some View {
+        content
+            .background { ZStack { shape.fill(.ultraThinMaterial); if prominent { shape.fill(t.silverFill.opacity(0.8)) } } }
+            .overlay(shape.stroke(LinearGradient(colors: t.dark ? [.white.opacity(0.7), .white.opacity(0.08), .white.opacity(0.35)] : [.white, t.line, t.line], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
     }
 }
 
@@ -542,21 +582,33 @@ struct KeyStyle: ButtonStyle {
     var onArt = false
     /// A labelled key's height (the Compact page's Play key is 34; owner, Dec 9).
     var pill: CGFloat = 44
+    /// An icon key with its round surface on the page (the Compact page's keys): never bare, never veiled as over art.
+    var framed = false
     @Environment(\.theme) private var t
     func makeBody(configuration c: Configuration) -> some View {
         let pressed = c.isPressed
         return c.label
             .font(.compass(16, .bold))
-            .foregroundStyle(silver ? t.silverInk : t.keyInk)
+            .foregroundStyle(silver ? t.mainInk : t.keyInk)
             .frame(width: size, height: size)
             .padding(.horizontal, size == nil ? 18 : 0)
             .frame(minHeight: size == nil ? pill : nil)
-            .modifier(KeySurface(bare: size != nil && !silver && !onArt, shape: shape, silver: silver, onArt: onArt, pressed: pressed))
+            // Transparent and Liquid Glass keys (Settings › Look › Buttons): every icon key shows its ring or glass
+            .modifier(KeySurface(bare: size != nil && !silver && !onArt && !framed && t.keys == .normal, shape: shape, silver: silver, onArt: onArt, pressed: pressed))
+            .modifier(Reach(small: framed || (size == nil && pill < 40))) // a small key still takes a 42-point touch
             // pressed: the key gives under the finger and springs back when let go (owner: "very responsive and fluid")
             .scaleEffect(pressed ? 0.9 : 1)
             .opacity(pressed ? 0.85 : 1)
             .animation(pressed ? .spring(duration: 0.12) : .spring(duration: 0.32, bounce: 0.5), value: pressed)
             .onChange(of: pressed) { _, down in if down { Haptic.tap() } }
+    }
+}
+
+/// A key drawn under 40 points still answers a finger over 42 (the Compact page's 34-point keys).
+private struct Reach: ViewModifier {
+    var small: Bool
+    func body(content: Content) -> some View {
+        if small { content.padding(4).contentShape(Rectangle()) } else { content }
     }
 }
 
@@ -583,6 +635,8 @@ extension ButtonStyle where Self == KeyStyle {
     static func keyOnArt(_ size: CGFloat) -> KeyStyle { var k = key(size); k.onArt = true; return k }
     /// A round key on a cover (the play key on a Library card): solid under its glass.
     static func roundOnArt(_ size: CGFloat) -> KeyStyle { KeyStyle(size: size, shape: AnyShape(Circle()), onArt: true) }
+    /// A round key with its surface, on the page (not over artwork).
+    static func round(_ size: CGFloat) -> KeyStyle { var k = key(size); k.framed = true; return k }
     static func key(_ size: CGFloat, silver: Bool = false) -> KeyStyle {
         KeyStyle(silver: silver, size: size, shape: AnyShape(Circle()))
     }
@@ -598,7 +652,7 @@ struct IconKey: View {
         Image(systemName: symbol).font(.system(size: size * 0.48, weight: .semibold))
             .foregroundStyle(tint ?? t.keyInk)
             .frame(width: size, height: size)
-            .compassSurface(Circle(), theme: t)
+            .compassSurface(Circle(), theme: t, role: .panel) // a tile or badge, not a key: the Buttons setting leaves it
     }
 }
 

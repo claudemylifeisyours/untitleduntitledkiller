@@ -247,27 +247,27 @@ struct AlbumView: View {
     // the disc key opens the Cover window, and the CD or vinyl picked there shows in the player.
 
     private var compactTop: some View {
-        HStack(spacing: 8) {
-            Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold)) }
-                .buttonStyle(.roundOnArt(34)).accessibilityLabel("Back")
+        HStack(spacing: 0) { // each 34-point key takes a 42-point touch, so the keys look 8 points apart
+            Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 15, weight: .bold)) }
+                .buttonStyle(.round(34)).accessibilityLabel("Back")
             if findOpen {
                 SearchField(text: $find, prompt: "Search songs", cancel: { withAnimation(.spring(duration: 0.3)) { findOpen = false } })
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .padding(.leading, 4).transition(.move(edge: .trailing).combined(with: .opacity))
             } else {
                 Spacer()
-                shareKey(34)
+                if showKeys { shareKey(34).disabled(rows.isEmpty) } // as Compass: none on a project with no songs yet
                 if !rows.isEmpty {
-                    Button { withAnimation(.spring(duration: 0.3)) { findOpen = true } } label: { Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .bold)) }
-                        .buttonStyle(.roundOnArt(34)).accessibilityLabel("Search")
+                    Button { withAnimation(.spring(duration: 0.3)) { findOpen = true } } label: { Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .bold)) }
+                        .buttonStyle(.round(34)).accessibilityLabel("Search")
                 }
                 if let c = col, isProject(c) {
                     Button { recording = true } label: {
                         ZStack { Circle().stroke(t.ink, lineWidth: 1.6).frame(width: 20, height: 20); Circle().fill(t.danger).frame(width: 12, height: 12) }
-                    }.buttonStyle(.roundOnArt(34)).accessibilityLabel("Record")
+                    }.buttonStyle(.round(34)).accessibilityLabel("Record")
                 }
                 AlbumMenuButton(ref: ref, key: 34)
             }
-        }.padding(.horizontal, 16).frame(minHeight: 34)
+        }.padding(.horizontal, 12).frame(minHeight: 42)
     }
 
     @ViewBuilder private var compactHead: some View {
@@ -276,11 +276,11 @@ struct AlbumView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .shadow(color: .black.opacity(0.35), radius: 12, y: 8)
             VStack(alignment: .leading, spacing: 4) {
-                titleView(20, seal: false)
-                if !artist.isEmpty { (Text(artist) + sealMark(13)).font(.compass(13, .bold)).foregroundStyle(t.ink2).lineLimit(2) }
+                titleView(20, seal: false).lineLimit(3).minimumScaleFactor(0.8)
+                if !artist.isEmpty { (Text(artist) + sealMark(13)).font(.compass(13)).foregroundStyle(t.ink2).lineLimit(2) }
                 // the LCD: songs and the whole length, or the upload's progress while songs are added
                 Text(lcdLine).font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(t.accent).lineLimit(1)
-                    .padding(.horizontal, 8).padding(.vertical, 4).compassSurface(Capsule(), theme: t).padding(.top, 2)
+                    .padding(.horizontal, 8).padding(.vertical, 4).compassSurface(Capsule(), theme: t, role: .field).padding(.top, 2)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 16).padding(.top, 14)
@@ -296,7 +296,7 @@ struct AlbumView: View {
         return n + " · " + len
     }
     private var compactKeys: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 0) {
             Button { playOrPause() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: mine && playingNow ? "pause.fill" : "play.fill").font(.system(size: 13, weight: .bold)).contentTransition(.symbolEffect(.replace))
@@ -308,21 +308,23 @@ struct AlbumView: View {
             discKey(34)
             downloadKey(34)
         }
-        .padding(.horizontal, 16).padding(.top, 12).disabled(rows.isEmpty)
+        .padding(.horizontal, 12).padding(.top, 8).disabled(rows.isEmpty)
     }
 
     // MARK: the keys both layouts share, at the layout's size
 
-    private func iconSize(_ s: CGFloat) -> CGFloat { s >= 48 ? 18 : 14 }
+    private func iconSize(_ s: CGFloat) -> CGFloat { s >= 48 ? 18 : 15 }
+    /// Compass's 48-point keys sit solid as over artwork (as before); Compact's sit on the page.
+    private func keyStyle(_ s: CGFloat) -> KeyStyle { s >= 48 ? .roundOnArt(s) : .round(s) }
     private func playOrPause() { if mine { Player.shared.toggle() } else { Player.shared.play(playRows.map(\.item)) } }
     private func shuffleKey(_ s: CGFloat) -> some View {
         Button { let q = playRows; Player.shared.play(q.map(\.item), at: Int.random(in: 0..<max(1, q.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: iconSize(s), weight: .bold)) }
-            .buttonStyle(.roundOnArt(s)).accessibilityLabel("Shuffle")
+            .buttonStyle(keyStyle(s)).accessibilityLabel("Shuffle")
     }
     /// The CD key: the Cover window, to pick the cover art, the CD or the vinyl (owner, Dec 9).
     private func discKey(_ s: CGFloat) -> some View {
         Button { coverOpen = true } label: { LogoDisc().frame(width: s * 2 / 3, height: s * 2 / 3) }
-            .buttonStyle(.roundOnArt(s)).accessibilityLabel("Cover").accessibilityHint("Opens the Cover window")
+            .buttonStyle(keyStyle(s)).accessibilityLabel("Cover").accessibilityHint("Opens the Cover window")
             .sheet(isPresented: $coverOpen) { CoverSheet(ref: ref).compassSheet() }
     }
     /// The download key stays once the songs are on this iPhone, hollow (owner): a tap offers to remove the
@@ -347,7 +349,7 @@ struct AlbumView: View {
                     if fetching || downloading { DownloadRing(done: savedCount, total: cloudKeys.count).scaleEffect(s < 40 ? 0.8 : 1) }
                     else { Image(systemName: "arrow.down").font(.system(size: iconSize(s), weight: .bold)) }
                 }
-                .buttonStyle(.roundOnArt(s))
+                .buttonStyle(keyStyle(s))
                 .accessibilityLabel(dlLabel)
             }
         }
@@ -360,12 +362,12 @@ struct AlbumView: View {
                 ShareLink(item: u, subject: Text(o.title), message: Text(o.title + " · " + o.artist)) { Label("Share link", systemImage: "link") }
                 Button { messaging = true } label: { Label("Send in Messages", systemImage: "message") }
             } label: { Image(systemName: "square.and.arrow.up").font(.system(size: iconSize(s), weight: .bold)).offset(y: -1) }
-            .buttonStyle(.roundOnArt(s)).accessibilityLabel("Share")
+            .buttonStyle(keyStyle(s)).accessibilityLabel("Share")
             .sheet(isPresented: $messaging) { SendInMessagesSheet(text: o.title + " · " + o.artist + "\n" + u.absoluteString, what: o.title).compassSheet() }
         }
         if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified) {
             Button { ShareHold.tap { sharing = c } } label: { Image(systemName: "square.and.arrow.up").font(.system(size: iconSize(s), weight: .bold)).offset(y: -1) }
-                .buttonStyle(.roundOnArt(s)).accessibilityLabel("Share")
+                .buttonStyle(keyStyle(s)).accessibilityLabel("Share")
                 .shareHold(track: nil, col: c)
         }
     }
@@ -758,6 +760,7 @@ private struct HollowKey: ButtonStyle {
             .frame(width: size, height: size)
             .overlay(Circle().strokeBorder(t.ink.opacity(0.85), lineWidth: 2))
             .contentShape(Circle())
+            .padding(size < 40 ? 4 : 0).contentShape(Rectangle()) // Compact: a 42-point touch, as its other keys
             .scaleEffect(c.isPressed ? 0.9 : 1)
             .opacity(c.isPressed ? 0.85 : 1)
             .animation(c.isPressed ? .spring(duration: 0.12) : .spring(duration: 0.32, bounce: 0.5), value: c.isPressed)

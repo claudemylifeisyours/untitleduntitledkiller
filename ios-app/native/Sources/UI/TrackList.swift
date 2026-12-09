@@ -47,6 +47,7 @@ struct TrackList: View {
     var carry: SongCarry = .idle
     var incoming = false
     var onGap: ((Int?) -> Void)? = nil
+    @AppStorage(PageLayout.key) private var layout = PageLayout.compass
     @Environment(\.theme) private var t
     @State private var listFrame: CGRect = .zero
 
@@ -156,25 +157,27 @@ struct TrackList: View {
 
     private func row(_ l: TrackLine, n: Int) -> some View {
         let on = playingId == l.id
-        return HStack(spacing: 14) {
+        // the Compact page layout (Settings › Look): smaller words and rows (owner, Dec 9)
+        let small = layout == PageLayout.compact
+        return HStack(spacing: small ? 10 : 14) {
             // the song that plays: the desktop's live bars in place of its number (they stop while it is paused)
             Group {
                 if on { EqBars(color: t.play).accessibilityLabel("Now playing") }
-                else { Text(String(n)).font(.compass(15, .bold).monospacedDigit()).foregroundStyle(t.ink3) }
+                else { Text(String(n)).font(.compass(small ? 12.5 : 15, .bold).monospacedDigit()).foregroundStyle(t.ink3) }
             }
-            .frame(width: 24, alignment: .trailing)
+            .frame(width: small ? 20 : 24, alignment: .trailing)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(l.title).font(.compass(17, .bold)).foregroundStyle(on ? t.play : t.ink).lineLimit(2)
+                    Text(l.title).font(.compass(small ? 14.5 : 17, .bold)).foregroundStyle(on ? t.play : t.ink).lineLimit(2)
                     if l.explicit { ExplicitMark() }
                     if l.downloaded { Image(systemName: "arrow.down.circle.fill").font(.system(size: 12)).foregroundStyle(t.ink3) }
                     if l.onPhone { Image(systemName: "iphone").font(.system(size: 12, weight: .semibold)).foregroundStyle(t.ink3).accessibilityLabel("On this iPhone") }
                 }
-                if !l.artist.isEmpty { Text(l.artist).font(.compass(14)).foregroundStyle(t.ink2).lineLimit(1) }
+                if !l.artist.isEmpty { Text(l.artist).font(.compass(small ? 12 : 14)).foregroundStyle(t.ink2).lineLimit(1) }
             }
             // nothing behind the words: the page's solid shade (AlbumView PageShade) keeps them readable (owner, Dec 8)
             Spacer(minLength: 6)
-            if l.dur > 0 { Text(clock(l.dur)).font(.compass(14).monospacedDigit()).foregroundStyle(t.ink3) }
+            if l.dur > 0 { Text(clock(l.dur)).font(.compass(small ? 12 : 14).monospacedDigit()).foregroundStyle(t.ink3) }
             if let onShare, let k = lines.firstIndex(where: { $0.id == l.id }), canShare(k) {
                 Button { ShareHold.tap { onShare(k) } } label: {
                     Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .bold)).foregroundStyle(t.ink2).frame(width: 36, height: 44).contentShape(Rectangle())
@@ -185,8 +188,8 @@ struct TrackList: View {
                 Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 40, height: 44).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("More for \(l.title)")
         }
-        .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 56).padding(.vertical, 2)
-        .overlay(alignment: .bottom) { Rectangle().fill(t.line).frame(height: 1).padding(.leading, 54) }
+        .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: small ? 48 : 56).padding(.vertical, 2)
+        .overlay(alignment: .bottom) { Rectangle().fill(t.line).frame(height: 1).padding(.leading, small ? 46 : 54) }
     }
 
     private func slot(of id: String) -> CGRect? { order.firstIndex(of: id).flatMap { slots[$0] } }

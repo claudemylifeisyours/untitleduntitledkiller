@@ -536,7 +536,7 @@ struct PostThreadView: View {
                         .font(.compass(16)).lineLimit(1...5)
                         .padding(.horizontal, 14).padding(.vertical, 11).slot()
                     Button { Task { await send() } } label: {
-                        if sending { ProgressView().tint(t.silverInk) } else { Image(systemName: "arrow.up").font(.system(size: 17, weight: .bold)) }
+                        if sending { ProgressView().tint(t.mainInk) } else { Image(systemName: "arrow.up").font(.system(size: 17, weight: .bold)) }
                     }
                     .buttonStyle(.key(44, silver: true)).accessibilityLabel("Post comment")
                     .disabled(sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -629,7 +629,7 @@ struct FeedComposer: View {
                 Text("New post").font(.compass(22, .bold))
                 Spacer()
                 Button { Task { await post() } } label: {
-                    if busy { ProgressView().tint(t.silverInk) } else { Text("Post") }
+                    if busy { ProgressView().tint(t.mainInk) } else { Text("Post") }
                 }.buttonStyle(.silver).disabled(!canPost).opacity(canPost ? 1 : 0.5)
             }.padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 12)
             ScrollView {
@@ -784,7 +784,7 @@ struct PostEditSheet: View {
                 Spacer()
                 Text("Edit post").font(.compass(22, .bold))
                 Spacer()
-                Button { Task { await save() } } label: { if busy { ProgressView().tint(t.silverInk) } else { Text("Save") } }
+                Button { Task { await save() } } label: { if busy { ProgressView().tint(t.mainInk) } else { Text("Save") } }
                     .buttonStyle(.silver).disabled(busy || trimmed.count > FeedComposer.maxText || trimmed == post.text)
             }
             TextEditor(text: $text).font(.compass(17)).scrollContentBackground(.hidden).frame(minHeight: 150).padding(8).slot(14)

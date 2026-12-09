@@ -539,7 +539,7 @@ struct AlbumMenuButton: View {
             // no cover choice here: Library cards follow the Library's ⋯ key (owner, Dec 7)
             QuickMenuItems(sections: QuickMenu.sections(ref, lib: lib) { k in ask = QuickAsk(kind: k, ref: ref) })
         } label: {
-            if big || key != nil { Image(systemName: "ellipsis").font(.system(size: key == nil ? 17 : 14, weight: .bold)) }
+            if big || key != nil { Image(systemName: "ellipsis").font(.system(size: key == nil ? 17 : 15, weight: .bold)) }
             // a 44-point target that takes the old 28 points in the card's layout
             else { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44).contentShape(Rectangle()) }
         }
@@ -560,7 +560,7 @@ private struct MenuKeyLook: ViewModifier {
     var big: Bool
     var key: CGFloat?
     func body(content: Content) -> some View {
-        if let k = key { content.buttonStyle(.roundOnArt(k)) }
+        if let k = key { content.buttonStyle(.round(k)) }
         else if big { content.buttonStyle(.key(42)) } else { content.buttonStyle(.plain).padding(-8) }
     }
 }
