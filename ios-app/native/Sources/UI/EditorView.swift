@@ -102,23 +102,32 @@ struct EditorView: View {
 
     // MARK: the song under a fixed playhead
 
+    /// The song this instant: the engine's own time while it plays (read each frame by the waveform's timeline).
     private var bigSnap: EditorModel.Snap {
-        EditorModel.Snap(t0: m.head - win / 2, span: win, dur: m.dur, inT: m.inT, outT: m.outT, head: m.head)
+        let h: Double = m.liveHead
+        return EditorModel.Snap(t0: h - win / 2, span: win, dur: m.dur, inT: m.inT, outT: m.outT, head: h)
     }
 
     /// Drag sideways to move through the song (finger left: forward), as a dial; pinch to see more or less of it.
     private var bigWave: some View {
-        let s = bigSnap, w = m.wave, th = t
+        let w = m.wave, th = t, paused = !m.playing
         return VStack(spacing: 4) {
-            Canvas { ctx, size in EditorDraw.ruler(ctx, size, s, th) }.frame(height: 20)
+            // every frame while it plays (120 on ProMotion), without the rest of the page
+            TimelineView(.animation(minimumInterval: nil, paused: paused)) { _ in
+                let s = bigSnap
+                Canvas { ctx, size in EditorDraw.ruler(ctx, size, s, th) }
+            }.frame(height: 20)
             GeometryReader { g in
-                Canvas { ctx, size in if let w { EditorDraw.wave(ctx, size, s, w, th) } }
+                TimelineView(.animation(minimumInterval: nil, paused: paused)) { _ in
+                    let s = bigSnap
+                    Canvas { ctx, size in if let w { EditorDraw.wave(ctx, size, s, w, th) } }
+                }
                     .overlay { Capsule().fill(t.accent).frame(width: 2).allowsHitTesting(false) }
                     .contentShape(Rectangle())
                     // the trim tabs move with the finger; the kept part moves too, once held a moment (owner, Dec 8);
                     // anywhere else the drag moves through the song as before
                     .gesture(DragGesture(minimumDistance: 0)
-                        .onChanged { v in bigChanged(v, s, width: g.size.width) }
+                        .onChanged { v in bigChanged(v, bigSnap, width: g.size.width) }
                         .onEnded { _ in bigEnded() })
                     .simultaneousGesture(MagnifyGesture()
                         .onChanged { v in
@@ -131,7 +140,7 @@ struct EditorView: View {
             .accessibilityElement()
             .accessibilityLabel("Song position. Drag the tabs to trim; hold the kept part, then drag, to move it.")
             .accessibilityValue(edT(m.head) + " of " + edT(m.dur))
-            .accessibilityAdjustableAction { d in m.seek(m.head + (d == .increment ? 5 : -5)) }
+            .accessibilityAdjustableAction { d in m.seek(m.liveHead + (d == .increment ? 5 : -5)) }
         }
     }
 
@@ -153,12 +162,12 @@ struct EditorView: View {
                 return
             } else if moved || !m.trimmed {
                 holdTask?.cancel(); holdTask = nil
-                bigDrag = .head; scrubFrom = m.head; wasPlaying = m.playing; if m.playing { m.toggle() }
+                bigDrag = .head; scrubFrom = m.liveHead; wasPlaying = m.playing; if m.playing { m.toggle() }
             } else { return }
         }
         switch bigDrag {
-        case .inH: m.setIn(m.head - win / 2 + Double(v.location.x / W) * win)
-        case .outH: m.setOut(m.head - win / 2 + Double(v.location.x / W) * win)
+        case .inH: m.setIn(m.liveHead - win / 2 + Double(v.location.x / W) * win)
+        case .outH: m.setOut(m.liveHead - win / 2 + Double(v.location.x / W) * win)
         case .move: if let f = selFrom { m.moveSelection(f.inT, f.outT, by: Double((v.location.x - f.x) / W) * win) }
         default: m.scrub((scrubFrom ?? 0) - Double(v.translation.width) * win / Double(W))
         }
@@ -264,9 +273,14 @@ struct EditorView: View {
     /// The whole song: drag the end tabs to trim, anywhere else to move the playhead.
     private var trimStrip: some View {
         let s = EditorModel.Snap(t0: 0, span: max(0.02, m.dur), dur: m.dur, inT: m.inT, outT: m.outT, head: m.head), w = m.wave, th = t
+        let paused = !m.playing
         return VStack(alignment: .leading, spacing: 4) {
             GeometryReader { g in
-                Canvas { ctx, size in if let w { EditorDraw.wave(ctx, size, s, w, th) } }
+                // its playhead moves slowly: 30 frames a second while it plays, as before
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: paused)) { _ in
+                    let ls = EditorModel.Snap(t0: s.t0, span: s.span, dur: s.dur, inT: s.inT, outT: s.outT, head: m.liveHead)
+                    Canvas { ctx, size in if let w { EditorDraw.wave(ctx, size, ls, w, th) } }
+                }
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0)
                         .onChanged { v in
@@ -691,6 +705,14 @@ final class EditorUnits {
     private var closed = false
 
     var snap: Snap { Snap(t0: t0, span: span, dur: dur, inT: inT, outT: outT, head: head) }
+    /// Where the playhead is this instant: the engine's own time while it plays (head is published only a few times a
+    /// second; the waveforms read this every frame). Read only: the engine is never changed here.
+    var liveHead: Double {
+        guard playing, let n = node, let nt = n.lastRenderTime, let pt = n.playerTime(forNodeTime: nt), pt.sampleRate > 0 else { return head }
+        let at = Double(pt.sampleTime) / pt.sampleRate
+        if let L = loopLen, L > 0 { return playFrom + at.truncatingRemainder(dividingBy: L) }
+        return min(outT, playFrom + at)
+    }
     var trimmed: Bool { src != nil && (inT > 0.0005 || outT < dur - 0.0005) }
     var ident: Bool { linked ? abs(tempo - 1) < 1e-4 : (abs(semi) < 1e-4 && abs(tempo - 1) < 1e-4) }
     var changed: Bool { trimmed || !ident || fx.active }
@@ -781,7 +803,10 @@ final class EditorUnits {
         units?.set(semi: semi, tempo: tempo, linked: linked, fx: fx, bpm: bpm)
     }
 
-    func toggle() { if playing { stopNode() } else { play(from: head) } }
+    /// A pause keeps the exact place where the sound stops (the published head ticks only a few times a second).
+    func toggle() {
+        if playing { let h = liveHead; stopNode(); if h != head { head = h } } else { play(from: head) }
+    }
 
     func play(from s0: Double) {
         guard let e = engine, let n = node, let f = playFile, busy == nil else { return }
@@ -820,17 +845,18 @@ final class EditorUnits {
 
     private func startTimer() {
         stopTimer()
-        timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+        // four times a second: the waveforms follow the engine every frame on their own (liveHead)
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
     }
     private func stopTimer() { timer?.invalidate(); timer = nil }
 
     private func tick() {
-        guard playing, let n = node, let nt = n.lastRenderTime, let pt = n.playerTime(forNodeTime: nt), pt.sampleRate > 0 else { return }
-        let at = Double(pt.sampleTime) / pt.sampleRate
-        if let L = loopLen, L > 0 { head = playFrom + at.truncatingRemainder(dividingBy: L); return }
-        head = min(outT, playFrom + at)
+        guard playing else { return }
+        let h = liveHead
+        if h != head { head = h }
+        if loopLen != nil { return }
         if head > t0 + span || head < t0 { setView(head - span * 0.1, span) }
     }
 
@@ -840,12 +866,14 @@ final class EditorUnits {
         guard let e = engine, let n = node, let f = playFile, let w = wave, busy == nil else { return }
         if !on {
             guard loopLen != nil else { return }
+            let h = liveHead
             loopLen = nil
-            play(from: head)
+            play(from: h)
             return
         }
         let len = min(4, bpm.map { 4 * 60 / max(40, $0) } ?? 2)
-        let a = min(max(inT, head), max(inT, outT - 0.05)), b = min(outT, a + len)
+        let now = liveHead
+        let a = min(max(inT, now), max(inT, outT - 0.05)), b = min(outT, a + len)
         guard b - a > 0.05, w.buf.format.channelCount == f.processingFormat.channelCount,
               let seg = EditorDSP.slice(w.buf, Int(a * sr), Int(b * sr), fade: false) else { return }
         stopNode()

@@ -725,30 +725,36 @@ struct MsgLinkCardView: View {
 /// A key that plays a song or a voice message from a chat through the app's player (one sound at a time, as on the desktop).
 private struct MsgPlayKey: View {
     @ObservedObject var store: MessagesStore
-    @ObservedObject var player = Player.shared
     var file: MsgFile
     var chatId: String
     var title: String
     var artist: String
     var failed: (String) -> Void
+    /// Only the song and the play state redraw the key, not the player's clock.
+    @State private var on = false
+    @State private var playing = false
+    private var match: (QueueItem) -> Bool {
+        let id = "msg:" + file.id
+        return { $0.id == id }
+    }
     var body: some View {
-        let on = player.current?.id == "msg:" + file.id
         Button {
-            if on { player.toggle(); return }
+            if on { Player.shared.toggle(); return }
             let f = file, c = chatId, s = store, t = title, a = artist
             // the file first: one that cannot be opened says so in its bubble, and the song playing keeps playing (tester, Dec 8)
             Task {
                 do {
                     let u = try await s.fileURL(f, chatId: c)
-                    player.play([QueueItem(id: "msg:" + f.id, title: t, artist: a, album: "Messages", art: nil) { u }])
+                    Player.shared.play([QueueItem(id: "msg:" + f.id, title: t, artist: a, album: "Messages", art: nil) { u }])
                 } catch { failed(s.fileFailed[f.id] ?? error.localizedDescription) }
             }
         } label: {
             if store.fileBusy.contains(file.id) { ProgressView().frame(width: 18, height: 18) }
-            else { Image(systemName: on && player.playing ? "pause.fill" : "play.fill").font(.system(size: 17, weight: .bold)) }
+            else { Image(systemName: on && playing ? "pause.fill" : "play.fill").font(.system(size: 17, weight: .bold)) }
         }
         .buttonStyle(.key(42, silver: true))
-        .accessibilityLabel((on && player.playing ? "Pause " : "Play ") + title)
+        .accessibilityLabel((on && playing ? "Pause " : "Play ") + title)
+        .playingNow(match, mine: $on, playing: $playing)
     }
 }
 

@@ -271,15 +271,16 @@ struct CaseView: UIViewRepresentable {
         v.onLayout = { [weak c] size in c?.fit(size) }
         v.backgroundColor = .clear
         v.antialiasingMode = .multisampling2X
-        // ProMotion: the screen's full rate (up to 120) on pages and in the player; Library cards, many at once, stay at 60
-        // (owner, Dec 8: "bring back pro mo")
+        // ProMotion: the screen's full rate (up to 120) on pages and in the player, where the case always hovers; Library
+        // cards, many at once, stay at 60 (owner, Dec 8: "bring back pro mo")
         v.preferredFramesPerSecond = still ? 60 : 120
         v.autoenablesDefaultLighting = false
         v.isJitteringEnabled = false
         v.allowsCameraControl = false
         v.scene = context.coordinator.stage(scene)
         v.pointOfView = context.coordinator.camera
-        v.isPlaying = true
+        // a Library card draws only when something changes or an action runs (no hover there), so idle cards cost nothing
+        v.isPlaying = !still
         if let onDisc { c.onDisc = onDisc; v.delegate = c }
         if still { v.isUserInteractionEnabled = false; return v }
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan(_:)))
@@ -338,6 +339,7 @@ struct CaseView: UIViewRepresentable {
             case let (a?, b?):
                 // typed step by step: one long sum timed out the compiler
                 let dx: CGFloat = abs(a.0.x - b.0.x), dy: CGFloat = abs(a.0.y - b.0.y), dr: CGFloat = abs(a.1 - b.1)
+                // 1 point: the waveform ring follows the hovering disc smoothly (the page no longer redraws on the clock)
                 moved = dx + dy + dr >= 1
             default: moved = true
             }
@@ -610,10 +612,12 @@ struct CaseView: UIViewRepresentable {
             stage.rootNode.addChildNode(hover)
             model = m
             recSpinning = false; findRecord(m); if recIn { recIn = false; record(in: true, animated: false) }
-            // float up and down (owner: centred, hovering)
+            // float up and down (owner: centred, hovering); a Library card stays put, so it draws only on a change
             hover.removeAllActions()
-            let up = SCNAction.moveBy(x: 0, y: 0.06, z: 0, duration: 2.2); up.timingMode = .easeInEaseOut
-            hover.runAction(.repeatForever(.sequence([up, up.reversed()])))
+            if !tile {
+                let up = SCNAction.moveBy(x: 0, y: 0.06, z: 0, duration: 2.2); up.timingMode = .easeInEaseOut
+                hover.runAction(.repeatForever(.sequence([up, up.reversed()])))
+            }
             // camera: framed so the case fills the view with a little room
             let cam = SCNCamera(); cam.fieldOfView = 28; cam.zNear = 0.1; cam.zFar = 50
             camera.camera = cam; camera.position = SCNVector3(0, 0, 4.15) // the case's long side fills the view, as big as the flat cover (owner)
