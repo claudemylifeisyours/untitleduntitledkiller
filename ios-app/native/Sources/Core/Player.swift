@@ -77,7 +77,7 @@ struct QueueItem: Identifiable, Equatable {
                 var refresh = false
                 if let d = self.av.currentItem?.duration.seconds, d.isFinite, d > 0, abs(d - self.duration) > 0.5 { self.duration = d; refresh = true }
                 let p = self.av.timeControlStatus != .paused
-                if !self.fetching { if p != self.playing { refresh = true }; self.playing = p }
+                if !self.fetching, p != self.playing { refresh = true; self.playing = p }
                 if refresh { self.nowPlaying() }
                 let w = self.av.timeControlStatus == .waitingToPlayAtSpecifiedRate
                 if self.waiting != w { self.waiting = w }
