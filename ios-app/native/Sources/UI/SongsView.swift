@@ -50,15 +50,18 @@ struct SongsList: View {
     private func home(_ tr: Track) -> Col? { lib.cloud.cols.first { !$0.isFolder && ($0.tracks + $0.cuts + $0.inst).contains(tr.id) } }
     /// The songs as queue items with their project's cover (the player and the lock screen show it), one lookup per project.
     @MainActor private func items(_ L: [Track]) async -> [QueueItem] {
-        var arts: [String: URL] = [:]
-        var out: [QueueItem] = []
         let H = Search.homes(lib.cloud.cols)
+        // every project's cover in one lookup (links already fetched come from memory), not one round trip per project
+        var seen: Set<String> = []
+        var keys: [String] = []
+        for tr in L { if let id = H[tr.id]?.cover, !seen.contains(id) { seen.insert(id); keys.append("art:" + id) } }
+        var links: [String: URL] = [:]
+        if !keys.isEmpty { links = await lib.links(keys) }
+        var out: [QueueItem] = []
         for tr in L {
             let c = H[tr.id]
             var art: URL? = nil
-            if let c {
-                if let u = arts[c.id] { art = u } else if let u = await lib.coverURL(c) { arts[c.id] = u; art = u }
-            }
+            if let id = c?.cover { art = links["art:" + id] ?? lib.keptCoverURL(id) }
             out.append(Offline.item(tr, in: c, art: art))
         }
         return out

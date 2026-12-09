@@ -241,6 +241,10 @@ import SwiftUI
     func coverURL(_ c: Col) async -> URL? {
         guard let id = c.cover else { return nil }
         if let u = await links(["art:" + id])["art:" + id] { return u }
+        return keptCoverURL(id)
+    }
+    /// The cover link used when there is no signed one: it only ever shows the picture kept on the phone.
+    func keptCoverURL(_ id: String) -> URL? {
         if guest { return nil } // a guest's covers are files on the phone (links gives them); nothing goes to the server
         let body = (try? JSONSerialization.data(withJSONObject: ["n": "files/art:" + id])) ?? Data()
         let b = body.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
