@@ -56,6 +56,10 @@ struct AlbumView: View {
     /// The hollow download key was tapped: the offer to remove the download, with the room it takes.
     @State private var removeAsk = false
     @State private var messaging = false
+    /// The CD key: the Cover window, where the CD or the vinyl is picked (owner, Dec 9).
+    @State private var coverOpen = false
+    /// Download All running: the key shows a ring that fills as the songs land.
+    @State private var fetching = false
     @State private var removeSize = ""
     private var playMatch: (QueueItem) -> Bool {
         switch ref {
@@ -197,9 +201,10 @@ struct AlbumView: View {
         HStack(spacing: 16) {
             Button { let q = playRows; Player.shared.play(q.map(\.item), at: Int.random(in: 0..<max(1, q.count)), shuffled: true) } label: { Image(systemName: "shuffle").font(.system(size: 18, weight: .bold)) }
                 .buttonStyle(.roundOnArt(48)).accessibilityLabel("Shuffle")
-            // the CD key (desktop: the CD visualizer): starts the album and opens the Music Player on the CD
-            Button { openCD() } label: { LogoDisc().frame(width: 32, height: 32) }
-                .buttonStyle(.roundOnArt(48)).accessibilityLabel("CD")
+            // the CD key: the Cover window, to pick the cover art, the CD or the vinyl (owner, Dec 9)
+            Button { coverOpen = true } label: { LogoDisc().frame(width: 32, height: 32) }
+                .buttonStyle(.roundOnArt(48)).accessibilityLabel("Cover").accessibilityHint("Opens the Cover window")
+                .sheet(isPresented: $coverOpen) { CoverSheet(ref: ref).compassSheet() }
             // pause while this album plays, play again from where it is (owner: the key stayed "static")
             Button { if mine { Player.shared.toggle() } else { Player.shared.play(playRows.map(\.item)) } } label: {
                 Image(systemName: mine && playingNow ? "pause.fill" : "play.fill").font(.system(size: 24)).offset(x: mine && playingNow ? 0 : 2)
@@ -223,10 +228,12 @@ struct AlbumView: View {
                         Text("It takes \(removeSize) of storage on this iPhone. The songs stay in your cloud and play from there.")
                     }
                 } else {
-                    Button { saveAll() } label: {
-                        if downloading { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold)) }
+                    Button { if !fetching { saveAll() } } label: {
+                        if fetching || downloading { DownloadRing(done: savedCount, total: cloudKeys.count) }
+                        else { Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold)) }
                     }
-                    .buttonStyle(.roundOnArt(48)).accessibilityLabel(downloading ? "Downloading" : "Download")
+                    .buttonStyle(.roundOnArt(48))
+                    .accessibilityLabel(fetching || downloading ? "Downloading, \(savedCount) of \(cloudKeys.count)" : "Download")
                 }
             }
             // a digital album from the Store: Share, not Export (owner). Its public Store page by link. Lend is hidden
@@ -357,13 +364,6 @@ struct AlbumView: View {
         Haptic.tap()
         withAnimation(.easeInOut(duration: 0.45)) { s.scrollTo(song.id, anchor: .center) }
         withAnimation(.easeOut(duration: 0.25)) { lit = song.id }
-    }
-
-    /// The CD key, as the desktop's: the album starts (unless it plays already) and the Music Player opens on the CD.
-    private func openCD() {
-        UserDefaults.standard.set("cd", forKey: "player.fmt")
-        if !mine { Player.shared.play(playRows.map(\.item)) } else if !playingNow { Player.shared.toggle() }
-        NotificationCenter.default.post(name: .compassOpenPlayer, object: nil)
     }
 
     /// A project, not an album: digital albums have no col, local albums are isLocalAlbum, Converted by Compass is a folder.
@@ -543,6 +543,7 @@ struct AlbumView: View {
     /// The songs that come from the cloud (a song only on this iPhone is not a download: it is never removed here).
     private var cloudKeys: [String] { rows.map(\.key).filter { !LocalMigration.isOnThisPhone($0) } }
     private var downloading: Bool { rows.contains { offline.busy.contains($0.key) } }
+    private var savedCount: Int { cloudKeys.filter { offline.has($0) }.count }
     private func saveAll() {
         guard Net.shared.online else { Uploads.shared.say("Downloading needs a connection."); return }
         let list = rows
@@ -552,7 +553,29 @@ struct AlbumView: View {
         // and its CD and vinyl, kept on the phone with it (owner, Dec 8: never loaded from the server again)
         let rf = ref
         Task { _ = await CaseModels.shared.scene(rf, .cd); _ = await CaseModels.shared.scene(rf, .vinyl) }
-        Task { for r in list where !offline.has(r.key) && !LocalMigration.isOnThisPhone(r.key) { if let u = try? await r.item.resolve() { try? await offline.save(r.key, from: u) } } }
+        fetching = true
+        Task {
+            for r in list where !offline.has(r.key) && !LocalMigration.isOnThisPhone(r.key) { if let u = try? await r.item.resolve() { try? await offline.save(r.key, from: u) } }
+            fetching = false
+        }
+    }
+}
+
+/// The download key while Download All runs: a ring that fills clockwise from the top as each song lands, the arrow
+/// inside (owner: a radial progress bar).
+struct DownloadRing: View {
+    var done: Int
+    var total: Int
+    var body: some View {
+        let f: Double = total > 0 ? Double(done) / Double(total) : 0
+        ZStack {
+            Circle().stroke(.quaternary, lineWidth: 3)
+            Circle().trim(from: 0, to: max(0.04, f)).stroke(.primary, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Image(systemName: "arrow.down").font(.system(size: 13, weight: .heavy))
+        }
+        .frame(width: 30, height: 30)
+        .animation(.easeOut(duration: 0.4), value: f)
     }
 }
 
@@ -577,82 +600,6 @@ struct ExplicitMark: View {
     var body: some View {
         Text("E").font(.compass(10.5, .heavy)).foregroundStyle(t.ink2).frame(width: 17, height: 17)
             .background(RoundedRectangle(cornerRadius: 4).fill(t.keyFill)).overlay(RoundedRectangle(cornerRadius: 4).stroke(t.keyEdge))
-    }
-}
-
-/// The cover key in the cover's corner (owner): one small key, the art icon on the art and the 3D icon on the case.
-///  - Tap: cover art, CD, vinyl, kept per project.
-///  - Hold on the CD or vinyl: only its disc or record shows; hold again, or tap, and the case comes back (owner, Dec 8).
-///  - Hold on the art: the Cover window.
-///  - Hold 10 seconds: the key hides everywhere; Settings brings it back.
-struct CoverModeSwitch: View {
-    var id: String
-    @Binding var soloed: Bool
-    @AppStorage private var threeD: Bool
-    @AppStorage private var vinyl: Bool
-    @ObservedObject private var prefs = CoverPrefs.shared
-    /// What this page shows now (its own choice, or the Library-wide one until it has its own).
-    private var mode: CoverPrefs.Mode { _ = threeD; _ = vinyl; _ = prefs.tick; return prefs.shown(id) }
-    init(id: String, soloed: Binding<Bool> = .constant(false)) {
-        self.id = id; _soloed = soloed
-        _threeD = AppStorage(wrappedValue: false, "cover.3d." + id)
-        _vinyl = AppStorage(wrappedValue: false, "cover.vinyl." + id)
-    }
-    var body: some View {
-        // a clear glass key with no label: a white sheen over the frosted glass, a bright rim and a soft drop shadow
-        // the CD: the Compass logo's disc (owner, Dec 7)
-        // tap: the next cover; hold: the choices, then "Disable global" as a check at the bottom (owner, Dec 8)
-        Menu {
-            ForEach(CoverPrefs.choices, id: \.self) { m in
-                Button { Haptic.tick(); withAnimation(.snappy) { prefs.pick(id, m) } } label: {
-                    if mode == m { Label(CoverPrefs.name(m), systemImage: "checkmark") } else { Text(CoverPrefs.name(m)) }
-                }
-            }
-            if mode != .art {
-                Button { withAnimation(.snappy) { soloed.toggle() } } label: { Label(soloed ? "Show the case" : "Show the disc alone", systemImage: "circle.dashed") }
-            }
-            Divider()
-            Toggle("Disable global", isOn: Binding(get: { prefs.hasOwn(id) }, set: { prefs.setGlobalOff(id, $0) }))
-        } label: {
-            Group {
-                if mode == .cd { Image("nav-disc").resizable().scaledToFit().frame(width: 16, height: 16) }
-                else { Image(systemName: mode == .art ? "photo" : "record.circle").font(.system(size: 13, weight: .bold)).contentTransition(.symbolEffect(.replace)) }
-            }
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
-                .frame(width: 30, height: 30)
-                .background { ZStack { Circle().fill(.ultraThinMaterial); Circle().fill(LinearGradient(colors: [.white.opacity(0.62), .white.opacity(0.22)], startPoint: .top, endPoint: .bottom)) } }
-                .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1))
-                .compositingGroup()
-                .shadow(color: .black.opacity(0.5), radius: 12, y: 4)
-                .frame(width: 44, height: 44).contentShape(Rectangle()) // a full-size target around the small key
-        } primaryAction: {
-            if soloed { withAnimation(.snappy) { soloed = false } } else { toggle() }
-        }
-        .menuOrder(.fixed)
-        .accessibilityLabel(mode == .art ? "Cover art" : mode == .cd ? "CD" : "Vinyl")
-        .accessibilityHint("Tap for the next one: cover art, CD, vinyl. Hold for the choices and Disable global.")
-    }
-    /// A tap: cover art, then CD, then vinyl, then the cover art again (owner, Dec 7). Saved for this page only once its
-    /// global is disabled; until then it lasts until the app closes (owner, Dec 8).
-    private func toggle() {
-        Haptic.tick()
-        let next: CoverPrefs.Mode = mode == .art ? .cd : mode == .cd ? .vinyl : .art
-        withAnimation(.snappy) { prefs.pick(id, next) }
-    }
-    static func isFlat(_ id: String) -> Bool { !UserDefaults.standard.bool(forKey: "cover.3d." + id) }
-}
-
-/// Settings: brings back the cover key after it was hidden by holding it 10 seconds.
-struct CoverSwitchSetting: View {
-    @AppStorage("cover.switch.hidden") private var hidden = false
-    var body: some View {
-        Toggle(isOn: Binding(get: { !hidden }, set: { hidden = !$0 })) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Cover key").font(.compass(17, .bold))
-                Text("The key on an album's cover that switches between the art and 3D. Hold it 10 seconds to hide it.").font(.compass(14)).foregroundStyle(.secondary)
-            }
-        }
     }
 }
 

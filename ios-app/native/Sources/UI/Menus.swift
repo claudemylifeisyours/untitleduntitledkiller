@@ -698,18 +698,10 @@ extension AlbumMenu {
                 Haptic.done(.success); dismiss()
                 Uploads.shared.say((restoring ? "Restored " : "Archived ") + c.name)
             } })
-        // the Library card follows the Library's cover setting unless this page turns that off; then it shows this page's
-        // own choice (owner, Dec 7)
-        let tid = ref.id, own = CoverPrefs.shared.tileOwn(tid)
-        rows.append(MenuRow(sym: "square.grid.2x2", title: "Library icon", note: own ? "This page's cover" : "Library setting") {
-            if !own && !CoverPrefs.shared.hasOwn(tid) { CoverPrefs.shared.setOwn(tid, CoverPrefs.shared.shown(tid)) }
-            CoverPrefs.shared.setTileOwn(tid, !own); lib.objectWillChange.send() })
-        // the page's cover: the Library's setting, or (Disable global, a check at the bottom) its own, saved for this page
-        // only; a choice while global is on lasts until the app closes (owner, Dec 8)
-        let cp = CoverPrefs.shared, cid = ref.id, mine = cp.hasOwn(cid), cur = cp.shown(cid)
-        rows.append(MenuRow(sym: "opticaldisc", title: "Cover", note: mine ? CoverPrefs.name(cur) : "Global (" + CoverPrefs.name(cp.global) + ")",
-            choices: CoverPrefs.choices.map { m in (CoverPrefs.name(m), cur == m, { cp.pick(cid, m); lib.objectWillChange.send() }) }
-                + [("Disable global", mine, { cp.setGlobalOff(cid, !mine); lib.objectWillChange.send() })]))
+        // the page's cover: the Library's setting; a choice here lasts until the app closes, never saved (owner, Dec 9)
+        let cp = CoverPrefs.shared, cid = ref.id, cur = cp.shown(cid)
+        rows.append(MenuRow(sym: "opticaldisc", title: "Cover", note: CoverPrefs.name(cur),
+            choices: CoverPrefs.choices.map { m in (CoverPrefs.name(m), cur == m, { cp.pick(cid, m); lib.objectWillChange.send() }) }))
         return rows
     }
     /// Download, while a song of it is not on this iPhone yet (not without an account).

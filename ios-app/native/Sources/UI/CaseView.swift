@@ -33,21 +33,18 @@ struct AlbumArt3D: View {
     /// The Library card: the case only hovers; it cannot be turned, flipped or spun (owner).
     var still = false
     @Environment(\.theme) private var t
-    @AppStorage private var threeD: Bool
-    @AppStorage private var vinyl: Bool
-    @AppStorage("cover.switch.hidden") private var switchHidden = false
     @ObservedObject private var prefs = CoverPrefs.shared
     @State private var scene: SCNScene?
     /// Tapping the flat cover on the album page opens the cover sheet (every cover, the CD and the vinyl).
     @State private var coverSheet = false
-    /// The album page's cover key, held: only the disc or record shows (owner, Dec 8).
+    /// Only the disc or record shows (held on the case).
     @State private var soloed = false
     /// A Library card follows the Library's setting (or, when its page says so, the page's choice); a page its own choice.
-    private var mode: CoverPrefs.Mode { _ = threeD; _ = vinyl; _ = prefs.tick; return still ? prefs.tile(ref.id) : prefs.shown(ref.id) }
+    private var mode: CoverPrefs.Mode { _ = prefs.tick; return still ? prefs.tile(ref.id) : prefs.shown(ref.id) }
     private var flat: Bool { mode == .art }
     /// The album page shows the CD or the vinyl chosen with the cover key (hold it); the Music Player its own choice.
     private var shownFmt: CaseModels.Fmt {
-        _ = vinyl; _ = prefs.tick
+        _ = prefs.tick
         if ignoreFlat { return fmt }
         // Library cards: whatever the Library's ⋯ key sets (vinyl by default), never each card on its own (owner, Dec 7)
         return mode == .cd ? .cd : .vinyl
@@ -73,9 +70,6 @@ struct AlbumArt3D: View {
     init(ref: AlbumRef, fmt: CaseModels.Fmt = .cd, art: URL?, turning: Bool = false, showSwitch: Bool = false, ignoreFlat: Bool = false, still: Bool = false) {
         self.still = still
         self.ref = ref; self.fmt = fmt; self.art = art; self.turning = turning; self.showSwitch = showSwitch; self.ignoreFlat = ignoreFlat
-        // the cover art until the owner turns 3D on for this project (owner: art by default, kept per project)
-        _threeD = AppStorage(wrappedValue: false, "cover.3d." + ref.id)
-        _vinyl = AppStorage(wrappedValue: false, "cover.vinyl." + ref.id)
         // a case already in memory shows from the first frame: no flat cover, no fade (owner)
         // the same choice the view will show (the Library's setting or the page's own), and the case made from the cover
         // when there is no saved one, so opening a page shows the vinyl its card already had (owner: the art flashed first)
@@ -109,8 +103,6 @@ struct AlbumArt3D: View {
                 } else { flatCover }
             }
         }
-        // the cover key sits in the cover's own bottom-right corner, 10 points in (owner)
-        .overlay(alignment: .bottomTrailing) { if showSwitch && scene != nil && !switchHidden { CoverModeSwitch(id: ref.id, soloed: $soloed).padding(3) } }
         .animation(.easeOut(duration: 0.35), value: scene != nil && (ignoreFlat || !flat))
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
@@ -132,8 +124,6 @@ struct AlbumArt3D: View {
             // strip (owner, Dec 7: KGB DIVA); the card shows only the front, so the case made from the cover stands in.
             // The Music Player too (owner, Dec 8: BBY LEO's cover glitched in the island).
             if still || ignoreFlat, shownFmt == .cd, let c = sc, !Self.hasLines(c.rootNode) { sc = nil }
-            // CD or Vinyl chosen for every item: an item with no saved case of that kind gets one made from its cover
-            let forced = !ignoreFlat && (still ? !prefs.tileOwn(ref.id) : !prefs.hasOwn(ref.id))
             // no saved vinyl: one made from the cover, its back the CD's back cover (owner, Dec 7: pushed digital albums
             // with no vinyl showed no vinyl on the page or in the island)
             if sc == nil { sc = await CaseModels.shared.made(ref, shownFmt, art: art) } // never authored: made, CD or vinyl
@@ -150,9 +140,11 @@ struct AlbumArt3D: View {
     /// starts on the Library's setting (owner: Movie (Deluxe) stayed 3D with the Library set to cover art).
     private init() {
         let d = UserDefaults.standard
-        if !d.bool(forKey: "cover.reset.dec7") {
-            for k in d.dictionaryRepresentation().keys where k.hasPrefix("cover.own.") || k.hasPrefix("cover.tile.") { d.removeObject(forKey: k) }
-            d.set(true, forKey: "cover.reset.dec7")
+        // Dec 9: per-item choices are no longer saved at all; drop what earlier builds kept
+        if !d.bool(forKey: "cover.reset.dec9") {
+            let old = ["cover.own.", "cover.tile.", "cover.3d.", "cover.vinyl."]
+            for k in d.dictionaryRepresentation().keys where old.contains(where: { k.hasPrefix($0) }) { d.removeObject(forKey: k) }
+            d.set(true, forKey: "cover.reset.dec9")
         }
     }
     enum Mode: String, CaseIterable { case own = "Each item's own", art = "Art", cd = "CD", vinyl = "Vinyl" }
@@ -162,52 +154,22 @@ struct AlbumArt3D: View {
         didSet {
             let d = UserDefaults.standard
             d.set(global.rawValue, forKey: "lib.covers")
-            // the Library's switch is global (owner, Dec 7): every project and album, its card, its page and the player,
-            // drops its own choice and follows it; a page can still pick its own again afterwards
-            for k in d.dictionaryRepresentation().keys where k.hasPrefix("cover.own.") || k.hasPrefix("cover.tile.") { d.removeObject(forKey: k) }
+            // the Library's switch is global (owner, Dec 7): every page drops what it showed this session and follows it
             session = [:]
             tick += 1
         }
     }
-    /// A page's cover key while the page follows global: shown until the app closes, never saved (owner, Dec 8: "individual
-    /// changes within projects should not save unless u hold down the changer button and push disable global").
+    /// The choices made on pages this session.
     @Published private(set) var session: [String: Mode] = [:]
     static func name(_ m: Mode) -> String { m == .art ? "Flat cover" : m.rawValue }
-    /// A choice made on a page (its cover key or its ⋯ Cover row): saved only once the page's global is disabled.
-    func pick(_ id: String, _ m: Mode) {
-        if hasOwn(id) { setOwn(id, m) } else { session[id] = m; tick += 1 }
-    }
-    /// "Disable global": the page keeps what it shows now as its own; turned back on, it follows the Library again.
-    func setGlobalOff(_ id: String, _ off: Bool) {
-        if off { setOwn(id, shown(id)) } else {
-            let d = UserDefaults.standard
-            d.set(false, forKey: "cover.own." + id); d.set(false, forKey: "cover.tile." + id)
-            session[id] = nil; tick += 1
-        }
-    }
+    /// A choice made on a page (the Cover window or its ⋯ Cover row): shown until the app closes, never saved, so every
+    /// item follows the Library's setting and none is left different from the rest (owner, Dec 9).
+    func pick(_ id: String, _ m: Mode) { session[id] = m; tick += 1 }
     @Published private(set) var tick = 0
-    /// This item's own choice: art, CD or vinyl.
-    func own(_ id: String) -> Mode {
-        let d = UserDefaults.standard
-        return !d.bool(forKey: "cover.3d." + id) ? .art : d.bool(forKey: "cover.vinyl." + id) ? .vinyl : .cd
-    }
-    func setOwn(_ id: String, _ m: Mode) {
-        let d = UserDefaults.standard
-        d.set(m == .cd || m == .vinyl, forKey: "cover.3d." + id); d.set(m == .vinyl, forKey: "cover.vinyl." + id)
-        // an item's own choice overrides the Library-wide one (owner: projects could not override it)
-        d.set(true, forKey: "cover.own." + id)
-        tick += 1
-    }
-    /// Whether the item's page has its own choice (made with its cover key); until then it follows the Library.
-    func hasOwn(_ id: String) -> Bool { UserDefaults.standard.bool(forKey: "cover.own." + id) }
-    /// What the item's page shows: its own choice, saved only for that page, or the Library's setting.
-    func shown(_ id: String) -> Mode { hasOwn(id) ? own(id) : session[id] ?? global }
-    /// Whether the item's Library card shows its page's choice: only when its page turns off "Library icon follows the
-    /// Library" (owner, Dec 7). Off by default.
-    func tileOwn(_ id: String) -> Bool { UserDefaults.standard.bool(forKey: "cover.tile." + id) && hasOwn(id) }
-    func setTileOwn(_ id: String, _ on: Bool) { UserDefaults.standard.set(on, forKey: "cover.tile." + id); tick += 1 }
-    /// What the item's Library card shows.
-    func tile(_ id: String) -> Mode { tileOwn(id) ? own(id) : global }
+    /// What the item's page shows: the choice made on it this session, else the Library's setting.
+    func shown(_ id: String) -> Mode { session[id] ?? global }
+    /// What the item's Library card shows: always the Library's setting.
+    func tile(_ id: String) -> Mode { global }
 }
 
 /// The desktop's cover shadow (--art-sh): tucked under the cover, so it shows only as a soft dark pool below it, never as

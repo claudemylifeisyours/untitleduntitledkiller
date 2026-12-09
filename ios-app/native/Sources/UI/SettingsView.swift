@@ -96,8 +96,6 @@ struct MoreSettingsView: View {
                 }
                 .listRowBackground(t.panel2)
             }
-            Section { CoverSwitchSetting() } header: { Text("Covers") }
-                .listRowBackground(t.panel2)
             // owner: "emptying a folder should delete it by default"
             Section { EmptyFolderSetting() } header: { Text("Folders") }
                 .listRowBackground(t.panel2)

@@ -6,15 +6,14 @@ import UIKit
 /// added, whether it is the cover art, and Options (Replace picture…, Export cover, Delete cover); then a strip of every
 /// cover the project has, the cover art marked with a star, and the album's CD and vinyl after them; at the bottom
 /// Upload, Camera and Replace, and Save cover, which makes the cover you are looking at the cover art and closes.
-/// Opened by tapping the cover on an album page (owner). Swipe the big cover, or tap the strip, to go through them.
+/// Opened by tapping the cover on an album page, or its CD key (owner, Dec 9). Swipe the big cover, or tap the strip, to go through them.
 struct CoverSheet: View {
     var ref: AlbumRef
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
     @Environment(\.dismiss) private var dismiss
-    /// The album page's choice for this album (the same keys as AlbumArt3D): the cover, or the case in 3D.
-    @AppStorage private var threeD: Bool
-    @AppStorage private var vinyl: Bool
+    /// What the album page shows: the Library's setting, or what was picked here this session (never saved).
+    @ObservedObject private var prefs = CoverPrefs.shared
     @State private var sel = 0
     @State private var placed = false
     @State private var links: [String: URL] = [:]
@@ -27,12 +26,6 @@ struct CoverSheet: View {
     @State private var camera = false
     @State private var busy: String?
     @State private var error: String?
-
-    init(ref: AlbumRef) {
-        self.ref = ref
-        _threeD = AppStorage(wrappedValue: false, "cover.3d." + ref.id)
-        _vinyl = AppStorage(wrappedValue: false, "cover.vinyl." + ref.id)
-    }
 
     enum Item: Hashable { case cover(String, Double?), store, cd, vinyl }
 
@@ -49,18 +42,19 @@ struct CoverSheet: View {
             L = c.covers.map { Item.cover($0.id, $0.added) }
             if let m = c.cover, !c.covers.contains(where: { $0.id == m }) { L.insert(.cover(m, nil), at: 0) }
         } else if case .owned = ref { L = [.store] }
-        if CaseModels.shared.has(ref, .cd) { L.append(.cd) }
-        if CaseModels.shared.has(ref, .vinyl) { L.append(.vinyl) }
+        // always both: an album with no saved CD or vinyl shows the one made from its cover, as the page does
+        L.append(.cd); L.append(.vinyl)
         return L
     }
     private func isMain(_ it: Item) -> Bool { if case .cover(let id, _) = it { return id == col?.cover }; return false }
     /// What the album page shows now.
     private func isShown(_ it: Item) -> Bool {
+        let m = prefs.shown(ref.id)
         switch it {
-        case .vinyl: return threeD && vinyl
-        case .cd: return threeD && !vinyl
-        case .store: return !threeD
-        case .cover: return !threeD && isMain(it)
+        case .vinyl: return m == .vinyl
+        case .cd: return m == .cd
+        case .store: return m == .art
+        case .cover: return m == .art && isMain(it)
         }
     }
 
@@ -69,7 +63,6 @@ struct CoverSheet: View {
         let cur: Item? = L.isEmpty ? nil : L[min(sel, L.count - 1)]
         VStack(spacing: 0) {
             HStack {
-                Text("Cover").font(.compass(24, .heavy))
                 Spacer()
                 Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 16, weight: .bold)) }
                     .buttonStyle(.key(42)).accessibilityLabel("Close")
@@ -262,13 +255,9 @@ struct CoverSheet: View {
         if case .cover(let id, _) = it, editable, !isMain(it), let c = col {
             Task { await lib.apply(["op": "setCover", "colId": c.id, "coverId": id]) }
         }
-        withAnimation(.spring(duration: 0.35)) {
-            switch it {
-            case .cd: threeD = true; vinyl = false
-            case .vinyl: threeD = true; vinyl = true
-            default: threeD = false
-            }
-        }
+        let m: CoverPrefs.Mode
+        switch it { case .cd: m = .cd; case .vinyl: m = .vinyl; default: m = .art }
+        withAnimation(.spring(duration: 0.35)) { prefs.pick(ref.id, m) }
         dismiss()
     }
     private func replace(_ it: Item) {
@@ -315,7 +304,6 @@ struct CoverSheet: View {
             }
             await lib.apply(ops)
             withAnimation(.spring(duration: 0.35)) {
-                if old == nil { threeD = false }
                 sel = items.firstIndex { if case .cover(let k, _) = $0 { return k == id }; return false } ?? sel
             }
             Haptic.done(.success)
