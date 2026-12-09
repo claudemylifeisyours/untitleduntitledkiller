@@ -49,9 +49,9 @@ struct SettingsView: View {
                 .listRowBackground(t.panel2)
                 // Settings › Look › Buttons (owner, Dec 9, as the approved preview): one row each, with a line saying what it is
                 Section {
-                    KeyLookRow(look: .normal, name: "Normal", note: "Solid keys, lit along the top.")
-                    KeyLookRow(look: .clear, name: "Transparent", note: "Clear keys with a thin ring.")
-                    KeyLookRow(look: .glass, name: "Liquid Glass", note: "Frosted glass with a bright rim.")
+                    KeyLookRow(look: .normal, name: "Flat", note: "One solid colour.")
+                    KeyLookRow(look: .clear, name: "Hollow", note: "A ring only.")
+                    KeyLookRow(look: .glass, name: "Liquid Glass", note: "Clear glass with a thin bright rim.")
                 } header: { Text("Buttons") } footer: { Text("Changes the keys and pills across the app, in every theme and on both page layouts.") }
                 .listRowBackground(t.panel2)
                 // Account: Sign in (the only one), or who is signed in, storage and Sign out (owner, Dec 8: simpler)

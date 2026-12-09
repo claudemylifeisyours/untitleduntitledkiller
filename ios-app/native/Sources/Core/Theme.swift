@@ -41,7 +41,7 @@ struct Theme: Equatable {
     /// panels and the player bar (desktop Movie #0f131a / #eef1f4; Crystal: rgba(18,20,28,.34) / white .42)
     var panel: Color { clear ? (dark ? (deep ? Color(hex: 0x040508, alpha: 0.62) : Color(hex: 0x12141c, alpha: 0.34)) : Color.white.opacity(0.42)) : pick(dk: (0x0f131a, 0xeef1f4), classic: (0x1f2023, 0xf5f5f6), crystal: (0, 0)) }
     /// keys, fields, tiles (desktop Movie #161b24 / #e2e6eb; Crystal: white .08 / .5)
-    var panel2: Color { clear ? Color.white.opacity(dark ? 0.08 : 0.5) : pick(dk: (0x161b24, 0xe2e6eb), classic: (0x232427, 0xf2f3f4), crystal: (0, 0)) }
+    var panel2: Color { clear ? Color.white.opacity(dark ? 0.08 : 0.5) : pick(dk: (0x161b24, 0xe2e6eb), classic: (0x26272a, 0xffffff), crystal: (0, 0)) }
     /// the chosen row (desktop Movie #222a36 / #d6dce3; Crystal: white .16, and in light a dark veil: white on Crystal's
     /// white panels did not show)
     var sel: Color { clear ? (dark ? Color.white.opacity(0.16) : Color(hex: 0x0a0d12, alpha: 0.1)) : pick(dk: (0x222a36, 0xd6dce3), classic: (0x323337, 0xc8c9ce), crystal: (0, 0)) }
@@ -90,12 +90,11 @@ struct Theme: Equatable {
         switch style {
         case .movie: Color(hex: dark ? 0xe4e8ed : 0x3f8fe8)
         case .crystal: dark ? Color(hex: 0xeef3fa) : Color(hex: 0x0a0d12)
-        case .classic: dark ? Color(hex: 0xf4f4f2) : Color(hex: 0x111113)
+        case .classic: dark ? Color(hex: 0xf2f2f4) : Color(hex: 0x1a1b1e)
         }
     }
     /// The main key's face: Movie's silver (or blue gel) gradient, split at the middle like brushed chrome; flat elsewhere.
     var silverStyle: AnyShapeStyle {
-        if style == .classic { return AnyShapeStyle(LinearGradient(colors: dark ? [Color(hex: 0xffffff), Color(hex: 0xd4d5d9)] : [Color(hex: 0x3a3b3f), Color(hex: 0x151618)], startPoint: .top, endPoint: .bottom)) }
         guard chrome else { return AnyShapeStyle(silverFill) }
         let s: [(UInt32, Double)] = dark ? [(0xffffff, 0), (0xe4e8ed, 0.46), (0xc8ced6, 0.54), (0xe9edf1, 1)] : [(0xd7ecff, 0), (0x74b6f7, 0.46), (0x2f83e3, 0.54), (0x5aa6f2, 1)]
         return AnyShapeStyle(LinearGradient(stops: s.map { Gradient.Stop(color: Color(hex: $0.0), location: $0.1) }, startPoint: .top, endPoint: .bottom))
@@ -127,13 +126,11 @@ struct Theme: Equatable {
     /// The chosen segment's label.
     var segInk: Color { style == .classic ? ink : silverInk }
 
-    /// Classic's grey gradients (owner, Dec 9: "gradients leaning toward a darker grey"): the page, a key, a panel.
+    /// Classic's grey gradient page (owner, Dec 9: "gradients leaning toward a darker grey"); its keys and panels are flat.
     var classicGround: LinearGradient {
         let s: [(UInt32, Double)] = dark ? [(0x2a2b2f, 0), (0x1a1b1e, 0.38), (0x0f1012, 1)] : [(0xffffff, 0), (0xeeeff1, 0.4), (0xd9dadd, 1)]
         return LinearGradient(stops: s.map { Gradient.Stop(color: Color(hex: $0.0), location: $0.1) }, startPoint: .top, endPoint: .bottom)
     }
-    var classicKey: LinearGradient { LinearGradient(colors: dark ? [Color(hex: 0x2b2c30), Color(hex: 0x1b1c1f)] : [Color(hex: 0xffffff), Color(hex: 0xe6e7ea)], startPoint: .top, endPoint: .bottom) }
-    var classicPanel: LinearGradient { LinearGradient(colors: dark ? [Color(hex: 0x26272b), Color(hex: 0x18191c)] : [Color(hex: 0xffffff), Color(hex: 0xebecee)], startPoint: .top, endPoint: .bottom) }
 
     private func pick(dk: (UInt32, UInt32), classic: (UInt32, UInt32), crystal: (UInt32, UInt32)) -> Color {
         let p = style == .movie ? dk : style == .classic ? classic : crystal
@@ -375,7 +372,7 @@ extension View {
     /// A surface in this shape. Movie: the desktop's chrome, by `role` (a key without a fill, a panel with one, unless
     /// told). Crystal: clear Liquid Glass tinted with the surface's colour, never frosted; before iOS 26 that colour, with
     /// glass's bright rim. `solidBase`: on a solid panel (menus, sheets, anything over artwork). Classic: keys and islands in
-    /// a grey gradient lit along the top, other fills flat, and a hairline edge. `prominent` is the main action: Movie's silver key, or the solid main colour.
+    /// one flat colour and a hairline edge. `prominent` is the main action: Movie's silver key, or the solid main colour.
     @ViewBuilder func compassSurface<S: Shape>(_ shape: S, theme t: Theme, prominent: Bool = false, fill: Color? = nil, solidBase: Bool = false, role: SurfaceRole? = nil, pressed: Bool = false) -> some View {
         if t.keys != .normal && fill == nil && (role == nil || role == .key) {
             self.modifier(KeyLookSurface(shape: shape, t: t, prominent: prominent, solidBase: solidBase))
@@ -387,21 +384,15 @@ extension View {
         } else if t.glass {
             self.modifier(GlassSurface(shape: shape, t: t, fill: fill ?? t.panel2, solidBase: solidBase))
         } else {
-            // Classic: keys and islands lit from the top (owner, Dec 9); fields and other fills stay flat
-            self.background(shape.fill(classicFace(t, fill: fill, solidBase: solidBase, role: role)))
-                .overlay { if (fill == nil ? role != .field : solidBase) { EdgeLight(shape: shape, top: .white.opacity(t.dark ? 0.1 : 0.9), bottom: .clear) } }
-                .overlay(shape.stroke(t.line, lineWidth: 1))
+            // Classic: flat keys and panels, one solid colour and a hairline edge (owner, Dec 9: no gradients or lit edges on keys)
+            self.background(shape.fill(fill ?? t.panel2)).overlay(shape.stroke(t.line, lineWidth: 1))
         }
-    }
-    private func classicFace(_ t: Theme, fill: Color?, solidBase: Bool, role: SurfaceRole?) -> AnyShapeStyle {
-        guard let f = fill else { return role == .field ? AnyShapeStyle(t.panel2) : AnyShapeStyle(t.classicKey) }
-        return solidBase ? AnyShapeStyle(t.classicPanel) : AnyShapeStyle(f)
     }
 }
 
-/// Settings › Look › Buttons (owner, Dec 9), for keys in every theme. Transparent: no fill, a thin ring (the main key's
-/// ring in the ink); over artwork a faint veil so the icon still reads. Liquid Glass: Apple's frosted glass (the main key
-/// tinted with the theme's main colour); before iOS 26 a frosted material with a bright rim.
+/// Settings › Look › Buttons (owner, Dec 9), for keys in every theme. Hollow: no fill, a ring in the ink; over artwork a
+/// faint veil so the icon still reads. Liquid Glass: Apple's clear glass (the main key frosted and tinted with the theme's
+/// main colour); before iOS 26 a frosted material with a bright rim.
 private struct KeyLookSurface<S: Shape>: ViewModifier {
     var shape: S
     var t: Theme
@@ -411,13 +402,13 @@ private struct KeyLookSurface<S: Shape>: ViewModifier {
         if t.keys == .clear {
             content.contentShape(shape)
                 .background { if solidBase { shape.fill(t.dark ? Color.black.opacity(0.28) : Color.white.opacity(0.35)) } }
-                .overlay(shape.stroke(prominent ? t.ink : t.ink.opacity(0.3), lineWidth: prominent ? 1.6 : 1.3))
+                .overlay(shape.stroke(prominent ? t.ink : t.ink.opacity(0.85), lineWidth: prominent ? 1.6 : 1.4))
         } else { glass(content) }
     }
     @ViewBuilder private func glass(_ content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            content.contentShape(shape).glassEffect(prominent ? Glass.regular.tint(t.silverFill.opacity(0.8)).interactive() : Glass.regular.interactive(), in: shape)
+            content.contentShape(shape).glassEffect(prominent ? Glass.regular.tint(t.silverFill.opacity(0.8)).interactive() : Glass.clear.interactive(), in: shape)
         } else { frosted(content) }
         #else
         frosted(content)
