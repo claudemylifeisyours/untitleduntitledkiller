@@ -23,6 +23,8 @@ struct StorageView: View {
     @State private var ask: Row?
     @State private var askDelete: Row?
     @State private var saving: Set<String> = []       // projects being saved to this iPhone
+    /// Groups the owner has closed (owner, Dec 9: Projects, Local albums and Digital albums each drop down)
+    @State private var shut: Set<String> = []
 
     struct Row: Identifiable {
         var c: Col
@@ -108,11 +110,8 @@ struct StorageView: View {
                     Text(onlyUnsafe ? "Everything on this iPhone is backed up." : "Nothing here.")
                         .font(.compass(16)).foregroundStyle(t.ink3).frame(maxWidth: .infinity).padding(.top, 20)
                 }
-                LazyVStack(spacing: 10) {
-                    ForEach(list) { r in
-                        RowView(r: r, top: top, guest: lib.guest, saving: saving.contains(r.id), remove: { ask = r }, save: { save(r) }, delete: { askDelete = r })
-                    }
-                }
+                group("projects", "Projects", list.filter { !$0.c.isLocalAlbum }, one: "project", many: "projects", top: top)
+                group("local", "Local albums", list.filter { $0.c.isLocalAlbum }, one: "album", many: "albums", top: top)
                 if !onlyUnsafe { owned }
                 cacheRow
             }
@@ -152,12 +151,58 @@ struct StorageView: View {
         }
     }
 
+    /// One group (Projects or Local albums), biggest first, under a header that hides or shows all of it.
+    @ViewBuilder private func group(_ id: String, _ title: String, _ rows: [Row], one: String, many: String, top: Int64) -> some View {
+        if !rows.isEmpty {
+            let size: Int64 = rows.reduce(0) { $0 + max($1.cloudBytes, $1.phoneBytes) }
+            let warn: Int = rows.reduce(0) { $0 + $1.notBacked }
+            groupHead(id, title, (rows.count == 1 ? "1 " + one : "\(rows.count) " + many) + " · " + Self.b(size), warn: warn)
+            if !shut.contains(id) {
+                LazyVStack(spacing: 10) {
+                    ForEach(rows) { r in
+                        RowView(r: r, top: top, guest: lib.guest, saving: saving.contains(r.id), remove: { ask = r }, save: { save(r) }, delete: { askDelete = r })
+                    }
+                }
+            }
+        }
+    }
+    /// A group's header: its name, how many and how big, and the drop-down key. Closed, it still says when songs are
+    /// not backed up.
+    private func groupHead(_ id: String, _ title: String, _ meta: String, warn: Int) -> some View {
+        let open: Bool = !shut.contains(id)
+        return Button {
+            withAnimation(.spring(duration: 0.25)) { if open { shut.insert(id) } else { shut.remove(id) } }
+        } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.compass(17, .bold)).foregroundStyle(t.ink)
+                    Text(meta).font(.compass(13)).foregroundStyle(t.ink3)
+                    if warn > 0 && !open {
+                        Label(warn == 1 ? "1 song not backed up" : "\(warn) songs not backed up", systemImage: "exclamationmark.triangle.fill")
+                            .font(.compass(13, .bold)).foregroundStyle(t.danger)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(t.ink)
+                    .rotationEffect(.degrees(open ? 180 : 0))
+                    .frame(width: 32, height: 32).compassSurface(Circle(), theme: t)
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(t.panel2))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).padding(.top, 6)
+        .accessibilityLabel(title + ", " + meta).accessibilityHint(open ? "Hides this group" : "Shows this group")
+    }
+
     /// Digital albums (bought or added from the Store): their downloads on this iPhone. They are not in your cloud space.
     @ViewBuilder private var owned: some View {
         let list = lib.owned.filter { $0.hold != "removed" }
         if !list.isEmpty {
-            Text("Digital albums").font(.compass(17, .bold)).foregroundStyle(t.ink).padding(.top, 6)
-            LazyVStack(spacing: 10) { ForEach(list) { o in OwnedRow(o: o) { Task { await scanPhone() } } } }
+            groupHead("digital", "Digital albums", list.count == 1 ? "1 album" : "\(list.count) albums", warn: 0)
+            if !shut.contains("digital") {
+                LazyVStack(spacing: 10) { ForEach(list) { o in OwnedRow(o: o) { Task { await scanPhone() } } } }
+            }
         }
     }
     private struct OwnedRow: View {

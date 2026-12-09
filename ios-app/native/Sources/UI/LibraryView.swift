@@ -378,9 +378,9 @@ struct CardFrame<Art: View>: View {
     }
     private var lines: some View {
             VStack(alignment: .leading, spacing: 2) {
-                // where it is, right after the name (owner, Dec 8: back where it was); a long name is cut, never the mark
+                // where it is, right after the name (owner, Dec 8: back where it was); a long name shrinks, never the mark
                 HStack(spacing: 4) {
-                    titleText.font(.compass(15, .heavy)).lineLimit(1).truncationMode(.tail)
+                    titleText.font(.compass(15, .heavy)).lineLimit(1).minimumScaleFactor(0.6) // the whole name, shrunk to fit one line (owner: never "Power Of The Dol…")
                     if badge == .verified { Image(uiImage: VerifiedSealPic.image).accessibilityLabel("Verified") } // white check on the green seal (owner)
                     if downloaded { Image(systemName: "arrow.down.circle.fill").font(.system(size: 14)).foregroundStyle(t.ink).accessibilityLabel("Downloaded") }
                     if onComputerOnly { Image(systemName: "laptopcomputer").font(.system(size: 13, weight: .semibold)).foregroundStyle(t.ink3).accessibilityLabel("On your computer only") }
