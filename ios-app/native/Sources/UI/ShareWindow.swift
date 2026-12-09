@@ -83,8 +83,8 @@ struct ShareLinkSheet: View {
         func dur(_ tr: Track) -> Int { Int((tr.versions.first(where: { $0.id == tr.ver })?.dur ?? tr.dur).rounded()) }
         func item(_ tr: Track, _ d: String? = nil) -> Item { Item(id: tr.id, title: tr.title.isEmpty ? "Untitled" : tr.title, key: tr.fileKey, dur: dur(tr), d: d) }
         switch kind {
-        case .track(let tr0, let c):
-            let tr = lib.track(tr0.id) ?? tr0
+        case .track(let tr0, let c0):
+            let tr = lib.track(tr0.id) ?? tr0, c = c0.flatMap { lib.col($0.id) } ?? c0 // the project as it is now (its cover)
             return Info(kind: "track", id: tr.id, title: tr.title.isEmpty ? "Untitled" : tr.title, artist: tr.artist.isEmpty ? (c?.artists.first ?? "") : tr.artist,
                         cover: c?.cover.map { "art:" + $0 }, items: [item(tr)], album: false, col: c)
         case .project(let c0):
@@ -642,8 +642,12 @@ struct ShareLinkSheet: View {
             apply(m, I, keys: keys)
             // a whole link follows the project: when its songs changed, the link is sent again (as the desktop does)
             if !I.items.contains(where: { need.contains($0.key) }) {
-                let b = body(I, withCover: true)
-                for w in (I.kind == "project" ? wholes : share.map { [$0] } ?? []) where sig(w) != sig(b) {
+                // a new cover sends the link again too (owner, Dec 9: the card in Messages kept the old cover); one not yet
+                // in the cloud is left out, so the link keeps its cover until it is
+                var b = body(I, withCover: true)
+                let waiting: Bool = I.cover.map { need.contains($0) } ?? false
+                if waiting { b.removeValue(forKey: "cover") }
+                for w in (I.kind == "project" ? wholes : share.map { [$0] } ?? []) where sig(w, cover: !waiting) != sig(b, cover: !waiting) {
                     var bb = b; if let m = w["mode"] as? String { bb["mode"] = m }
                     if let s = try? await API.json("/v1/shares", method: "POST", body: bb)["share"] as? [String: Any] { putLocal(s) }
                 }
@@ -664,9 +668,11 @@ struct ShareLinkSheet: View {
             share = wholes.first { ($0["mode"] as? String) == smode }
         } else { share = rj["share"] as? [String: Any] }
     }
-    private func sig(_ x: [String: Any]) -> String {
+    /// What a whole link must match: title, songs and, when `cover`, the cover (the server keeps it as coverKey).
+    private func sig(_ x: [String: Any], cover: Bool) -> String {
         let items = (x["items"] as? [[String: Any]] ?? []).map { "\($0["id"] ?? "")|\($0["title"] ?? "")|\($0["key"] ?? "")" }
-        return "\(x["title"] ?? "")#" + items.joined(separator: ",")
+        let cv: String = cover ? ((x["cover"] as? String) ?? (x["coverKey"] as? String) ?? "") : ""
+        return "\(x["title"] ?? "")#" + items.joined(separator: ",") + "#" + cv
     }
     private func putLocal(_ s: [String: Any], old: String? = nil) {
         let id = s["id"] as? String
