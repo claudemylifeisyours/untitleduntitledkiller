@@ -67,11 +67,18 @@ import UIKit
             } catch {}
         }
 
-        // preview.png
+        // preview.png: the scene is set up here, drawn off the main thread; not while the app is in the background
+        // (a render there comes out blank)
         var hasPreview = false
-        if let s = scene {
+        let active: Bool = UIApplication.shared.applicationState != .background
+        var job: PreviewJob? = nil
+        if active, let s = scene { job = previewStage(s) }
+        if let job {
             let f: URL = dir.appendingPathComponent("preview.png")
-            let png: Data? = autoreleasepool { () -> Data? in ReleaseCD.preview(s) }
+            let render = Task.detached(priority: .userInitiated) { () -> Data? in
+                autoreleasepool { () -> Data? in ReleaseCD.render(job) }
+            }
+            let png: Data? = await render.value
             if let png {
                 do {
                     try png.write(to: f)
@@ -175,10 +182,20 @@ import UIKit
 
     // MARK: preview
 
-    /// The case drawn offscreen at 1600 × 1600 on a clear background: framed and lit as the album page (CaseView)
-    /// frames and lights it, turned a little so it reads as 3D. Its own copy of the model and of each material, so the
-    /// case other screens show is unchanged.
-    nonisolated private static func preview(_ s: SCNScene) -> Data? {
+    /// A stage ready to draw: made on the main thread, then handed to one background task that alone uses it.
+    final class PreviewJob: @unchecked Sendable {
+        let stage: SCNScene
+        let camera: SCNNode
+        init(stage: SCNScene, camera: SCNNode) {
+            self.stage = stage
+            self.camera = camera
+        }
+    }
+
+    /// The case on a clear background, framed and lit as the album page (CaseView) frames and lights it, turned a
+    /// little so it reads as 3D. Its own copy of the model and of each material, so the case other screens show is
+    /// unchanged.
+    private static func previewStage(_ s: SCNScene) -> PreviewJob? {
         let m: SCNNode = s.rootNode.clone()
         m.enumerateHierarchy { (n: SCNNode, _: UnsafeMutablePointer<ObjCBool>) in
             guard let g = n.geometry, let copy = g.copy() as? SCNGeometry else { return }
@@ -240,10 +257,15 @@ import UIKit
         }
         stage.lightingEnvironment.contents = UIColor(white: 0.55, alpha: 1)
         stage.lightingEnvironment.intensity = 0.28
+        return PreviewJob(stage: stage, camera: camera)
+    }
+
+    /// The stage drawn offscreen at 1600 × 1600, as PNG.
+    nonisolated private static func render(_ job: PreviewJob) -> Data? {
         guard let device = MTLCreateSystemDefaultDevice() else { return nil }
         let r = SCNRenderer(device: device, options: nil)
-        r.scene = stage
-        r.pointOfView = camera
+        r.scene = job.stage
+        r.pointOfView = job.camera
         r.autoenablesDefaultLighting = false
         let size = CGSize(width: 1600, height: 1600)
         let img: UIImage = r.snapshot(atTime: 0, with: size, antialiasingMode: .multisampling4X)
