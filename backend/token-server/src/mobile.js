@@ -1010,7 +1010,7 @@ html.wm-page #view { padding: 0 !important; overflow: hidden; }
 nav [data-go="messages"] .wm-badge { position: static; margin-left: auto; box-shadow: none; }
 /* The Stream is off (FEAT.stream): phones get Messages in the bar (Library, Messages, Store) and no Messages button in the top bar; Stream chips are hidden */
 @media (max-width: 899.98px) { html.no-stream nav > [data-go="messages"] { display: flex; } html.no-stream .wm-hb { display: none !important; } html.no-stream nav [data-go="messages"] .wm-badge { position: absolute; top: 7px; left: calc(50% + 6px); margin: 0; } html.no-stream nav [data-go="messages"] { position: relative; } }
-html.no-stream .stm-cb { display: none !important; } @media (max-width: 899.98px) { nav > :is([data-go="messages"], [data-go="settings"], [data-go="cd"]) { display: none; } } /* phones: the bar is Library, The Stream (waterfall) and Store; Messages is a part of The Stream, and the CD Player opens from an album */ /* below the sidebar breakpoint the bottom bar is a 3-column grid (Library, the disc, Store); Messages and Settings live in the header there, not as a wrapped 4th item */
+html.no-stream .stm-cb { display: none !important; } @media (max-width: 899.98px) { nav > :is([data-go="messages"], [data-go="settings"], [data-go="cd"], [data-go="convert"]) { display: none; } } /* phones: the bar is Library, The Stream (waterfall) and Store; Messages is a part of The Stream, and the CD Player opens from an album; Convert is reached from its own address or Settings */ /* below the sidebar breakpoint the bottom bar is a 3-column grid (Library, the disc, Store); Messages and Settings live in the header there, not as a wrapped 4th item */
 /* setup and unlock */
 .wm-setup { max-width: 460px; margin: 8px auto; display: flex; flex-direction: column; gap: 8px; } .wm-setup > svg { color: var(--acc); margin: 10px 0 0; } .wm-setup h2 { margin: 6px 0 0; font-size: 24px; }
 .wm-setup p { margin: 0; color: var(--ink2); line-height: 1.5; font-size: 16.5px; } .wm-setup .btn { height: 52px; font-size: 17px; } .wm-note2 { font-size: 14.5px !important; }
@@ -1245,6 +1245,15 @@ html.wm-page .top { gap: 6px; } html.wm-page .top h1 { flex: 0 1 auto; } .wm-sp 
 .cvw-f { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-size: 15px; }
 .cvw-f b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); } .cvw-f span { color: var(--ink2); white-space: nowrap; } .cvw-f.bad span { color: #ff6a6a; }
 .cvw-f .btn { height: 36px; padding: 0 14px; font-size: 14px; }
+/* Convert page (/convert, compassconverter.com): the converter as its own sidebar page, no sign-in needed (owner 2026-12-09) */
+.cp { max-width: 720px; margin: 0 auto; padding: 4px 2px 40px; } .cp-sub { color: var(--ink2); margin: 2px 0 18px; font-size: 15px; }
+.cp-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; } .cp-opts label { display: block; font-weight: 700; font-size: 14px; color: var(--ink2); } .cp-opts select { margin-top: 6px; width: 100%; height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 700 16px Arial, Helvetica, sans-serif; }
+.cp-drop { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 34px 18px; border-radius: 18px; border: 2px dashed var(--line); background: var(--panel); color: var(--ink2); } .cp-drop.over { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, var(--panel)); color: var(--ink); } .cp-drop b { color: var(--ink); font-size: 18px; } .cp-drop span { font-size: 14px; } .cp-dropic { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: var(--panel2); color: var(--acc); } .cp-drop .btn { margin-top: 6px; }
+.cp-list { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; } .cp-row { padding: 12px 14px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); } .cp-rtop { display: flex; align-items: center; gap: 10px; } .cp-rtop b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); } .cp-sz { color: var(--ink3); font-size: 13px; white-space: nowrap; } .cp-ok { color: var(--acc); font-weight: 800; font-size: 12px; letter-spacing: .06em; } .cp-err { color: #ff6a6a; font-size: 13px; }
+.cp-bar { margin-top: 10px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 14%, transparent); overflow: hidden; } .cp-bar i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .15s; }
+.cp-acts { margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap; } .cp-acts .btn { height: 42px; }
+.cp-foot { margin-top: 18px; } .cp-foot .btn { width: 100%; height: 50px; font-size: 17px; }
+@media (max-width: 560px) { .cp-opts { grid-template-columns: 1fr; } .cp-acts .btn { flex: 1; } }
 /* bh-linkhist: Conversion history in the Convert dialog; a song's source icon (SoundCloud / Untitled) next to its DAW icon */
 .cvh { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); } .cvh-head { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; } .cvh-head b, .cvh-head small { white-space: nowrap; }
 #fdlg .fdlg-box.cvw { max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; } @media (max-width: 899.98px) { #fdlg .fdlg-box.cvw { max-height: calc(100dvh - 12vh - 28px - var(--safe-t, 0px)); } } /* the history makes it taller than a phone: the dialog scrolls */
@@ -1333,7 +1342,9 @@ const STANDALONE = !!(navigator.standalone || (window.matchMedia && matchMedia('
 firebase.initializeApp(Object.assign(${JSON.stringify(cfg)}, STANDALONE && ${JSON.stringify(cfg.selfAuth || '')} ? { authDomain: ${JSON.stringify(cfg.selfAuth || '')} } : {}));
 const auth = firebase.auth(), $ = s => document.querySelector(s), A = $('#audio'), V = $('#view');
 /* pop-out pages: /app?pane=<page> is one sidebar page on its own (inside an in-app panel's frame, or in its own window); see 'pop-out pages' below */
-const PANE = (() => { let k = ''; try { k = new URLSearchParams(location.search).get('pane') || ''; } catch (e) { } return /^(search|library|stream|messages|store|account|settings)$/.test(k) ? k : ''; })(), PANE_FRAME = !!PANE && window.top !== window;
+const PANE = (() => { let k = ''; try { k = new URLSearchParams(location.search).get('pane') || ''; } catch (e) { } return /^(search|library|stream|messages|store|account|settings|convert)$/.test(k) ? k : ''; })(), PANE_FRAME = !!PANE && window.top !== window;
+/* the converter is also its own address: compassconverter.com and /convert open it with no sign-in needed (owner 2026-12-09) */
+const CONVERT_PAGE = (() => { try { return /(^|\\.)compassconverter\\.com$/i.test(location.hostname) || /^\\/convert\\/?$/.test(location.pathname); } catch (e) { return false; } })();
 if (PANE) document.documentElement.classList.add('pane', 'pane-' + PANE); else document.documentElement.classList.remove('pane');
 const goTop = u => { if (PANE_FRAME) { try { window.top.location.href = u; return; } catch (e) { } } location.href = u; }; /* checkout pages can't be framed: a panel sends the whole tab there */
 /* One sound at a time (as on the desktop): whatever starts to play (the main player, a song in Messages, a collaborator's file, any audio or video
@@ -1387,6 +1398,7 @@ function libFirstSet(k) { try { localStorage.setItem('libFirst', k === 'projects
 const chipsHTML = on => '<div class="chips lchips">' + libOrder().map(k => '<button class="chip' + (on && on(k) ? ' on' : '') + '" data-chip="' + k + '" title="Drag onto the other tab to swap them. The first tab opens when the app starts.">' + LIB_CHIPS[k] + '</button>').join('') + '</div>';
 let st = { tab: 'library', chip: libOrder()[0], /* two choices only: Projects or Albums; the first tab opens at launch (owner) */ sort: localStorage.getItem('sort') || 'recent', layout: localStorage.getItem('layout') || 'grid', mine: null, store: null, cloud: null, open: null, proj: null, folder: null, acct: false, q: '' };
 if (PANE) { if (PANE === 'account') st.acct = true; else if (PANE !== 'settings') st.tab = PANE; } /* a popped-out page opens on itself */
+if (CONVERT_PAGE) { st.tab = 'convert'; st.acct = false; } /* the converter's own address opens straight on it */
 let Q = { list: [], i: -1, rel: null, t: null };
 const toast = t => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 220); }, 2400); };
 async function api(path, body) { const u = auth.currentUser; const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { ...(u ? { Authorization: 'Bearer ' + await u.getIdToken() } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || 'Error ' + r.status); e.sealed = !!j.sealed; e.status = r.status; throw e; } return j; }
@@ -1652,7 +1664,7 @@ const APPS = { android: false, iphone: false }; /* which phone apps exist (the w
 (function () { const b = document.getElementById('getapp'); if (!b) return; b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Get desktop app</span>'; b.onclick = getAppSheet; b.hidden = !!window.CMPN; /* inside the native apps there is nothing to get */
   if (!window.CMPN) fetch('/download/available').then(r => r.ok ? r.json() : null).then(j => { if (!j) return; APPS.android = !!j.android; APPS.iphone = !!j.iphone;
     if (APPS.android && /Android/.test(navigator.userAgent || '')) { const sp = b.querySelector('span'); if (sp) sp.textContent = 'Download APK'; b.onclick = () => { location.href = '/download/android'; }; } }).catch(() => {}); })();
-function navItems() { return [['search', I.search.replace('20', '22').replace('20', '22'), 'Search'], ['library', I.lib, 'Library'], ...(FEAT.stream ? [['stream', SI.stream, '<i class="nl-w">The Stream</i><i class="nl-n">Stream</i>']] : [['messages', I.chat || '', 'Messages']]), ['cd', I.mp, ''], ['store', I.store, 'Store'], ...(FEAT.stream ? [['messages', I.chat || '', 'Messages']] : []) /* bh-web-messages */, ['account', I.user, 'You'], ...(document.documentElement.classList.contains('is-phone') ? [] : [['settings', I.gear, 'Settings']])]; } /* computer screens: Settings in the sidebar (owner) */
+function navItems() { return [['search', I.search.replace('20', '22').replace('20', '22'), 'Search'], ['library', I.lib, 'Library'], ...(FEAT.stream ? [['stream', SI.stream, '<i class="nl-w">The Stream</i><i class="nl-n">Stream</i>']] : [['messages', I.chat || '', 'Messages']]), ['cd', I.mp, ''], ['store', I.store, 'Store'], ['convert', I.dl, 'Convert'], ...(FEAT.stream ? [['messages', I.chat || '', 'Messages']] : []) /* bh-web-messages */, ['account', I.user, 'You'], ...(document.documentElement.classList.contains('is-phone') ? [] : [['settings', I.gear, 'Settings']])]; } /* computer screens: Settings in the sidebar (owner) */
 /* the sidebar's order (wide screens, like the desktop's S.navOrder): drag an item up or down the sidebar; right-click › Reset menu. Saved per browser (localStorage navOrder);
    the phone's bottom bar keeps its own order. Popped-out pages keep their place in the order while they are out. */
 const NAVO_KEY = 'navOrder';
@@ -1874,6 +1886,7 @@ function render() { wmPage(false); /* bh-web-messages: leaves the Messages page'
   if (st.tab === 'messages') return wmRender(); /* bh-web-messages */
   if (st.tab === 'store') return renderStore();
   if (st.tab === 'search') return renderSearch();
+  if (st.tab === 'convert') return renderConvert(); /* the converter is its own page and works signed out (owner 2026-12-09) */
   if (!auth.currentUser) { V.innerHTML = header('Music Player') + '<div class="signin"><h1>Compass Music Player</h1><p>Your albums and projects, anywhere.</p><button class="btn" id="si">Sign in with Google</button></div>'; $('#si').onclick = signIn; return; }
   if (!st.mine || !st.cloud) { V.innerHTML = header('Music Player') + '<div class="empty">Loading…</div>'; Promise.all([st.mine ? 0 : loadMine(), st.cloud ? 0 : loadCloud().catch(e => { report('cloud-read', e); st.cloud = { cols: [], tracks: [] }; })]).then(render).catch(e => { V.innerHTML = header('Music Player') + '<div class="empty">' + esc(e.message) + '</div>'; }); return; }
   if (st.lsub === 'collab') return renderCollab(); if (st.lsub === 'undes') { renderUndes(); return udWire(); } if (st.lsub === 'songs') return renderSongsAll(); if (st.lsub === 'phone') return renderPhoneSongs(); /* bh-sendphone */ /* bh-instrumentals: the row under Projects | Albums */
@@ -2142,6 +2155,44 @@ async function cvwRun() { if (CVW.busy) return; const fmt = cvwFmt(), q = cvwQ(f
     catch (e) { if (CVW.stop || e.message === 'cancelled') { x.pct = null; break; } x.err = e.code === 'load' ? 'Didn’t load' : 'Failed'; toast(x.file.name + ': ' + e.message); if (e.code === 'load') break; }
     cvwPaint(); }
   CVW.busy = false; cvwPaint(); toast(CVW.stop ? 'Conversion cancelled' : n ? (CVW.into ? (n === 1 ? 'Converted 1 file. Adding it to ' : 'Converted ' + n + ' files. Adding them to ') + (cvwGet('cvPlace', 'inst') === 'inst' ? 'Instrumentals in ' : '') + CVW.into.c.name : n === 1 ? 'Converted 1 file. It’s in your downloads.' : 'Converted ' + n + ' files. They’re in your downloads.') : 'Nothing was converted'); }
+/* ---------- Convert page (/convert and compassconverter.com): a full converter as its own sidebar page; works signed out.
+   After converting: Download (to this device) or Use in Music Player (downloads it, then signs in if needed and adds it to a project). (owner 2026-12-09) ---------- */
+const CP = { files: [], busy: false, stop: false, pending: null };
+function renderConvert() {
+  const fmt = cvwFmt(), qo = k => CVW_Q[k].map(o => '<option value="' + o[0] + '"' + (o[0] === cvwQ(k) ? ' selected' : '') + '>' + o[1] + '</option>').join(''), pending = CP.files.some(x => !x.out && !x.err);
+  V.innerHTML = header('Convert')
+    + '<div class="cp"><p class="cp-sub">Convert audio or video to any format, right here. Your files are converted on this device and never uploaded.</p>'
+    + '<div class="cp-opts"><label>Format<select id="cp-fmt">' + CVW_FMTS.map(o => '<option value="' + o[0] + '"' + (o[0] === fmt ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label><label>Quality<select id="cp-q">' + qo(fmt) + '</select></label></div>'
+    + '<div class="cp-drop" id="cp-drop"><span class="cp-dropic">' + EI.up + '</span><b>Upload your file</b><span>Drop an audio or video file here, or choose one</span><button class="btn" id="cp-pick">' + EI.plus + ' Choose files</button></div>'
+    + '<div class="cp-list" id="cp-list"></div>'
+    + '<div class="cp-foot"><button class="btn" id="cp-go"' + (pending && !CP.busy ? '' : ' disabled') + '>' + (CP.busy ? 'Converting…' : 'Convert') + '</button></div></div>';
+  cpList();
+  $('#cp-fmt').onchange = e => { cvwSet('cvFmt', e.target.value); const q = $('#cp-q'); if (q) q.innerHTML = qo(e.target.value); };
+  $('#cp-q').onchange = e => cvwSet('cvQ.' + cvwFmt(), e.target.value);
+  $('#cp-pick').onclick = cpPick;
+  $('#cp-go').onclick = cpRun;
+  const d = $('#cp-drop'); if (d) { d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = e => { if (!d.contains(e.relatedTarget)) d.classList.remove('over'); }; d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); cpTake(e.dataTransfer && e.dataTransfer.files); }; }
+  const list = $('#cp-list'); if (list) list.onclick = e => { const dl = e.target.closest('[data-cpdl]'); if (dl) { const x = CP.files[+dl.dataset.cpdl]; if (x && x.out) cvwSave(x.out, x.name); return; } const u = e.target.closest('[data-cpuse]'); if (u) cpUse(+u.dataset.cpuse); }; }
+function cpPick() { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = CVW_ACCEPT; i.onchange = () => cpTake(i.files); i.click(); }
+function cpTake(files) { const add = [...(files || [])]; if (!add.length) return; CP.files = CP.files.filter(x => !x.err).concat(add.map(file => ({ file }))); if (st.tab === 'convert') renderConvert(); }
+function cpList() { const el = $('#cp-list'); if (!el) return; el.innerHTML = CP.files.map((x, i) => '<div class="cp-row" data-cpi="' + i + '"><div class="cp-rtop"><b>' + esc(x.name || x.file.name) + '</b>' + (x.out ? '<span class="cp-ok">' + esc(String(x.ext || '').toUpperCase()) + '</span>' : x.err ? '<span class="cp-err">' + esc(x.err) + '</span>' : '<span class="cp-sz">' + edBytes(x.file.size) + '</span>') + '</div>'
+  + (x.out ? '<div class="cp-acts"><button class="btn ghost" data-cpdl="' + i + '">' + I.dl + ' Download ' + esc(String(x.ext || 'file').toUpperCase()) + '</button><button class="btn" data-cpuse="' + i + '">' + I.mp.replace(/width="\\d+" height="\\d+"/, 'width="18" height="18"') + ' Use in Music Player</button></div>' : CP.busy && !x.err ? '<div class="cp-bar"><i style="width:' + Math.round((x.pct || 0) * 100) + '%"></i></div>' : '') + '</div>').join(''); }
+function cpBar(x) { const el = $('#cp-list'); if (!el) return; const b = el.querySelector('[data-cpi="' + CP.files.indexOf(x) + '"] .cp-bar i'); if (b) b.style.width = Math.round((x.pct || 0) * 100) + '%'; }
+async function cpRun() { if (CP.busy) return; const fmt = cvwFmt(), q = cvwQ(fmt); CP.busy = true; CP.stop = false; renderConvert(); let n = 0;
+  for (const x of CP.files) { if (x.out || x.err || CP.stop) continue; x.pct = 0; cpList();
+    try { const r = await cvwOne(x.file, fmt, q, p => { x.pct = p; cpBar(x); }); x.out = r.blob; x.ext = r.ext; x.name = x.file.name.replace(/[.][^.]+$/, '') + '.' + r.ext; n++; }
+    catch (e) { x.err = edErrText(e); report('convert-page', e); }
+    cpList(); }
+  CP.busy = false; if (st.tab === 'convert') renderConvert(); toast(n ? ('Converted ' + n + (n === 1 ? ' file' : ' files') + '. Choose Download or Use in Music Player.') : 'Nothing was converted'); }
+async function cpUse(i) { const x = CP.files[i]; if (!x || !x.out) return; cvwSave(x.out, x.name); /* always saved to this device first */
+  const file = new File([x.out], x.name, { type: x.out.type || 'audio/mpeg' });
+  if (!auth.currentUser) { toast('Saved to your downloads. Sign in to add it to your music player.'); CP.pending = file; return signIn(); } /* popup sign-in keeps this page open, so the file survives; the auth hook below finishes the add */
+  cpAdd(file); }
+async function cpAdd(file) { try { if (!st.mine) await loadMine(); if (!st.cloud) await loadCloud(); } catch (e) { report('convert-add', e); return toast('Signed in, but your library could not be read. Try again.'); }
+  const cols = ((st.cloud && st.cloud.cols) || []).filter(c => edCanB(c)), rows = [{ label: 'New project for it', icon: EI.plus, run: () => { edNew(); const c = colOf(st.proj); if (c) edAddFiles(c, [file]); toast('New project — adding ' + file.name); } }];
+  cols.forEach(c => rows.push({ label: c.name, icon: I.lib, run: () => { edAddFiles(c, [file]); st.proj = c.id; st.tab = 'library'; st.acct = false; render(); toast('Adding ' + file.name + ' to ' + c.name); } }));
+  sheet('Add ' + file.name + ' to', rows); }
+auth.onAuthStateChanged(u => { if (u && CP.pending) { const f = CP.pending; CP.pending = null; setTimeout(() => cpAdd(f), 300); } }); /* finish Use in Music Player once sign-in completes */
 function settingsSheet() { const sk = themePick(), loc = localStorage.getItem('tone') || (st.prof || {}).tone || 'auto';
   sheet('Settings', [{ head: 'Theme' }, ...(!THEME_DEV ? [{ label: 'Themes are in the desktop app and on your phone. Get the desktop app', icon: I.gear, run: getAppSheet }] : THEMES.filter(t => seasonOk(t[0])).map(([k, l, sw]) => ({ label: l, on: sk === k, disabled: !themeOk(k), icon: themeIc(k), run: () => { seasonKeep(k); localStorage.setItem('skin', k); applyTheme(); render(); } }))),
     { head: 'Playback and cloud' }, { label: 'Playback sync: ' + (hubSyncOn() ? 'On' : 'Off'), icon: DEVI, run: () => { const on = !hubSyncOn(); try { localStorage.setItem('compass.hubSync', on ? '1' : '0'); } catch (e) { } hubResync(); toast(on ? 'Playback sync is on' : 'Playback sync is off'); } }, { label: 'Cloud library settings', icon: I.lib, run: () => auth.currentUser ? csOpen() : signIn() }, { label: 'Get desktop app', icon: I.gear, run: getAppSheet },
