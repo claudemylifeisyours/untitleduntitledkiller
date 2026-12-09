@@ -1,4 +1,5 @@
-// Compass on the phone (/app): the desktop Music Player, laid out for a phone. Listening and downloading only (no uploads, no CD Creator):
+// Compass on the phone (/app): the desktop Music Player, laid out for a phone. Nearly the full desktop feature set; the exceptions are the
+// Advanced Project Manager/Launcher, the CD Creator and the Soundboard (owner 2026-12-09). Create projects and upload/add tracks work here too.
 // Library (digital albums, local albums, projects and folders from your cloud library), Search, the CD Player (viewer), Store and your account.
 // Themes follow the desktop (Crystal, Red Bitch, Green Dickhead, Unnamed Bitch or Classic), light or dark, read from your profile (you can change them here too).
 // Playing (bh-stream): songs play from their MP3 streaming copy (s:<key>) when the desktop has made one (plinks); downloads and
@@ -4066,7 +4067,8 @@ function edAddDisc(c) { const D = c.discs || [], first = D[0] ? D[0].id : edId()
 function edDelete(c) { sheet('Delete ' + c.name + '?', [{ label: ED.web ? 'Delete project' : 'Delete (moves to Recently deleted on your computer)', icon: EI.trash, run: () => { edOp({ op: 'deleteProject', colId: c.id }); if (st.proj === c.id) st.proj = null; render(); toast('Deleted ' + c.name); } }, { label: 'Cancel', icon: I.x, run: () => {} }]); }
 function edNew() { const h = Math.floor(Math.random() * 360), o = edOp({ op: 'newProject', col: { id: edId(), name: 'Untitled project', type: 'album', artists: [], h1: h, h2: (h + 70) % 360, created: Date.now() } });
   st.chip = 'projects'; st.folder = null; st.open = null; st.acct = false; st.tab = 'library'; st.proj = o.col.id; ED.focusTitle = true; render(); V.scrollTop = 0; }
-const edNewBtn = () => auth.currentUser && edWide() ? '<button class="btn pw-new" data-ednew="1">' + EI.plus + ' New project</button>' + fNewBtn() : ''; /* bh-folders: + New folder */
+const edNewBtn = () => !auth.currentUser ? '' : edWide() ? '<button class="btn pw-new" data-ednew="1">' + EI.plus + ' New project</button>' + fNewBtn() : '<button class="ib" data-ednewm="1" aria-label="New project or folder" title="New project or folder">' + EI.plus + '</button>'; /* bh-folders: + New folder; phones: a compact + in the header offers New project or New folder (creating projects on the web player, owner 2026-12-09) */
+function edNewMenu() { sheet('Add to your library', [{ label: 'New project', icon: EI.plus, run: edNew }, { label: 'New folder', icon: I.folder, run: fNew }]); }
 
 /* ---------- Cover window: the project's covers on the left, a big preview, Upload / Camera / Featured, Done ---------- */
 const CV = { c: null, items: [], sel: 0, removed: new Set(), cam: null, hasCam: false, feat: false, busy: false, opt: false };
@@ -4297,7 +4299,7 @@ document.addEventListener('dragover', e => { if (!edDropOk(e)) { if (e.dataTrans
 document.addEventListener('drop', e => { if (!edDropOk(e)) { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files') && edWide() && !e.defaultPrevented) e.preventDefault(); return; } e.preventDefault(); edDropShow(false); const t = e.target.closest && e.target.closest('.pw-list[data-disc]'), c = colOf(st.proj); edAddFiles(c, e.dataTransfer.files, t && t.dataset.disc && (c.discs || []).length > 1 ? t.dataset.disc : undefined); });
 V.addEventListener('focusout', () => { if (!ED.skipped) return; clearTimeout(ED.redrawT); ED.redrawT = setTimeout(() => { const a = document.activeElement; if (ED.skipped && st.proj && !(a && a.tagName === 'INPUT' && V.contains(a))) { ED.skipped = false; renderProject(st.proj); } }, 300); }); /* what changed while you typed shows once you're done */
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#cvm') && !$('#cvm').hidden) cvClose(); });
-document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-ednew]')) edNew(); });
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-ednew]')) edNew(); else if (e.target.closest && e.target.closest('[data-ednewm]')) edNewMenu(); });
 if (WIDE.addEventListener) WIDE.addEventListener('change', () => { if (!WIDE.matches) cvClose(); if (auth.currentUser) render(); });
 
 /* ---------- sign-in and taps ---------- */
