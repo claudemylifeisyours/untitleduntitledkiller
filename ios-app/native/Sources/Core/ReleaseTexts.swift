@@ -183,8 +183,10 @@ import Foundation
     /// The length of the version in use (the desktop's verDur).
     private static func duration(_ t: Track) -> Double {
         let k = t.fileKey
-        if k != t.id, let v = t.versions.first(where: { $0.id == k }) { return v.dur ?? 0 }
-        return t.dur
+        var d: Double = t.dur
+        if k != t.id, let v = t.versions.first(where: { $0.id == k }) { d = v.dur ?? 0 }
+        // one broken length (huge or not a number) counts as 0, so the others still add up
+        return d.isFinite && d >= 0 && d <= 1e7 ? d : 0
     }
 
     /// m:ss (the desktop's fmt).
