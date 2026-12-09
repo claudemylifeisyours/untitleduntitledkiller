@@ -590,17 +590,22 @@ struct MsgThread: Equatable {
 
     func refresh(full: Bool) async {
         guard stage == .ready, !listBusy, let dev = device else { return }
+        // stop() or a sign-out (reset) bumps gen: what comes back after it is not written, so the old account's chats
+        // never return
+        let g = gen
         listBusy = true
-        defer { listBusy = false }
+        defer { listBusy = false } // always: stop() does not clear it
         let d = enc(dev.id), both = full || tick % 4 == 0 || box == .requests
         tick += 1
         var inbox: ChatList?
         do { inbox = try await API.call("/v1/msg/chats?box=inbox&device=\(d)" + (full || since == 0 ? "" : "&since=\(Int64(since))"), as: ChatList.self) }
         catch let e as API.Failure where e.message.localizedCaseInsensitiveContains("Register this device") { try? await registerDevice() }
         catch { }
+        guard g == gen else { return }
         listLoaded = true
         var reqs: ChatList?
         if both { reqs = try? await API.call("/v1/msg/chats?box=requests&device=\(d)", as: ChatList.self) }
+        guard g == gen else { return }
         if let a = inbox {
             if full { chats = a.chats }
             else { for c in a.chats { if let i = chats.firstIndex(where: { $0.id == c.id }) { chats[i] = c } else { chats.append(c) } } }
@@ -613,15 +618,18 @@ struct MsgThread: Equatable {
         let all = chats + requests
         for c in all {
             if let l = c.last { await openMessage(l, chat: c) }
+            guard g == gen else { return }
             person(other(c)?.handle)
             if c.kind == "group" { for m in (c.members ?? []).prefix(60) { person(m.handle) } }
         }
         // a group's name is inside an encrypted message: the newest 'meta' message
         for c in all where (c.kind == "group" || (c.kind == "channel" && c.isPublic != true)) && names[c.id] == nil && !metaTried.contains(c.id) {
             metaTried.insert(c.id)
-            if let r = try? await API.call("/v1/msg/chats/\(c.id)/messages?device=\(d)&kind=meta", as: MsgList.self), let m = r.messages.first { await openMessage(m, chat: c) }
+            if let r = try? await API.call("/v1/msg/chats/\(c.id)/messages?device=\(d)&kind=meta", as: MsgList.self), let m = r.messages.first, g == gen { await openMessage(m, chat: c) }
+            guard g == gen else { return }
         }
-        if full { if let s = try? await API.json("/v1/msg/settings") { fwdNobody = (s["fwd"] as? String) == "nobody" } }
+        if full { if let s = try? await API.json("/v1/msg/settings"), g == gen { fwdNobody = (s["fwd"] as? String) == "nobody" } }
+        guard g == gen else { return }
         if let o = open {
             if let c = chat(o) { if !thread(o).loaded || c.ver > thread(o).ver { await load(o) } }
             else if full { open = nil }
@@ -652,6 +660,7 @@ struct MsgThread: Equatable {
 
     func load(_ chatId: String, older: Bool = false) async {
         guard let dev = device, !loading.contains(chatId) else { return }
+        let g = gen // as in refresh: nothing is written after stop() or a sign-out
         loading.insert(chatId)
         defer { loading.remove(chatId) }
         var th = thread(chatId)
@@ -661,12 +670,14 @@ struct MsgThread: Equatable {
         let r: MsgList
         do { r = try await API.call("/v1/msg/chats/\(chatId)/messages?device=\(enc(dev.id))&\(q)", as: MsgList.self) }
         catch {
-            if !th.loaded { th.error = FeedAPI.message(error, fallback: "This conversation could not be loaded. Please try again."); threads[chatId] = th }
+            if g == gen, !th.loaded { th.error = FeedAPI.message(error, fallback: "This conversation could not be loaded. Please try again."); threads[chatId] = th }
             return
         }
+        guard g == gen else { return }
         let c = chat(chatId)
         for m in r.messages {
             await openMessage(m, chat: c)
+            guard g == gen else { return }
             if let i = th.list.firstIndex(where: { $0.id == m.id }) { th.list[i] = m } else { th.list.append(m) }
         }
         if let h = r.hidden, !h.isEmpty { let s = Set(h); th.list.removeAll { s.contains($0.id) } }
