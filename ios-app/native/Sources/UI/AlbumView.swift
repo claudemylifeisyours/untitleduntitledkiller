@@ -234,8 +234,9 @@ struct AlbumView: View {
                 .sheet(isPresented: $messaging) { SendInMessagesSheet(text: o.title + " · " + o.artist + "\n" + u.absoluteString, what: o.title).compassSheet() }
             }
             if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified) {
-                Button { sharing = c } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
+                Button { ShareHold.tap { sharing = c } } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .bold)).offset(y: -1) }
                     .buttonStyle(.roundOnArt(48)).accessibilityLabel("Share")
+                    .shareHold(track: nil, col: c)
             }
         }
         .frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 18).disabled(rows.isEmpty)
@@ -449,6 +450,7 @@ struct AlbumView: View {
                   dragging: $listDragging,
                   onShare: lib.guest ? nil : { i in shareSong = part[i].track },
                   canShare: { i in part[i].track != nil },
+                  shareTrack: { i in part[i].track },
                   lit: lit,
                   onDropAway: away,
                   onHold: hold)

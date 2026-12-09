@@ -449,11 +449,12 @@ struct MiniPlayer: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.9))) }
                 }
             .background(GeometryReader { g in Color.clear.onAppear { waveFrame = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in waveFrame = f } })
-            Button { if shareTrack != nil { sharing = true } } label: {
+            Button { if shareTrack != nil { ShareHold.tap { sharing = true } } } label: {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .semibold)).frame(width: 40, height: 44)
             }
             .buttonStyle(.plain).foregroundStyle(shareTrack != nil ? t.ink : t.ink3).disabled(shareTrack == nil)
             .accessibilityLabel("Share")
+            .shareHold(track: shareTrack, col: nil)
         }
         .padding(.leading, 8).padding(.trailing, 10).padding(.vertical, 8)
         .background(IslandBlur())

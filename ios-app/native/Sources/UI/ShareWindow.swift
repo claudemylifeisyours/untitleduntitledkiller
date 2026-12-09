@@ -859,3 +859,84 @@ enum ShareMemo {
     static func read(_ k: String) -> [String: Any]? { (try? Data(contentsOf: file(k))).flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] } }
     static func write(_ k: String, _ m: [String: Any]) { if let d = try? JSONSerialization.data(withJSONObject: m) { try? d.write(to: file(k), options: .atomic) } }
 }
+
+/// Hold to export (owner, Dec 9): a long press on a Share key, outside the share window. A song: its audio file, made
+/// as Export makes it, straight to iOS's share window. A project: the release zip (hook below). A tap still opens the
+/// share window: the key's action goes through `ShareHold.tap`, which lets the tap that ends a hold go.
+enum ShareHold {
+    /// A hold just fired: the tap that ends it does not open the share window too.
+    @MainActor static var swallow = false
+    /// A Share key's tap: opens the share window unless the press was a hold.
+    @MainActor static func tap(_ open: () -> Void) {
+        if swallow { swallow = false; return }
+        open()
+    }
+    /// A project's hold. The release zip waits on its contents being confirmed (owner, Dec 9).
+    @MainActor static func project(_ c: Col) {
+        Uploads.shared.say("The release zip is coming soon.")
+    }
+}
+
+extension View {
+    /// Hold to export on a Share key (see ShareHold). `pressing` tells the caller a press began (true) or ended.
+    func shareHold(track: Track?, col: Col?, pressing: ((Bool) -> Void)? = nil) -> some View {
+        modifier(ShareHoldKey(track: track, col: col, pressing: pressing))
+    }
+}
+
+private struct ShareHoldKey: ViewModifier {
+    var track: Track?
+    var col: Col?
+    var pressing: ((Bool) -> Void)?
+    @GestureState private var down = false
+    @State private var making = false
+    @State private var file: URL?
+    @Environment(\.theme) private var t
+
+    func body(content: Content) -> some View {
+        content
+            .overlay { if making { ring } }
+            .simultaneousGesture(hold)
+            .onChange(of: down) { _, d in
+                if d { ShareHold.swallow = false }
+                pressing?(d)
+            }
+            .sheet(item: $file) { u in ShareSheet(items: [u]) }
+    }
+
+    private var hold: some Gesture {
+        LongPressGesture(minimumDuration: 0.5)
+            .updating($down) { v, s, _ in s = v }
+            .onEnded { _ in fire() }
+    }
+
+    /// A ring turning round the key while the file is made.
+    private var ring: some View {
+        TimelineView(.animation) { ctx in arc(ctx.date) }
+            .padding(-3).allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private func arc(_ d: Date) -> some View {
+        let turn: Double = d.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360
+        return Circle().trim(from: 0, to: 0.3)
+            .stroke(t.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            .rotationEffect(.degrees(turn))
+    }
+
+    private func fire() {
+        if let tr = track {
+            guard !making else { return }
+            ShareHold.swallow = true
+            Haptic.hold()
+            making = true
+            Task { @MainActor in
+                let u = await FileExport.song(tr)
+                making = false
+                if let u { file = u } else { Uploads.shared.say("\(tr.title.isEmpty ? "Untitled" : tr.title) could not be exported. Download it to this iPhone to export it offline.") }
+            }
+        } else if let c = col {
+            ShareHold.swallow = true
+            Haptic.hold()
+            ShareHold.project(c)
+        }
+    }
+}
