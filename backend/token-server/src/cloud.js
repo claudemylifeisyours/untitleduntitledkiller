@@ -315,7 +315,7 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
       bytes: a.bytes, limit: limitOf(a), seats: seatsOf(a), cut: cutOf(a), founder: !!a.founder,
       apm: { enabled: apmEnabled(a), quotaGb: apmGb, quotaBytes: apmGb * GB },
       tracks: { cap, maxMb: CLOUD_TRACK_MAX_MB, compress: compressOn(a) },
-      sub: a.sub_id ? { id: a.sub_id, source: a.sub_source || 'stripe', status: a.sub_status || 'active', until: a.plan_until || null } : null,
+      sub: a.sub_id ? { id: a.sub_id, source: a.sub_source || 'stripe', status: a.sub_status || 'active', until: a.plan_until || null } : (a.sub_source ? { id: null, source: a.sub_source, status: a.sub_status || 'active', until: a.plan_until || null } : null),
       trialEnds: a.plan === 'trial' && trialRuns(env) ? a.trial_start + TRIAL_MS : null, planUntil: a.plan_until || null, canUpload: canUpload(a, env), libraryAt: a.library_at };
     if (isTester(a)) { base.tester = true; base.testerApproved = apmOk(a); base.apm = { enabled: apmEnabled(a), quotaGb: TESTER_APM_GB, quotaBytes: TESTER_APM_BYTES, status: apmOk(a) ? 'active' : 'pending' }; base.tracks = { unlimited: true, maxMb: CLOUD_TRACK_MAX_MB, compress: compressOn(a) }; }
     return base; };

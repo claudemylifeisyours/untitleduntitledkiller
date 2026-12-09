@@ -25,6 +25,7 @@ import { removalsRoute, holdsOf } from './removals.js'; // hide / remove digital
 import { versionsRoute, servedVersions, versionFor, hasVersions, dropSong } from './versions.js'; // song versions (041, src/versions.js)
 import { partnerRoute, ownsRelease } from './partner.js'; // Partners: publish without artist verification, edit your own releases, vinyl (src/partner.js)
 import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, hasPro, enforced, drawerUsage, removeOnce, giveBack, isTester, apmOk, testerMode, TESTER_APM_GB } from './cloud.js';
+import { PLANS, planLimitBytes, planKeyOf, apmGbOf, trackCapOf, cutOf, seatsOf, CLOUD_TRACK_MAX_MB } from './cloud.js'; // six-plan model: the admin plan editor + plan-orders ledger read it
 import { mobilePage } from './mobile.js';
 import * as APPICON from './appicon.js';
 import { cloudRoute } from './cloud.js';
@@ -363,7 +364,8 @@ async function route(req, env, ctx) {
       const uid = decodeURIComponent(am[1]); if (!uidOk(uid)) return fail(400, 'That account ID looks wrong');
       const toks = (await env.DB.prepare('SELECT t.id, t.release, t.no, t.origin, t.minted, t.redeemed, r.title, r.artist, r.size FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ? ORDER BY t.minted').bind(uid).all()).results;
       const c = await env.DB.prepare('SELECT * FROM cloud_users WHERE uid = ?').bind(uid).first();
-      return json({ uid, tokens: toks, cloud: c ? { plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c, env), note: c.plan_note || '', libraryAt: c.library_at, tier: tierOf(c), drawerSync: drawerSync(c, env), pro: hasPro(c), tester: !!c.tester, apmOk: !!c.apm_ok, apmGb: TESTER_APM_GB } : null, enforced: enforced(env), drawer: env.FILES ? await drawerList(env, uid) : { bytes: 0, files: 0, list: [] } });
+      return json({ uid, tokens: toks, cloud: c ? { plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c, env), note: c.plan_note || '', libraryAt: c.library_at, tier: tierOf(c), drawerSync: drawerSync(c, env), pro: hasPro(c), tester: !!c.tester, apmOk: !!c.apm_ok, apmGb: TESTER_APM_GB,
+        planKey: planKeyOf(c), planLabel: (PLANS[planKeyOf(c)] || {}).label || c.plan, planYear: !!c.plan_year, apmPoolGb: apmGbOf(c), trackCap: trackCapOf(c), trackMaxMb: CLOUD_TRACK_MAX_MB, cut: cutOf(c), seats: seatsOf(c), founder: !!c.founder, sub: c.sub_id ? { id: c.sub_id, source: c.sub_source || 'stripe', status: c.sub_status || 'active' } : (c.sub_source ? { id: null, source: c.sub_source, status: c.sub_status || 'active' } : null), stripeCustomer: c.stripe_customer || null } : null, enforced: enforced(env), drawer: env.FILES ? await drawerList(env, uid) : { bytes: 0, files: 0, list: [] } });
     } }
     if (p === '/v1/admin/accounts' && m === 'GET') { // every account with a cloud record: plan, space used, last library save (the release site adds names and emails from Firestore)
       const rows = (await env.DB.prepare('SELECT uid, plan, bytes, limit_bytes, trial_start, plan_until, library_at FROM cloud_users ORDER BY COALESCE(library_at, trial_start) DESC LIMIT 5000').all()).results;
@@ -417,6 +419,18 @@ async function route(req, env, ctx) {
     if (p === '/v1/admin/plan' && m === 'POST') {
       if (!uidOk(body.uid)) return fail(400, 'That account ID looks wrong');
       const uid = String(body.uid), plan = String(body.plan || ''), now = Date.now(); await cloudAccount(env, uid);
+      /* Six-plan model (pool: 'v2'): the new editor sets a plan key from PLANS plus its two pools (track cap is implied by the
+         plan, APM GB overridable). Admin-granted, so no Stripe sub id; sub_source 'admin'. Legacy GB plans keep the path below. */
+      if (body.pool === 'v2') {
+        if (!PLANS[plan]) return fail(400, 'Pick one of the six plans');
+        const def = PLANS[plan], year = !!body.year;
+        const apmGb = body.apmGb == null || body.apmGb === '' ? null : +body.apmGb; if (apmGb != null && !(apmGb >= 0 && apmGb <= 100000)) return fail(400, 'APM GB is out of range');
+        const until = body.until == null || body.until === '' ? null : +body.until; if (until != null && !(until > now)) return fail(400, 'The end date has to be in the future');
+        const limit = planLimitBytes(plan, def.apm ? (apmGb || def.apmGb) : undefined);
+        await env.DB.prepare("UPDATE cloud_users SET plan = ?, limit_bytes = ?, plan_until = ?, apm_gb = ?, plan_year = ?, sub_source = 'admin', sub_status = 'active', sub_id = NULL, plan_note = ? WHERE uid = ?")
+          .bind(plan, limit, until, def.apm ? apmGb : null, year ? 1 : 0, String(body.note || '').slice(0, 120), uid).run();
+        return json({ ok: true, plan, apmGb: def.apm ? (apmGb || def.apmGb) : 0, trackCap: year && def.trackCapYear ? def.trackCapYear : def.trackCap });
+      }
       if (plan === 'trial') await env.DB.prepare("UPDATE cloud_users SET plan = 'trial', trial_start = ?, limit_bytes = NULL, plan_until = NULL, plan_note = ? WHERE uid = ?").bind(now, String(body.note || '').slice(0, 120), uid).run();
       else {
         if (!/^[a-z0-9-]{2,30}$/.test(plan)) return fail(400, 'Pick a plan');
@@ -425,6 +439,27 @@ async function route(req, env, ctx) {
         await env.DB.prepare('UPDATE cloud_users SET plan = ?, limit_bytes = ?, plan_until = ?, plan_note = ? WHERE uid = ?').bind(plan, Math.round(gb * 1024 ** 3), until, String(body.note || '').slice(0, 120), uid).run();
       }
       return json({ ok: true });
+    }
+    /* Plan + app sales ledger (migration 049): the owner reads what sold, with tax kept apart from the price paid, and exports a
+       month by billing state for back-tax (GM, Dec 9). Filters: month=YYYY-MM, state=XX, kind=plan|app. .csv streams a download. */
+    if (p === '/v1/admin/plan-orders' || p === '/v1/admin/plan-orders.csv') {
+      if (m !== 'GET') return fail(405, 'Not allowed');
+      const mo = (url.searchParams.get('month') || '').trim(), state = (url.searchParams.get('state') || '').trim().toUpperCase().slice(0, 8), kind = (url.searchParams.get('kind') || '').trim();
+      const where = [], binds = [];
+      if (/^\d{4}-\d{2}$/.test(mo)) { const y = +mo.slice(0, 4), mm = +mo.slice(5, 7); if (mm >= 1 && mm <= 12) { where.push('created_at >= ? AND created_at < ?'); binds.push(Date.UTC(y, mm - 1, 1), Date.UTC(y, mm, 1)); } }
+      if (state) { where.push('state = ?'); binds.push(state); }
+      if (kind === 'plan' || kind === 'app') { where.push('kind = ?'); binds.push(kind); }
+      const isCsv = p.endsWith('.csv'), lim = isCsv ? 50000 : Math.min(2000, Math.max(1, +url.searchParams.get('limit') || 500));
+      const rows = (await env.DB.prepare('SELECT * FROM plan_orders' + (where.length ? ' WHERE ' + where.join(' AND ') : '') + ' ORDER BY created_at DESC LIMIT ' + lim).bind(...binds).all()).results || [];
+      if (!isCsv) {
+        const tot = rows.reduce((a, r) => { a.gross += r.price_cents || 0; a.tax += r.tax_cents || 0; return a; }, { gross: 0, tax: 0 });
+        return json({ orders: rows, shown: rows.length, totals: { grossCents: tot.gross, taxCents: tot.tax } });
+      }
+      const esc = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      const head = ['date', 'order_id', 'kind', 'plan', 'interval', 'source', 'price_usd', 'tax_usd', 'currency', 'country', 'state', 'postal', 'stripe_session', 'stripe_sub', 'apple_txn', 'livemode', 'uid', 'note'];
+      const lines = [head.join(',')];
+      for (const r of rows) lines.push([new Date(r.created_at).toISOString(), r.id, r.kind, r.plan, r.interval, r.source, ((r.price_cents || 0) / 100).toFixed(2), ((r.tax_cents || 0) / 100).toFixed(2), r.currency, r.country, r.state, r.postal, r.stripe_session, r.stripe_sub, r.apple_txn, r.livemode, r.uid, r.note].map(esc).join(','));
+      return new Response(lines.join('\n'), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="plan-orders' + (mo ? '-' + mo : '') + (state ? '-' + state : '') + '.csv"' } });
     }
     { const km = p.match(/^\/v1\/admin\/cdkit\/([^/]+)(?:\/([a-zA-Z]{2,12}))?$/); if (km) {
       const id = decodeURIComponent(km[1]), rel = await env.DB.prepare('SELECT cdkit FROM releases WHERE id = ?').bind(id).first(); if (!rel) return fail(404, 'No such release');

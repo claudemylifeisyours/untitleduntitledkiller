@@ -85,7 +85,7 @@ const caller = mf => async (path, { as, body, method, headers } = {}) => { const
   ok('billing on: config on, Artist Pro buyable (has a Stripe lookup key), Label not (none yet)', cfg.on === true && cfg.plans.find(p => p.key === 'artist_pro').buyable === true && cfg.plans.find(p => p.key === 'label').buyable === false && cfg.app.buyable === true);
 
   // --- checkout: a subscription ---
-  const buyer = 'buy_1'; await cloudOf(buyer); sent.length = 0;
+  const buyer = 'buyer1'; await cloudOf(buyer); sent.length = 0;
   { const r = await call('/v1/billing/checkout', { as: buyer + ':b@example.com', body: { plan: 'artist_pro', interval: 'month' } });
     const priceReq = sent.find(s => s.method === 'GET' && s.path.startsWith('prices')), coReq = sent.find(s => s.path === 'checkout/sessions');
     const f = new URLSearchParams(coReq ? coReq.body : '');
@@ -96,7 +96,7 @@ const caller = mf => async (path, { as, body, method, headers } = {}) => { const
   // --- the webhook applies the plan immediately ---
   const end = Math.floor((Date.now() + 30 * 864e5) / 1000);
   sess['cs_plan1'] = { id: 'cs_plan1', object: 'checkout.session', status: 'complete', mode: 'subscription', payment_status: 'paid',
-    client_reference_id: buyer, customer: 'cus_buy1', subscription: { id: 'sub_buy1', current_period_end: end },
+    client_reference_id: buyer, customer: 'cusbuy1', subscription: { id: 'subbuy1', current_period_end: end },
     amount_subtotal: 799, amount_total: 799, total_details: { amount_tax: 0 }, currency: 'usd',
     customer_details: { address: { country: 'US', state: 'CA', postal_code: '90001' } },
     metadata: { kind: 'plan', uid: buyer, plan: 'artist_pro', interval: 'month' } };
@@ -104,22 +104,22 @@ const caller = mf => async (path, { as, body, method, headers } = {}) => { const
   ok('webhook: an unsigned event is refused (shared signature check)', (await hook({ type: 'checkout.session.completed', data: { object: { id: 'cs_plan1', metadata: { kind: 'plan' } } } }, null)).s === 400);
   { const r = await hook({ type: 'checkout.session.completed', created: Math.floor(Date.now() / 1000), data: { object: { id: 'cs_plan1', metadata: { kind: 'plan' } } } });
     const c = await cloudOf(buyer), o = await orders(buyer);
-    ok('webhook: a paid plan checkout is applied at once — Artist Pro, 300 GB APM, sub active', r.s === 200 && c.planKey === 'artist_pro' && c.apm.quotaGb === 300 && c.sub && c.sub.id === 'sub_buy1' && c.sub.status === 'active' && c.planUntil === end * 1000);
-    ok('webhook: one plan_orders row, tax recorded separately from the price paid, billing state kept', o.length === 1 && o[0].kind === 'plan' && o[0].price_cents === 799 && o[0].tax_cents === 0 && o[0].state === 'CA' && o[0].stripe_sub === 'sub_buy1'); }
+    ok('webhook: a paid plan checkout is applied at once — Artist Pro, 300 GB APM, sub active', r.s === 200 && c.planKey === 'artist_pro' && c.apm.quotaGb === 300 && c.sub && c.sub.id === 'subbuy1' && c.sub.status === 'active' && c.planUntil === end * 1000);
+    ok('webhook: one plan_orders row, tax recorded separately from the price paid, billing state kept', o.length === 1 && o[0].kind === 'plan' && o[0].price_cents === 799 && o[0].tax_cents === 0 && o[0].state === 'CA' && o[0].stripe_sub === 'subbuy1'); }
   { await hook({ type: 'checkout.session.completed', created: Math.floor(Date.now() / 1000), data: { object: { id: 'cs_plan1', metadata: { kind: 'plan' } } } });
     ok('webhook: replaying the same session changes nothing (idempotent on the session id)', (await orders(buyer)).length === 1); }
 
   // --- /sync applies the same way without the webhook ---
-  const syncer = 'sync_1'; await cloudOf(syncer);
-  sess['cs_sync1'] = { ...sess['cs_plan1'], id: 'cs_sync1', client_reference_id: syncer, subscription: { id: 'sub_sync1', current_period_end: end }, metadata: { kind: 'plan', uid: syncer, plan: 'producer_pro', interval: 'year' } };
+  const syncer = 'syncr1'; await cloudOf(syncer);
+  sess['cs_sync1'] = { ...sess['cs_plan1'], id: 'cs_sync1', client_reference_id: syncer, subscription: { id: 'subsync1', current_period_end: end }, metadata: { kind: 'plan', uid: syncer, plan: 'producer_pro', interval: 'year' } };
   { const r = await call('/v1/billing/sync', { as: syncer + ':s@example.com', body: { session: 'cs_sync1' } }), c = await cloudOf(syncer);
     ok('sync: a just-finished checkout is applied immediately on return', r.s === 200 && r.j.plan === 'producer_pro' && c.planKey === 'producer_pro' && c.apm.quotaGb === 600); }
   ok('sync: a checkout belonging to another account is refused', (await call('/v1/billing/sync', { as: 'intruder:i@example.com', body: { session: 'cs_sync1' } })).s === 403);
 
   // --- the $9.99 app: pro + 2 free Artist Pro months ---
-  const app = 'app_1'; await cloudOf(app);
+  const app = 'appbuy'; await cloudOf(app);
   sess['cs_app1'] = { id: 'cs_app1', object: 'checkout.session', mode: 'payment', payment_status: 'paid', status: 'complete',
-    client_reference_id: app, customer: 'cus_app1', payment_intent: 'pi_app1', amount_subtotal: 999, amount_total: 999, total_details: { amount_tax: 0 }, currency: 'usd',
+    client_reference_id: app, customer: 'cusapp1', payment_intent: 'pi_app1', amount_subtotal: 999, amount_total: 999, total_details: { amount_tax: 0 }, currency: 'usd',
     customer_details: { address: { country: 'US', state: 'NY', postal_code: '10001' } }, metadata: { kind: 'app', uid: app, store: 'web' } };
   { const r = await hook({ type: 'checkout.session.completed', created: Math.floor(Date.now() / 1000), data: { object: { id: 'cs_app1', metadata: { kind: 'app' } } } });
     const c = await cloudOf(app), o = await orders(app);
@@ -128,18 +128,34 @@ const caller = mf => async (path, { as, body, method, headers } = {}) => { const
 
   // --- renewal and cancel ---
   const end2 = Math.floor((Date.now() + 60 * 864e5) / 1000);
-  { const r = await hook({ type: 'invoice.payment_succeeded', created: Math.floor(Date.now() / 1000), data: { object: { id: 'in_1', subscription: 'sub_buy1', subtotal: 799, amount_paid: 799, currency: 'usd', lines: { data: [{ period: { end: end2 } }] } } } });
+  { const r = await hook({ type: 'invoice.payment_succeeded', created: Math.floor(Date.now() / 1000), data: { object: { id: 'in_1', subscription: 'subbuy1', subtotal: 799, amount_paid: 799, currency: 'usd', lines: { data: [{ period: { end: end2 } }] } } } });
     const c = await cloudOf(buyer), o = await orders(buyer);
     ok('webhook: a renewal pushes the end date out and books a renewal order', r.s === 200 && c.planUntil === end2 * 1000 && o.some(x => x.interval === 'renewal' && x.note === 'renewal')); }
-  { const r = await hook({ type: 'customer.subscription.deleted', created: Math.floor(Date.now() / 1000), data: { object: { id: 'sub_buy1', status: 'canceled', current_period_end: end2 } } });
+  { const r = await hook({ type: 'customer.subscription.deleted', created: Math.floor(Date.now() / 1000), data: { object: { id: 'subbuy1', status: 'canceled', current_period_end: end2 } } });
     const c = await cloudOf(buyer);
     ok('webhook: a cancel marks the sub canceled but keeps access to the paid-through date', r.s === 200 && c.sub.status === 'canceled' && c.planUntil === end2 * 1000); }
-  { const r = await hook({ type: 'invoice.payment_failed', created: Math.floor(Date.now() / 1000), data: { object: { id: 'in_2', subscription: 'sub_sync1' } } });
+  { const r = await hook({ type: 'invoice.payment_failed', created: Math.floor(Date.now() / 1000), data: { object: { id: 'in_2', subscription: 'subsync1' } } });
     const c = await cloudOf(syncer);
     ok('webhook: a failed payment flips the sub to past_due', r.s === 200 && c.sub.status === 'past_due'); }
 
   // --- an album sale event still falls through to charts.js (plansWebhook returns null) ---
   ok('webhook: a checkout with no plan/app kind is NOT claimed by plansWebhook (album sales still work)', (await hook({ type: 'checkout.session.completed', created: Math.floor(Date.now() / 1000), data: { object: { id: 'cs_album', mode: 'payment', payment_status: 'paid', metadata: {} } } })).s === 200);
+
+  /* ---- admin panel: the six-plan editor (pool v2) + the plan_orders ledger + CSV ---- */
+  const AD = { as: 'adm1:admin@example.com' };
+  ok('admin: only an admin may set a plan or read the ledger', (await call('/v1/admin/plan', { as: 'nope:x@example.com', body: { uid: buyer, pool: 'v2', plan: 'label' } })).s === 403 && (await call('/v1/admin/plan-orders', { as: 'nope:x@example.com' })).s === 403);
+  { const grantee = 'grant1'; await cloudOf(grantee);
+    const r = await call('/v1/admin/plan', { ...AD, body: { uid: grantee, pool: 'v2', plan: 'producer_pro', apmGb: 800 } }), c = await cloudOf(grantee);
+    ok('admin: pool v2 sets a six-plan plan + APM GB, applied at once (no Stripe sub)', r.s === 200 && c.planKey === 'producer_pro' && c.apm.quotaGb === 800 && c.sub && c.sub.source === 'admin'); }
+  ok('admin: pool v2 rejects a non-plan key', (await call('/v1/admin/plan', { ...AD, body: { uid: buyer, pool: 'v2', plan: 'gold' } })).s === 400);
+  ok('admin: the legacy GB editor is untouched (no pool flag)', (await call('/v1/admin/plan', { ...AD, body: { uid: buyer, plan: 'artist', gb: 500 } })).s === 200);
+
+  { const j = (await call('/v1/admin/plan-orders', AD)).j;
+    ok('admin: plan-orders lists the plan, app and renewal rows with price/tax totals', j.orders.length >= 3 && j.totals.grossCents >= 799 + 999 + 799 && j.totals.taxCents === 0 && j.orders.every(o => 'tax_cents' in o)); }
+  ok('admin: kind=app filters to app sales only', (await call('/v1/admin/plan-orders?kind=app', AD)).j.orders.every(o => o.kind === 'app'));
+  ok('admin: state=CA filters by billing state', (await call('/v1/admin/plan-orders?state=CA', AD)).j.orders.every(o => o.state === 'CA'));
+  { const r = await mf.dispatchFetch('http://x/v1/admin/plan-orders.csv?kind=app', { headers: { authorization: 'Bearer dev:' + AD.as } }), body = await r.text();
+    ok('admin: CSV export is a text/csv download with a header row and the app sale', r.status === 200 && /text\/csv/.test(r.headers.get('content-type') || '') && /attachment; filename=/.test(r.headers.get('content-disposition') || '') && body.split('\n')[0].startsWith('date,order_id,kind') && /,app,/.test(body)); }
 
   await mf.dispose(); }
 

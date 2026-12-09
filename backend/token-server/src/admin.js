@@ -294,6 +294,10 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
       ${sec('ac-plan', 'Plan and cloud space', '<div class="row3"><label>Plan<select id="a-plan"><option value="trial">Free trial (5 GB, 1 week, starts over)</option><option value="listener">Listener (100 GB)</option><option value="artist">Artist (500 GB)</option><option value="producer">Producer (1 TB)</option><option value="collective">Collective (3 TB)</option><option value="label">Label (10 TB)</option><option value="supporter">Supporter (500 GB, always; Artist level)</option><option value="custom">Custom (Artist level)</option></select></label><label class="side">Storage (GB)<input id="a-gb" type="number" min="1" step="1"></label><label class="side">Ends (empty = never)<input id="a-until" type="date"></label></div>'
         + '<label class="mt">Note<input id="a-note" placeholder="early supporter"></label><div class="inline mt"><button class="primary sm" id="a-plan-save">Save plan</button><span class="faint small" id="a-plan-now"></span></div><div class="msg" id="a-pmsg"></div>'
         + '<label class="inline mt"><input type="checkbox" id="a-pro"> Music Player Pro (bought or subscribed): removes the sync restrictions. The cloud space of the plan still applies.</label><div class="msg" id="a-promsg"></div>', { flat: true })}
+      ${sec('ac-plan2', 'Subscription plan (six-plan model)', '<div class="faint small" id="a-ent">—</div>'
+        + '<div class="row3 mt"><label>Plan<select id="a2-plan"><option value="free">Free</option><option value="standard">Standard</option><option value="artist_pro">Artist Pro</option><option value="producer_pro">Producer Pro</option><option value="collective_pro">Collective Pro</option><option value="label">Label</option></select></label><label class="side">APM GB ' + tip('Empty uses the plan default (Artist Pro 250, web 300). Only APM plans use this.') + '<input id="a2-gb" type="number" min="0" step="1"></label><label class="side">Ends (empty = never)<input id="a2-until" type="date"></label></div>'
+        + '<label class="inline mt"><input type="checkbox" id="a2-year"> Billed yearly (Standard yearly caps at 7,000 tracks)</label>'
+        + '<div class="inline mt"><button class="primary sm" id="a2-save">Set plan</button><span class="faint small" id="a2-now"></span></div><div class="msg" id="a2-msg"></div>', { flat: true })}
       ${sec('ac-drawer', 'Content Drawer in the cloud', '<div class="faint small" id="a-dr-rule"></div><div class="faint small" id="a-dr-sum"></div><div id="a-dr-list"></div><div class="msg" id="a-dr-msg"></div>', { flat: true })}
       ${sec('ac-sends', 'Send to phone', '<p class="hint" style="margin-top:0">Songs this person sent from the app to their phone, waiting to be downloaded. They are kept 7 days, then deleted. Nothing here counts against cloud storage.</p><div id="a-sends" class="faint small">Looking…</div><div class="inline mt"><button class="sm" id="a-sends-clear">Clear pending sends</button><span class="msg" id="a-sends-msg" role="status"></span></div>')}
       ${sec('ac-name', 'Username', '<div class="inline"><input id="a-name" placeholder="new username" autocomplete="off" aria-label="New username"><button class="sm" id="a-rename">Change username</button></div><div class="msg" id="a-nmsg"></div>', { flat: true })}</section></section>
@@ -387,7 +391,11 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
   ${sec('sl-pay', 'Checkout', '<div class="note" id="paystate" style="margin:0"></div>')}
   <section class="card" id="sales"><div class="inline"><select id="sl-rel" aria-label="Album"></select><select id="sl-week" aria-label="Tracking week"></select><button class="sm" id="sl-load">Show</button><button class="primary sm" id="sl-report">Weekly report (CSV)</button></div>
     <div class="totals" id="sl-totals"></div><div class="hint" id="sl-ex"></div>
-    <div class="acc-tbl" style="margin-top:8px"><table class="t stack"><thead><tr><th>Bought (US Eastern)</th><th>Album</th><th>Price</th><th>Billing</th><th>Opened</th><th>Status</th></tr></thead><tbody id="sl-rows"></tbody></table></div><div class="msg" id="sl-msg"></div></section></section>
+    <div class="acc-tbl" style="margin-top:8px"><table class="t stack"><thead><tr><th>Bought (US Eastern)</th><th>Album</th><th>Price</th><th>Billing</th><th>Opened</th><th>Status</th></tr></thead><tbody id="sl-rows"></tbody></table></div><div class="msg" id="sl-msg"></div></section>
+  <section class="card" id="plan-orders"><div class="card-h"><h2>Subscriptions &amp; app sales ${tip('The $9.99 app and the plan subscriptions. Tax is kept apart from the price paid (grants read the price, never the total). Filter by month and billing state, then Export CSV for back-tax by state.')}</h2><span class="faint small" id="plo-sum"></span></div>
+    <div class="inline"><input id="plo-month" type="month" aria-label="Month"><input id="plo-state" maxlength="8" placeholder="State e.g. CA" aria-label="Billing state" style="width:120px"><select id="plo-kind" aria-label="Kind"><option value="">Plans and app</option><option value="plan">Subscriptions</option><option value="app">App ($9.99)</option></select><button class="sm" id="plo-load">Show</button><button class="primary sm" id="plo-csv">Export CSV</button></div>
+    <div class="totals" id="plo-totals"></div>
+    <div class="acc-tbl" style="margin-top:8px"><table class="t stack"><thead><tr><th>Date</th><th>Kind</th><th>Plan</th><th>Interval</th><th>Price</th><th>Tax</th><th>Billing</th><th>Order</th></tr></thead><tbody id="plo-rows"></tbody></table></div><div class="msg" id="plo-msg"></div></section></section>
 <!-- ======== Logs ======== -->
 <section class="page" data-page="logs" hidden>${head('Logs', 'Errors the apps report, newest first. Tap a detail to see all of it.')}
   <section class="card"><div class="inline"><select id="lg-app" aria-label="App"><option value="">Every app</option></select><input type="search" id="lg-q" placeholder="Search what, details or account ID" autocomplete="off" aria-label="Search logs"><button class="primary sm" id="lg-go">Search</button></div><div class="msg" id="lg-msg"></div>
@@ -699,6 +707,19 @@ $('#sl-report').onclick = async () => { const b = $('#sl-report'); if (!salesWee
     const r = await fetch('/v1/admin/sales/report?' + q, { headers: { Authorization: 'Bearer ' + t } }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The report could not be made');
     const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'compass-sales-week-' + wk + '.csv'; a.click();
     msg('#sl-msg', 'Report for the week starting ' + wk + ': ' + r.headers.get('x-units') + ' counted, ' + r.headers.get('x-excluded') + ' left out (listed at the end of the file).', true); } catch (e) { msg('#sl-msg', e.message); } b.disabled = false; };
+/* Subscriptions + the $9.99 app: the plan_orders ledger (migration 049). Tax shown apart from the price paid; CSV export by month and state. */
+let poLoaded = false; const usdc = c => '$' + ((c || 0) / 100).toFixed(2);
+function ploQuery() { const q = new URLSearchParams(); const mo = $('#plo-month').value, st = $('#plo-state').value.trim().toUpperCase(), k = $('#plo-kind').value; if (mo) q.set('month', mo); if (st) q.set('state', st); if (k) q.set('kind', k); return q; }
+async function loadPlanOrders() { poLoaded = true; msg('#plo-msg', 'Loading…', true);
+  try { const j = await api('/v1/admin/plan-orders?' + ploQuery());
+    $('#plo-totals').innerHTML = '<div><b>' + j.shown + '</b><span>orders</span></div><div><b>' + usdc(j.totals.grossCents) + '</b><span>price paid</span></div><div><b>' + usdc(j.totals.taxCents) + '</b><span>tax</span></div>';
+    $('#plo-sum').textContent = j.shown + ' order' + (j.shown === 1 ? '' : 's') + ' · ' + usdc(j.totals.grossCents) + ' + ' + usdc(j.totals.taxCents) + ' tax';
+    $('#plo-rows').innerHTML = j.orders.length ? j.orders.map(o => '<tr><td class="nw il nl faint" data-l="Date">' + esc(day(o.created_at)) + (o.livemode ? '' : ' <span class="badge">Test</span>') + '</td><td class="il" data-l="Kind">' + (o.kind === 'app' ? 'App' : 'Plan') + '</td><td class="nl" data-l="Plan">' + esc(o.plan || '') + '</td><td class="il" data-l="Interval">' + esc(o.interval || '') + '</td><td class="il nl" data-l="Price">' + usdc(o.price_cents) + '</td><td class="il" data-l="Tax">' + usdc(o.tax_cents) + '</td><td class="il" data-l="Billing">' + esc([o.country, o.state, o.postal].filter(Boolean).join(' ')) + '</td><td class="il faint small" data-l="Order">' + esc(o.source || 'stripe') + (o.note ? ' · ' + esc(o.note) : '') + '</td></tr>').join('') : '<tr><td colspan="8" class="faint">No subscription or app sales yet.</td></tr>';
+    msg('#plo-msg', ''); } catch (e) { msg('#plo-msg', e.message); } }
+$('#plo-load').onclick = loadPlanOrders; $('#plo-kind').onchange = loadPlanOrders;
+$('#plo-csv').onclick = async () => { const b = $('#plo-csv'); b.disabled = true;
+  try { const t = await auth.currentUser.getIdToken(), r = await fetch('/v1/admin/plan-orders.csv?' + ploQuery(), { headers: { Authorization: 'Bearer ' + t } }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The export could not be made');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'plan-orders.csv'; a.click(); msg('#plo-msg', 'Exported.', true); } catch (e) { msg('#plo-msg', e.message); } b.disabled = false; };
 async function refreshCur() { await load(); cur = rels.find(r => r.id === cur.id); files(); }
 $('#s-save').onclick = async () => { try { await api('/v1/admin/front', { method: 'POST', body: JSON.stringify({ featured: $('#s-feat').value, pageTitle: $('#s-ptitle').value.trim(), pageSub: $('#s-psub').value.trim(), kicker: $('#s-kicker').value.trim(), title: $('#s-title').value.trim(), sub: $('#s-sub').value.trim(), button: $('#s-btn').value.trim(), shade: +$('#s-shade').value, ink: $('#s-ink').value, align: $('#s-align').value }) }); msg('#smsg2', 'Saved. The app shows it within a minute.', true); } catch (e) { msg('#smsg2', e.message); } };
 async function upload(list, paths) { list = [...list]; paths = paths || list.map(f => f.webkitRelativePath || f.name);
@@ -853,7 +874,7 @@ async function findAcct(q) {
     const mine = new Set(A.tokens.map(t => t.release)); $('#a-rel').innerHTML = rels.filter(r => !mine.has(r.id)).map(r => '<option value="' + r.id + '">' + esc(r.title) + ' · ' + esc(r.artist) + (r.size ? ' (' + Math.max(0, r.size - r.minted) + ' left)' : '') + '</option>').join('') || '<option value="">They have every release</option>';
     const C = A.cloud; $('#a-plan-now').textContent = C ? (C.plan === 'trial' ? 'Free trial' : C.plan[0].toUpperCase() + C.plan.slice(1)) + ' · ' + gb(C.bytes) + ' of ' + gb(C.limit) + ' used · ' + (C.until ? (C.until > Date.now() ? 'ends ' : 'ended ') + day(C.until) : 'never ends') + (C.note ? ' · ' + C.note : '') : 'Cloud library not in use.';
     drawerPaint(A.drawer, A.enforced); $('#a-pro').checked = !!(C && C.pro);
-    $('#a-plan').value = !C || C.plan === 'trial' ? 'trial' : [...$('#a-plan').options].some(o => o.value === C.plan) ? C.plan : 'custom'; planForm(C); $('#a-note').value = C ? C.note : ''; accSums(); sendsLoad(uid);
+    $('#a-plan').value = !C || C.plan === 'trial' ? 'trial' : [...$('#a-plan').options].some(o => o.value === C.plan) ? C.plan : 'custom'; planForm(C); $('#a-note').value = C ? C.note : ''; plan2Form(C); accSums(); sendsLoad(uid);
   } catch (e) { $('#a-view').hidden = true; acct = null; msg('#amsg', e.message); }
 }
 const sz = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : n < 1024 ** 3 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1024 ** 3).toFixed(2) + ' GB';
@@ -878,6 +899,18 @@ async function sendsLoad(uid) { const box = $('#a-sends'); box.textContent = 'Lo
 $('#a-sends-clear').onclick = async () => { if (!acct || !confirm('Clear everything waiting to be downloaded for this account? Their phone will not get these songs.')) return;
   try { const r = await api('/v1/admin/sends/clear', { method: 'POST', body: JSON.stringify({ uid: acct.uid }) }); msg('#a-sends-msg', 'Cleared ' + r.cleared + ' song' + (r.cleared === 1 ? '' : 's'), true); sendsLoad(acct.uid); } catch (e) { msg('#a-sends-msg', e.message); } };
 $('#a-plan').onchange = () => planForm(acct && acct.A.cloud);
+/* the six-plan editor: show the live entitlement and fill the form from it */
+function plan2Form(C) { const key = C && C.planKey ? C.planKey : 'free';
+  $('#a2-plan').value = [...$('#a2-plan').options].some(o => o.value === key) ? key : 'free';
+  $('#a2-gb').value = C && C.apmPoolGb ? C.apmPoolGb : ''; $('#a2-year').checked = !!(C && C.planYear);
+  $('#a2-until').value = C && C.until && C.planKey !== 'free' ? new Date(C.until).toISOString().slice(0, 10) : '';
+  const parts = []; if (C) { parts.push((C.planLabel || key) + (C.planYear ? ' (yearly)' : ''));
+    if (C.apmPoolGb) parts.push('APM ' + C.apmPoolGb + ' GB'); parts.push('tracks ' + (C.trackCap ? C.trackCap.toLocaleString() : 0) + ' × ' + (C.trackMaxMb || 25) + ' MB');
+    parts.push('cut ' + C.cut + '%'); if (C.seats > 1) parts.push(C.seats + ' seats'); if (C.founder) parts.push('founder');
+    if (C.sub) parts.push('sub ' + (C.sub.source || 'stripe') + ' · ' + (C.sub.status || 'active')); }
+  $('#a-ent').textContent = parts.length ? parts.join(' · ') : 'No cloud account yet.'; }
+$('#a2-save').onclick = async () => { const k = $('#a2-plan').value, u = $('#a2-until').value, g = $('#a2-gb').value;
+  try { await api('/v1/admin/plan', { method: 'POST', body: JSON.stringify({ uid: acct.uid, pool: 'v2', plan: k, apmGb: g === '' ? null : +g, year: $('#a2-year').checked, until: k !== 'free' && u ? new Date(u + 'T23:59:59').getTime() : null, note: $('#a-note').value }) }); msg('#a2-msg', 'Plan set', true); findAcct(acct.uid); } catch (e) { msg('#a2-msg', e.message); } };
 const findNew = () => { ['#a-nmsg', '#a-tmsg', '#a-pmsg'].forEach(i => msg(i, '')); findAcct($('#a-q').value); };
 /* every account: Firestore profiles (name, username, email) joined with cloud records from the server, newest first; click one to open it */
 let allAccts = [];
@@ -959,7 +992,7 @@ function sfTemplate() {
 
 /* ---------- pages that only need loading when shown ---------- */
 SHOW.store = () => requestAnimationFrame(sfPaint);
-SHOW.sales = () => { if (!salesWeeks) loadSales(); };
+SHOW.sales = () => { if (!salesWeeks) loadSales(); if (!poLoaded) loadPlanOrders(); };
 SHOW.accounts = () => {};
 
 /* ---------- Testers: the Tester plan and APM approval ---------- */
