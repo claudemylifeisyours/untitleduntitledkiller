@@ -126,7 +126,7 @@ import UIKit
         // 3b. the song details and the cover written into a copy of each song (the file itself is never changed), as on
         // the computer: WAV, MP3 and FLAC by their first bytes; other kinds, and a file that cannot be read, go as they are
         let tagShare: Double = 0.15
-        let art: AudioTagArt? = coverArt(c, wants, got)
+        let art: AudioTagArt? = await coverArt(c, wants, got)
         let year = String((c.targetDate ?? "").prefix(4))
         let room: Bool = roomToTag(got, trackWant)
         if room {
@@ -293,14 +293,20 @@ import UIKit
         return Got(file: f, data: nil, ext: extFor(f, w))
     }
 
-    /// The cover in use as the desktop embeds it (coverArt): about 1000 px square JPEG; nil when there is none.
-    private static func coverArt(_ c: Col, _ wants: [Want], _ got: [Got?]) -> AudioTagArt? {
+    /// The cover in use as the desktop embeds it (coverArt): about 1000 px square JPEG, read and made off the main
+    /// thread; nil when there is none.
+    private static func coverArt(_ c: Col, _ wants: [Want], _ got: [Got?]) async -> AudioTagArt? {
         guard let m = c.cover, !m.isEmpty, let w = wants.first, w.key == "art:" + m, got.count == wants.count else { return nil }
         guard let g = got[0] else { return nil }
-        var raw: Data? = g.data
-        if raw == nil, let f = g.file { raw = try? Data(contentsOf: f) }
-        guard let d = raw, let img = UIImage(data: d) else { return nil }
-        return AudioTagArt.square(img, 1000)
+        let data: Data? = g.data
+        let file: URL? = g.file
+        let job = Task.detached(priority: .userInitiated) { () -> AudioTagArt? in
+            var raw: Data? = data
+            if raw == nil, let f = file { raw = try? Data(contentsOf: f) }
+            guard let d = raw, let img = UIImage(data: d) else { return nil }
+            return AudioTagArt.square(img, 1000)
+        }
+        return await job.value
     }
 
     /// Whether there is room for a tagged copy of every song as well as the zip; if not, the songs go untagged.
