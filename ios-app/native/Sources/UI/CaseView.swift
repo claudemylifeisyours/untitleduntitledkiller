@@ -264,6 +264,9 @@ struct CaseView: UIViewRepresentable {
     /// The CD Player: where the disc is on screen (its middle and its radius, in points), or nil while it is in its case,
     /// so the waveform drawn over the view follows the disc as it slides out (owner, Dec 8).
     var onDisc: (((CGPoint, CGFloat)?) -> Void)? = nil
+    /// The CD Player: how far a finger has turned the disc (radians, forward is clockwise on screen), or nil when no
+    /// finger is on it. While turned, the disc follows the finger exactly, as the waveform's needle does (owner, Dec 9).
+    var turnAngle: Double? = nil
 
     func makeUIView(context: Context) -> SCNView {
         let v = SizedSCNView(frame: .zero)
@@ -301,6 +304,7 @@ struct CaseView: UIViewRepresentable {
         context.coordinator.fit(v.bounds.size)
         context.coordinator.turn(turning)
         context.coordinator.record(in: recordIn, animated: true)
+        context.coordinator.turnDisc(turnAngle)
         context.coordinator.spinRecord(recordSpin && !recordIn)
         context.coordinator.onSolo = onSolo
         if onDisc != nil { context.coordinator.onDisc = onDisc }
@@ -535,8 +539,23 @@ struct CaseView: UIViewRepresentable {
         }
         private var recAxis = SCNVector3(0, 0, 1)
         private var recSpinning = false
+        /// A finger turns the disc (the CD Player): its own spin stops and the disc goes round with the finger, by the
+        /// same angle as the waveform's needle; when the finger lifts, the spin starts again.
+        private var turnedBy: Double? = nil
+        func turnDisc(_ a: Double?) {
+            guard let r = recNode else { turnedBy = nil; return }
+            guard let a else {
+                if turnedBy != nil { turnedBy = nil; recSpinning = false } // spinRecord starts the spin again
+                return
+            }
+            if turnedBy == nil { turnedBy = 0; r.removeAction(forKey: "turn") }
+            let d: Double = a - (turnedBy ?? 0)
+            turnedBy = a
+            if d != 0 { r.runAction(.rotate(by: CGFloat(-d), around: recAxis, duration: 0)) } // the spin's own sense: clockwise is negative
+        }
         /// The record turns on its own while its album plays (owner: "make it spin").
         func spinRecord(_ on: Bool) {
+            if turnedBy != nil { return } // a finger holds it
             guard let r = recNode, on != recSpinning else { return }
             recSpinning = on
             r.removeAction(forKey: "turn")

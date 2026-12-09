@@ -2,8 +2,9 @@ import SwiftUI
 import SceneKit
 
 /// The CD Player (owner, Dec 8): the album playing as its real 3D CD case. Stopped, the disc rests in the case; playing,
-/// it slides out and spins, and the song's waveform runs round the side of the disc that pokes out, top to bottom: drag
-/// along it to scrub. Disc only (the ••• key, or hold the case) shows the disc alone with the same one-sided waveform.
+/// it slides out and spins. Turn the disc with a finger to scrub: the song's waveform shows round the side that pokes out,
+/// top to bottom, only while it is turned (owner, Dec 9), and the disc goes round exactly as far as the needle moves.
+/// Disc only (the ••• key, or hold the case) shows the disc alone, turned the same way.
 /// CD only for now: no vinyl on this page (owner, Dec 8: testing more versions is tedious).
 struct CDPlayerView: View {
     var close: () -> Void
@@ -22,6 +23,12 @@ struct CDPlayerView: View {
     @State private var scene: SCNScene?
     @State private var disc: (c: CGPoint, r: CGFloat)?
     @State private var scrub: Double?
+    /// A finger turning the disc: where it started (its angle round the disc, and the song's place then).
+    @State private var turnFrom: (a: Double, f: Double)?
+    /// How far the disc has been turned, the same angle the needle moved (nil: no finger on it).
+    @State private var turnAngle: Double?
+    /// The waveform shows only while the disc is turned, and a moment after (owner, Dec 9: "only pop up when u turn the disc").
+    @State private var waveShown = false
     /// The bars round the disc, made again only when the waveform or the song changes (not on every frame).
     @State private var discBars: [Float] = []
     private var item: QueueItem? { p.current }
@@ -108,20 +115,20 @@ struct CDPlayerView: View {
                 }
                 if let scene {
                     CaseView(scene: scene, recordIn: !shownPlaying, recordSpin: shownPlaying, solo: discOnly,
-                             onSolo: { on in discOnly = on }, onDisc: { d in disc = d.map { (c: $0.0, r: $0.1) } })
+                             onSolo: { on in discOnly = on }, onDisc: { d in disc = d.map { (c: $0.0, r: $0.1) } }, turnAngle: turnAngle)
                         // room on the right for the waveform round the disc
                         .padding(.trailing, 44)
                 }
                 if let d = disc {
-                    CDDiscWave(bars: discBars, scrub: scrub, centre: d.c, radius: d.r, ink: t.ink, accent: t.accent)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-                    // only the band round the disc's open side scrubs; the rest of the case still turns under a finger
-                    Color.clear.contentShape(DiscWave.Band(centre: d.c, radius: d.r))
+                    if waveShown {
+                        CDDiscWave(bars: discBars, scrub: scrub, centre: d.c, radius: d.r, ink: t.ink, accent: t.accent)
+                            .allowsHitTesting(false)
+                            .transition(.opacity)
+                    }
+                    // the disc and the band round its open side turn it; the rest of the case still turns under a finger
+                    Color.clear.contentShape(DiscWave.Grip(centre: d.c, radius: d.r))
                         // a drag, not a tap: a tap or a page scroll starting here never seeks
-                        .gesture(DragGesture(minimumDistance: 6).onChanged { v in drag(v.location, d) }.onEnded { _ in
-                            if let s = scrub { p.seek(s) }; scrub = nil
-                        })
+                        .gesture(DragGesture(minimumDistance: 6).onChanged { v in drag(v.location, d) }.onEnded { _ in endTurn() })
                         .accessibilityElement().accessibilityLabel("Song position")
                         .accessibilityAdjustableAction { a in p.seek(min(p.duration, max(0, p.time + (a == .increment ? 10 : -10)))) }
                 }
@@ -132,13 +139,34 @@ struct CDPlayerView: View {
         .aspectRatio(1.05, contentMode: .fit)
     }
 
+    /// Turning the disc: it goes round with the finger, and the needle moves by the same angle (the waveform's arc is the
+    /// whole song), so the disc and the needle keep the same pace.
     private func drag(_ at: CGPoint, _ d: (c: CGPoint, r: CGFloat)) {
         guard p.duration > 0 else { return }
-        let a = Double(atan2(at.y - d.c.y, at.x - d.c.x))
-        let f = min(1, max(0, (a - DiscWave.a0) / (DiscWave.a1 - DiscWave.a0)))
-        let s = f * p.duration
+        let a: Double = Double(atan2(at.y - d.c.y, at.x - d.c.x))
+        let span: Double = DiscWave.a1 - DiscWave.a0
+        if turnFrom == nil {
+            let now: Double = p.playing ? p.liveTime : p.time
+            turnFrom = (a: a, f: min(1, max(0, now / p.duration)))
+            withAnimation(.easeOut(duration: 0.2)) { waveShown = true }
+        }
+        guard let from = turnFrom else { return }
+        // the shortest way round from where the finger started, so crossing the left side does not jump a whole turn
+        var moved: Double = a - from.a
+        if moved > .pi { moved -= 2 * .pi } else if moved < -.pi { moved += 2 * .pi }
+        let f: Double = min(1, max(0, from.f + moved / span))
+        let s: Double = f * p.duration
         if scrub == nil { Haptic.hold() } else if let o = scrub, Int(o / 5) != Int(s / 5) { Haptic.tick() } // a tick every 5 s
         scrub = s
+        turnAngle = (f - from.f) * span // the needle's angle: the disc turns exactly as far
+    }
+    private func endTurn() {
+        if let s = scrub { p.seek(s) }
+        scrub = nil; turnFrom = nil; turnAngle = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            if turnFrom == nil { withAnimation(.easeOut(duration: 0.35)) { waveShown = false } }
+        }
     }
 
     private var keys: some View {
@@ -350,13 +378,24 @@ struct DiscWave: View {
             ctx.fill(knob, with: .color(accent)); ctx.stroke(knob, with: .color(.white), lineWidth: 2)
         }
     }
+    /// Where a finger turns the disc: the disc itself and the ring round its open side (they meet at the disc's edge).
+    struct Grip: Shape {
+        var centre: CGPoint
+        var radius: CGFloat
+        func path(in r: CGRect) -> Path {
+            var p = Band(centre: centre, radius: radius, inner: radius).path(in: r)
+            p.addEllipse(in: CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2))
+            return p
+        }
+    }
     /// Where a finger scrubs: the ring round the disc's open side, a little wider than the bars.
     struct Band: Shape {
         var centre: CGPoint
         var radius: CGFloat
+        var inner: CGFloat? = nil
         func path(in _: CGRect) -> Path {
             var p = Path()
-            let r0 = max(0, radius - 14), r1 = radius + 60
+            let r0: CGFloat = inner ?? max(0, radius - 14), r1: CGFloat = radius + 60
             p.addArc(center: centre, radius: r1, startAngle: .radians(DiscWave.a0 - 0.1), endAngle: .radians(DiscWave.a1 + 0.1), clockwise: false)
             p.addArc(center: centre, radius: r0, startAngle: .radians(DiscWave.a1 + 0.1), endAngle: .radians(DiscWave.a0 - 0.1), clockwise: true)
             p.closeSubpath()
