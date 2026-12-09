@@ -16,6 +16,9 @@ struct QueueItem: Identifiable, Equatable {
     var release: String?       // a digital album
     var file: String?          // the file in that album
     var explicit = false
+    /// The song file's own extension, from the library ("mp3", "wav"): a cloud file is stored under a bare key, and one
+    /// stored as application/octet-stream did not play at all (owner, Dec 9: Sugar Honey Iced Tea)
+    var ext: String? = nil
     /// What its waveform is kept under: the file's version, so a new version of the song gets its own (nil: the id).
     /// Before `resolve`, so a trailing closure still fills `resolve`.
     var peakKey: String? = nil
@@ -414,7 +417,7 @@ struct QueueItem: Identifiable, Equatable {
         for it in items.prefix(first) where warmed[it.id] == nil {
             Task {
                 guard let url = try? await it.resolve() else { return }
-                let a = Self.asset(url)
+                let a = Self.asset(url, ext: it.ext)
                 _ = try? await a.load(.isPlayable)
                 self.warmed[it.id] = (url, a, Date())
             }
@@ -459,7 +462,7 @@ struct QueueItem: Identifiable, Equatable {
         preTask = Task {
             guard let url = try? await it.resolve(), !Task.isCancelled, self.upcoming == i, self.queue.indices.contains(i), self.queue[i].id == id,
                   let cur = self.av.currentItem else { return }
-            let item = AVPlayerItem(asset: Self.asset(url)); item.preferredForwardBufferDuration = 10 // the next song: enough for gapless, not a rival to the stream
+            let item = AVPlayerItem(asset: Self.asset(url, ext: it.ext)); item.preferredForwardBufferDuration = 10 // the next song: enough for gapless, not a rival to the stream
             self.av.insert(item, after: cur)
             self.pre = (i, id, item); self.av.actionAtItemEnd = .advance
         }
@@ -503,7 +506,7 @@ struct QueueItem: Identifiable, Equatable {
                 // an active playback session is what puts the song on the lock screen and in the Dynamic Island (owner)
                 try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
                 activateSession()
-                let pi = AVPlayerItem(asset: w?.asset ?? Self.asset(url)); pi.preferredForwardBufferDuration = 30 // a longer reserve ahead, so a slow moment in the stream does not stall
+                let pi = AVPlayerItem(asset: w?.asset ?? Self.asset(url, ext: it.ext)); pi.preferredForwardBufferDuration = 30 // a longer reserve ahead, so a slow moment in the stream does not stall
                 av.automaticallyWaitsToMinimizeStalling = true
                 dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; error = nil; failRun = 0
                 if from != nil { resumeAt = nil; resumeId = nil }
@@ -578,8 +581,8 @@ struct QueueItem: Identifiable, Equatable {
     /// The server's links carry no file extension, and the type it sends is the one saved with the upload (often none,
     /// sent as audio/mpeg, or application/octet-stream). AVPlayer then cannot read a WAV, M4A or FLAC and sits at 0:00
     /// (owner). The file name is inside the signed link, so the real type is given to AVPlayer from its extension.
-    static func asset(_ url: URL) -> AVURLAsset {
-        guard !url.isFileURL, let m = mime(url) else { return AVURLAsset(url: url) }
+    static func asset(_ url: URL, ext: String? = nil) -> AVURLAsset {
+        guard !url.isFileURL, let m = mime(url, ext: ext) else { return AVURLAsset(url: url) }
         return AVURLAsset(url: url, options: ["AVURLAssetOverrideMIMETypeKey": m])
     }
     /// The file extension of the file a server link stands for (its name is inside the signed link).
@@ -591,13 +594,15 @@ struct QueueItem: Identifiable, Equatable {
         let e = (n as NSString).pathExtension.lowercased()
         return e.isEmpty ? nil : e
     }
-    static func mime(_ url: URL) -> String? {
+    static func mime(_ url: URL, ext known: String? = nil) -> String? {
         var ext = url.pathExtension.lowercased()
         if url.path.contains("/v1/s/"), let tok = url.path.components(separatedBy: "/v1/s/").last, let body = tok.split(separator: ".").first {
             var b = body.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
             while b.count % 4 != 0 { b += "=" }
             if let d = Data(base64Encoded: b), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let n = j["n"] as? String {
                 ext = (n as NSString).pathExtension.lowercased()
+                // a bare key: the streaming copy (s:<key>) is always an MP3; the song's own file has the library's extension
+                if ext.isEmpty { ext = n.hasPrefix("files/s:") ? "mp3" : (known ?? "").lowercased() }
             }
         }
         switch ext {
