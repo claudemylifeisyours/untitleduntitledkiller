@@ -1,22 +1,28 @@
 import SwiftUI
 import UIKit
 
-/// The share window, as on the desktop and the phone web app (owner: "give this the ACTUAL share menu"): the same
-/// choices, wording and order, against the same server routes (/v1/shares, /v1/cloud/have).
-///  - First the ways to send (one silver key: Send in Messages for a project, Send… for a song), then one folded
-///    Options row (owner, Dec 8): for a project How to share (as project: they get their own copy / as live album: they
-///    follow it) and What to share (Whole project, Discs, Custom); then the link's settings: Who has access,
-///    Permissions, Open page, Reset link, Turn off (with Undo). Links for parts of the project are listed under it. Two
-///    links at most. More: a project's Export and the caller's extras.
+/// The share window, laid out as Instagram's share sheet (owner, Dec 9), against the same server routes as the desktop
+/// and the phone web app (/v1/shares, /v1/cloud/have).
+///  - The head, then a search field and a grid of your friends (most recent chats first). Tap people to pick them;
+///    a message field and one silver Send key take the place of the round keys, and the link goes to each of them in
+///    Compass Messages (end-to-end encrypted), with the song itself for a song.
+///  - With nobody picked: one row of round keys: Copy link, Messages, Export, Share to…, Post (once Feed launches), the
+///    caller's extras, and Options. Options unfolds, below the row: for a project How to share (as project: they get
+///    their own copy / as live album: they follow it) and What to share (Whole project, Discs, Custom); then the link's
+///    settings: Who has access, Permissions, Open page, Reset link, Turn off (with Undo). Links for parts of the
+///    project are listed under it. Two links at most.
 ///  - A local album: shared as a copy only ("Share album").
 struct ShareLinkSheet: View {
     enum Kind { case track(Track, Col?), project(Col) }
     var kind: Kind
-    /// More ways to share, under the link (owner, Dec 7: Export tucked into Share): icon, title, action.
+    /// More ways to share, as round keys after the others (owner, Dec 7: Export tucked into Share): icon, title, action.
     var extras: [(String, String, () -> Void)] = []
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
     @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var store = MessagesStore.shared
+    @ObservedObject private var net = Net.shared
 
     @State private var loaded = false
     @State private var share: [String: Any]?          // the whole link being shown (of the chosen mode)
@@ -38,9 +44,21 @@ struct ShareLinkSheet: View {
     @State private var pickOrder: [String] = []
     @State private var pickTitle = ""
     @State private var sending: URL?
-    @State private var msgSend: MsgShare?
-    private struct MsgShare: Identifiable { var id: String { text }; var text: String; var what: String; var song: Track? = nil }
     private var song: Track? { if case .track(let tr, _) = kind { return tr }; return nil }
+    // people to send to in Compass Messages (owner, Dec 9)
+    @State private var friends: [MsgPerson] = []     // GET /v1/me/friends, in the server's order
+    @State private var found: [MsgPerson] = []       // the server's search for what is typed
+    @State private var query = ""
+    @FocusState private var searchFocus: Bool
+    @State private var picked: [MsgPerson] = []      // in the order they were tapped
+    @State private var message = ""
+    @State private var sendBusy = false
+    @State private var sendErr: String?
+    @State private var peopleStarted = false
+    /// the shared store was not running before this sheet: only then does closing the sheet stop it (Messages may be open behind)
+    @State private var storeOwned = false
+    private struct UserCard: Decodable { var handle: String?; var name: String?; var avatar: String?; var me: Bool? }
+    private struct UserReply: Decodable { var users: [UserCard]? }
     @State private var coverURL: URL?
     /// Export (owner, Dec 8): the songs' own files, as they are, handed to iOS's share window.
     @State private var exportBusy: String?
@@ -102,55 +120,54 @@ struct ShareLinkSheet: View {
 
     var body: some View {
         CompassSheet {
-            if let I = info {
-                head(I)
-                if let u = undo { noteBox("\(u.title) turned off. The link no longer works.", button: "Undo") { restore(u.id) } }
-                // the options show at once, online or not (owner, Dec 8: "display options even when internet connection
-                // isn't available"); the cloud's answer fills in the link behind them
-                if !loaded { line("Checking your cloud…", faint: true) }
-                Group {
-                    // the ways to send first; How to share, What to share and the link's settings folded under one
-                    // Options row, with today's defaults (owner, Dec 8: one obvious main action)
-                    if !(I.kind == "project" && what != "whole") {
-                        if let s = share { linkPanel(s, I) } else { makePanel(I) }
-                    }
-                    if let e = err { Text(e).font(.compass(15, .bold)).foregroundStyle(t.danger).padding(12) }
-                    if I.kind == "project" || share != nil || missingCount(I) == 0 {
-                        optionsRow
-                        if optsOpen { options(I) }
-                    }
-                    if I.kind == "project" && !links.isEmpty { partLinks(I) }
-                    more(I)
-                }
-            } else { line("There is nothing to share.", faint: false) }
+            if let I = info { content(I) } else { line("There is nothing to share.", faint: false) }
         }
         .menuDetents()
         .task { await load() }
+        .task { await startMessages() }
+        .task { await loadFriends() }
+        .task(id: query) { await searchPeople() }
+        .onDisappear { if storeOwned { store.stop() } }
         .sheet(item: $sending) { u in ShareSheet(items: [LinkCard(url: u, title: info.map { $0.title + ($0.artist.isEmpty ? "" : " · " + $0.artist) } ?? "", image: coverImg)]) }
         .sheet(isPresented: $posting) { FeedComposer(onPosted: { _ in toast("Posted to your feed.") }, draftCol: info?.col, draftText: feedDraft).compassSheet() }
         .sheet(isPresented: $exportOpen) { ShareSheet(items: exportFiles) }
-        .sheet(item: $msgSend) { m in SendInMessagesSheet(text: m.text, what: m.what, song: m.song).compassSheet() }
         .overlay(alignment: .bottom) {
             if let n = note { Text(n).font(.compass(15, .bold)).padding(.horizontal, 16).padding(.vertical, 10).background(Capsule().fill(t.ink)).foregroundStyle(t.panel).padding(.bottom, 24).transition(.opacity) }
         }
     }
 
-    /// The one folded row (owner, Dec 8). Folding it again puts What to share back on the whole project.
-    private var optionsRow: some View {
-        Button {
-            withAnimation(.easeOut(duration: 0.2)) {
-                optsOpen.toggle()
-                if !optsOpen && what != "whole" { what = "whole"; err = nil }
-            }
-        } label: {
-            HStack {
-                Text("Options").font(.compass(15, .heavy))
-                Spacer()
-                Image(systemName: "chevron.down").rotationEffect(.degrees(optsOpen ? 180 : 0))
-            }
-            .foregroundStyle(t.ink2).padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 6).contentShape(Rectangle())
+    /// The head and notes, the search and the people, then the round keys (or, with people picked, the message and Send).
+    @ViewBuilder private func content(_ I: Info) -> some View {
+        head(I)
+        notes(I)
+        // signed out or no friends: the search and the add-person key only, no grid (owner, Dec 9)
+        searchRow
+        if showGrid { peopleGrid }
+        if picked.isEmpty {
+            keyRow(I)
+            if let b = exportBusy { line(b, faint: true) }
+            if optsOpen { options(I) }
+        } else {
+            sendArea(I)
         }
-        .buttonStyle(.plain).accessibilityHint(optsOpen ? "Hides the options" : "Shows the options")
+        if I.kind == "project" && !links.isEmpty { partLinks(I) }
+    }
+
+    /// What stands in the way of the link, and what just happened to it.
+    @ViewBuilder private func notes(_ I: Info) -> some View {
+        if let u = undo { noteBox("\(u.title) turned off. The link no longer works.", button: "Undo") { restore(u.id) } }
+        // the keys show at once, online or not (owner, Dec 8: "display options even when internet connection isn't
+        // available"); the cloud's answer fills in the link behind them
+        if !loaded { line("Checking your cloud…", faint: true) }
+        if share == nil && missingCount(I) > 0 { noteBox(missingText(I)) }
+        else if share == nil && full { noteBox("You can have two links for this. Turn one off first.", warn: true) }
+        if let id = offId { noteBox("This link is off. Anyone who opens it sees “This link is off”.", warn: true, button: "Turn on") { put(id, ["disabled": false], "Link turned on.") } }
+        if let e = err { Text(e).font(.compass(15, .bold)).foregroundStyle(t.danger).frame(maxWidth: .infinity, alignment: .leading).padding(12) }
+    }
+    /// The whole link's id when it is turned off.
+    private var offId: String? {
+        guard let s = share, s["disabled"] as? Bool == true else { return nil }
+        return s["id"] as? String ?? ""
     }
 
     /// Under Options: for a project, How to share and What to share (Discs and Custom pick their songs here); then the
@@ -160,28 +177,204 @@ struct ShareLinkSheet: View {
         if I.kind == "project" && what != "whole" { picker(I) }
         else if let s = share { linkSettings(s, I) }
         else if missingCount(I) == 0 {
+            line(aboutText(I), faint: true)
             lab("Permissions")
             permRows(newPerms(I), n: I.items.count) { q in np[q] = !(np[q] ?? false) }
         }
     }
+    private func aboutText(_ I: Info) -> String {
+        if I.kind != "project" { return "Anyone with the link can listen in any browser, on any phone or computer." }
+        if smode == "project" { return "Anyone with the link can listen in any browser. Signed-in listeners can get their own copy of the \(I.album ? "album" : "project") to work in." }
+        return "Anyone with the link can listen in any browser. Signed-in listeners can follow it: it stays in their library and updates as you change it."
+    }
+    /// Folding Options again puts What to share back on the whole project (owner, Dec 8).
+    private func toggleOptions() {
+        withAnimation(.easeOut(duration: 0.2)) {
+            optsOpen.toggle()
+            if !optsOpen && what != "whole" { what = "whole"; err = nil }
+        }
+    }
 
-    /// More ways to share, under the rest: a project's Export (a song's is in its menu), then the caller's extras.
-    @ViewBuilder private func more(_ I: Info) -> some View {
-        let canExport = !I.items.isEmpty // a song or a project: its files, from the phone when downloaded (owner, Dec 8)
-        if canExport || !extras.isEmpty {
-            lab("More")
-            if canExport {
-                // the audio files as they are, to Messages, AirDrop, Files or any app; the desktop's release zip (kits
-                // and all) comes when Cosmo's spec is in
-                Button { exportAll(I) } label: {
-                    Label(exportBusy ?? "Export", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
-                }.buttonStyle(.key).disabled(exportBusy != nil || I.items.isEmpty).padding(.horizontal, 10)
+    // MARK: people (owner, Dec 9: Instagram's share sheet)
+
+    private var searchRow: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .bold)).foregroundStyle(t.ink3)
+                TextField("Search", text: $query).font(.compass(17)).focused($searchFocus)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 16)).foregroundStyle(t.ink3) }
+                        .buttonStyle(.plain).accessibilityLabel("Clear")
+                }
             }
-            ForEach(extras.indices, id: \.self) { i in
-                Button { extras[i].2() } label: { Label(extras[i].1, systemImage: extras[i].0).frame(maxWidth: .infinity) }
-                    .buttonStyle(.key).padding(.horizontal, 10).padding(.top, (i == 0 && !canExport) ? 0 : 8)
+            .padding(.horizontal, 14).frame(height: 44).modifier(Slot())
+            Button { searchFocus = true } label: { Image(systemName: "person.badge.plus").font(.system(size: 18, weight: .semibold)) }
+                .buttonStyle(.roundOnArt(44)).accessibilityLabel("Find people")
+        }
+        .padding(.horizontal, 10).padding(.bottom, 14)
+    }
+
+    private var typed: String {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        return q.hasPrefix("@") ? String(q.dropFirst()) : q
+    }
+    /// Your friends, those you wrote to most recently first, then the rest in the server's order.
+    private var ordered: [MsgPerson] {
+        var at: [String: Double] = [:]
+        for c in store.chats where c.kind == "dm" {
+            guard let h = store.other(c)?.handle, !h.isEmpty else { continue }
+            let k = h.lowercased()
+            at[k] = max(at[k] ?? 0, c.updated)
+        }
+        let recent: [MsgPerson] = friends.filter { at[$0.handle.lowercased()] != nil }
+            .sorted { (at[$0.handle.lowercased()] ?? 0) > (at[$1.handle.lowercased()] ?? 0) }
+        let rest: [MsgPerson] = friends.filter { at[$0.handle.lowercased()] == nil }
+        return recent + rest
+    }
+    /// Six friends, or three when you have fewer than six (owner); with something typed, the friends it matches and the
+    /// server's search, up to nine.
+    private var shown: [MsgPerson] {
+        let all = ordered
+        let q = typed
+        if q.isEmpty {
+            let n: Int = all.count >= 6 ? 6 : min(3, all.count)
+            return Array(all.prefix(n))
+        }
+        var out: [MsgPerson] = all.filter { Search.hit(q, $0.name ?? "", $0.handle) }
+        var seen: Set<String> = Set(out.map { $0.handle.lowercased() })
+        for p in found {
+            let k = p.handle.lowercased()
+            if seen.contains(k) { continue }
+            seen.insert(k)
+            out.append(p)
+        }
+        return Array(out.prefix(9))
+    }
+    private var showGrid: Bool {
+        if lib.guest { return false }
+        return !friends.isEmpty || !typed.isEmpty
+    }
+
+    @ViewBuilder private var peopleGrid: some View {
+        let list = shown
+        if list.isEmpty {
+            line("No one was found.", faint: true)
+        } else {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 14) {
+                ForEach(list, id: \.handle) { p in personCell(p) }
+            }
+            .padding(.horizontal, 10).padding(.bottom, 14)
+        }
+    }
+
+    private func isPicked(_ p: MsgPerson) -> Bool { picked.contains { $0.handle.lowercased() == p.handle.lowercased() } }
+    private func personName(_ p: MsgPerson) -> String {
+        if let n = p.name, !n.trimmingCharacters(in: .whitespaces).isEmpty { return n }
+        return "@" + p.handle
+    }
+
+    private func personCell(_ p: MsgPerson) -> some View {
+        let on: Bool = isPicked(p)
+        let name: String = personName(p)
+        return Button { togglePick(p) } label: {
+            VStack(spacing: 6) {
+                FeedAvatar(url: p.avatar, name: p.name ?? p.handle, size: 72)
+                    .overlay(Circle().stroke(t.accent, lineWidth: on ? 3 : 0).padding(-4))
+                    .overlay(alignment: .bottomTrailing) { if on { checkBadge } }
+                // shortcut: no active-time badge, server has no last-active field; add when /v1/me/friends returns one
+                Text(name).font(.compass(14, on ? .bold : .regular)).foregroundStyle(t.ink).lineLimit(1).truncationMode(.tail)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 4).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(sendBusy)
+        .accessibilityLabel(name).accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
+    }
+    private var checkBadge: some View {
+        ZStack {
+            Circle().fill(t.accent)
+            Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(t.panel)
+        }
+        .frame(width: 24, height: 24).overlay(Circle().stroke(t.panel, lineWidth: 2)).offset(x: 2, y: 2)
+    }
+    private func togglePick(_ p: MsgPerson) {
+        Haptic.tap()
+        sendErr = nil
+        let k = p.handle.lowercased()
+        if let i = picked.firstIndex(where: { $0.handle.lowercased() == k }) { picked.remove(at: i) } else { picked.append(p) }
+    }
+
+    // MARK: the round keys (owner, Dec 9)
+
+    /// One row right under the people; it scrolls sideways when it is wider than the screen.
+    private func keyRow(_ I: Info) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 2) { roundKeys(I) }.padding(.horizontal, 6)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 2) { roundKeys(I) }.padding(.horizontal, 6)
             }
         }
+        .padding(.bottom, 6)
+    }
+
+    @ViewBuilder private func roundKeys(_ I: Info) -> some View {
+        let off: Bool = linkBlocked(I)
+        let exportOff: Bool = exportBusy != nil || I.items.isEmpty
+        roundKey("link", "Copy link", silver: true, off: off) { withLink(I, via: "copy") }
+        roundKey("bubble.left.fill", "Messages", off: off) { withLink(I, via: "sms") }
+        // the audio files as they are, to AirDrop, Files or any app; the desktop's release zip (kits and all) comes when
+        // Cosmo's spec is in
+        roundKey("square.and.arrow.down", "Export", off: exportOff) { exportAll(I) }
+        roundKey("square.and.arrow.up", "Share to…", off: off) { withLink(I, via: "send") }
+        // Post to feed (owner, Dec 8): hidden until Feed launches
+        if FeedAPI.launched { roundKey("person.crop.circle", "Post", off: busy) { posting = true } }
+        ForEach(extras.indices, id: \.self) { i in roundKey(extras[i].0, extras[i].1, off: false) { extras[i].2() } }
+        if I.kind == "project" || share != nil || missingCount(I) == 0 {
+            roundKey("ellipsis", "Options", off: false) { toggleOptions() }
+        }
+    }
+
+    private func roundKey(_ icon: String, _ title: String, silver: Bool = false, off: Bool, _ act: @escaping () -> Void) -> some View {
+        let style: KeyStyle = silver ? KeyStyle.key(56, silver: true) : KeyStyle.roundOnArt(56)
+        return VStack(spacing: 6) {
+            Button(action: act) { Image(systemName: icon).font(.system(size: 20, weight: .semibold)) }
+                .buttonStyle(style).accessibilityLabel(title)
+            Text(title).font(.compass(13, .bold)).foregroundStyle(t.ink2).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(width: 66).disabled(off).opacity(off ? 0.45 : 1)
+    }
+
+    /// Busy, the link is off, or there is no whole link and one cannot be made (files not in the cloud, two links already).
+    private func linkBlocked(_ I: Info) -> Bool {
+        let isOff: Bool = offId != nil
+        let cannotMake: Bool = share == nil && (missingCount(I) > 0 || full)
+        return busy || isOff || cannotMake
+    }
+
+    // MARK: sending to people (owner, Dec 9)
+
+    private var sendTitle: String {
+        if picked.count > 2 { return "Send to \(picked.count) people" }
+        let names: [String] = picked.map { p -> String in
+            let n = personName(p)
+            if n.hasPrefix("@") { return n }
+            return n.split(separator: " ").first.map(String.init) ?? n
+        }
+        return "Send to " + names.joined(separator: ", ")
+    }
+
+    private func sendArea(_ I: Info) -> some View {
+        let online: Bool = net.online
+        let blocked: Bool = linkBlocked(I)
+        return VStack(spacing: 0) {
+            TextField("Write a message…", text: $message).font(.compass(17))
+                .padding(.horizontal, 16).frame(height: 44).modifier(Slot())
+            Button { sendToPicked(I) } label: { Text(sendBusy ? "Sending…" : sendTitle).lineLimit(1).frame(maxWidth: .infinity) }
+                .buttonStyle(.silver).disabled(!online || blocked).padding(.top, 10)
+            if !online { line("Sending needs a connection.", faint: true) }
+            if let e = sendErr { Text(e).font(.compass(15, .bold)).foregroundStyle(t.danger).frame(maxWidth: .infinity, alignment: .leading).padding(12) }
+        }
+        .padding(.horizontal, 10).padding(.bottom, 6)
     }
 
     private func head(_ I: Info) -> some View {
@@ -266,56 +459,17 @@ struct ShareLinkSheet: View {
             + " still only on your computer. Open Compass Music Player there to upload " + (m == 1 ? "it" : "them") + ", then share."
     }
 
-    private func makePanel(_ I: Info) -> some View {
-        VStack(spacing: 0) {
-            if missingCount(I) > 0 { noteBox(missingText(I)) }
-            else {
-                // share via Messages or via a link, no "Create link" step first (owner, Dec 7): each makes the link with
-                // the options below. One silver key (owner, Dec 8): Send in Messages for a project, Send… for a song.
-                if full { noteBox("You can have two links for this. Turn one off first.", warn: true) }
-                if I.kind == "project" {
-                    Button { make(I, via: "messages") } label: { Label("Send in Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }
-                        .buttonStyle(.silver).disabled(busy || full).padding(.horizontal, 10).padding(.top, 6)
-                    Button { make(I) } label: { Label(busy ? "Creating link…" : "Copy link", systemImage: "link").frame(maxWidth: .infinity) }
-                        .buttonStyle(.key).disabled(busy || full).padding(.horizontal, 10).padding(.top, 8)
-                } else {
-                    Button { make(I, via: "send") } label: { Label(busy ? "Creating link…" : "Send…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }
-                        .buttonStyle(.silver).disabled(busy || full).padding(.horizontal, 10).padding(.top, 6)
-                    HStack(spacing: 8) {
-                        Button { make(I, via: "messages") } label: { Label("Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }.buttonStyle(.key)
-                        Button { make(I) } label: { Label("Copy link", systemImage: "link").frame(maxWidth: .infinity) }.buttonStyle(.key)
-                    }.disabled(busy || full).padding(.horizontal, 10).padding(.top, 8)
-                }
-                feedKey
-            }
-            line(I.kind == "project"
-                 ? (smode == "project" ? "Anyone with the link can listen in any browser. Signed-in listeners can get their own copy of the \(I.album ? "album" : "project") to work in."
-                    : "Anyone with the link can listen in any browser. Signed-in listeners can follow it: it stays in their library and updates as you change it.")
-                 : "Anyone with the link can listen in any browser, on any phone or computer.", faint: true)
-        }
-    }
-
     /// Post to feed (owner, Dec 8): a post with the cover, the name and the link when there is one.
-    /// Hidden until Feed launches (owner, Dec 8: simpler).
-    @ViewBuilder private var feedKey: some View {
-        if FeedAPI.launched { postKey }
-    }
-    private var postKey: some View {
-        Button { posting = true } label: { Label("Post to feed", systemImage: "person.crop.circle").frame(maxWidth: .infinity) }
-            .buttonStyle(.key).disabled(busy).padding(.horizontal, 10).padding(.top, 8)
-    }
     private var feedDraft: String? {
         guard let I = info else { return nil }
         let url = share?["disabled"] as? Bool == true ? nil : share?["url"] as? String
         return I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + (url.map { "\n" + $0 } ?? "")
     }
 
-    private func linkPanel(_ s: [String: Any], _ I: Info) -> some View {
-        let url = s["url"] as? String ?? "", off = s["disabled"] as? Bool == true
-        let id = s["id"] as? String ?? "", plays = s["plays"] as? Int ?? 0
-        let msgText: String = I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + "\n" + url
+    /// The link itself, with its play count beside it (owner, Dec 8).
+    private func linkLine(_ s: [String: Any]) -> some View {
+        let url = s["url"] as? String ?? "", off = s["disabled"] as? Bool == true, plays = s["plays"] as? Int ?? 0
         return VStack(spacing: 0) {
-            // the play count once, beside the link (owner, Dec 8)
             HStack { Text("Link").font(.compass(14, .heavy)).foregroundStyle(t.ink2); Spacer(); Text("\(plays) \(plays == 1 ? "play" : "plays")").font(.compass(14)).foregroundStyle(t.ink3) }
                 .padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 6)
             HStack(spacing: 8) {
@@ -323,28 +477,6 @@ struct ShareLinkSheet: View {
                 Text(url.replacingOccurrences(of: "https://", with: "")).font(.compass(15).monospaced()).foregroundStyle(off ? t.ink3 : t.ink).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
             }.padding(12).background(RoundedRectangle(cornerRadius: 12).stroke(t.line)).padding(.horizontal, 10)
-            // one silver key (owner, Dec 8): Send in Messages for a project, Send… for a song; the others under it
-            if I.kind == "project" {
-                Button { msgSend = MsgShare(text: msgText, what: I.title, song: song) } label: {
-                    Label("Send in Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
-                }.buttonStyle(.silver).disabled(off).padding(.horizontal, 10).padding(.top, 10)
-                HStack(spacing: 8) {
-                    Button { copy(url) } label: { Label("Copy link", systemImage: "doc.on.doc").frame(maxWidth: .infinity) }.buttonStyle(.key)
-                    Button { sending = URL(string: url) } label: { Label("Send…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(.key)
-                }.labelStyle(.titleOnly).disabled(off).padding(.horizontal, 10).padding(.top, 8)
-            } else {
-                Button { sending = URL(string: url) } label: { Label("Send…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }
-                    .buttonStyle(.silver).disabled(off).padding(.horizontal, 10).padding(.top, 10)
-                HStack(spacing: 8) {
-                    Button { msgSend = MsgShare(text: msgText, what: I.title, song: song) } label: {
-                        Label("Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
-                    }.buttonStyle(.key)
-                    Button { copy(url) } label: { Label("Copy link", systemImage: "doc.on.doc").frame(maxWidth: .infinity) }.buttonStyle(.key)
-                }.labelStyle(.titleOnly).disabled(off).padding(.horizontal, 10).padding(.top, 8)
-            }
-            feedKey.disabled(off)
-            if off { noteBox("This link is off. Anyone who opens it sees “This link is off”.", warn: true, button: "Turn on") { put(id, ["disabled": false], "Link turned on.") } }
-            // the link's settings are under Options (owner, Dec 8: folded, was shown in full)
         }
     }
 
@@ -352,6 +484,7 @@ struct ShareLinkSheet: View {
         let url = s["url"] as? String ?? "", off = s["disabled"] as? Bool == true, signed = s["requireAccount"] as? Bool == true
         let id = s["id"] as? String ?? ""
         return VStack(spacing: 0) {
+            linkLine(s)
             lab("Who has access")
             HStack(spacing: 6) {
                 ForEach([(false, "Anyone with the link"), (true, "Only people signed in")], id: \.0) { o in
@@ -549,17 +682,110 @@ struct ShareLinkSheet: View {
         }
     }
     private func copy(_ url: String, _ msg: String = "Link copied") { UIPasteboard.general.string = url; toast(msg) }
-    /// Makes the link, then: "copy" copies it, "messages" opens Send in Messages, "send" opens iOS's share window.
+    /// The name line and the link, as a message carries them.
+    private func msgText(_ I: Info, _ url: String) -> String {
+        let by: String = I.artist.isEmpty ? "" : " · " + I.artist
+        return I.title + by + "\n" + url
+    }
+    /// The whole link when there is one that works; otherwise it is made first (no "Create link" step, owner, Dec 7).
+    private func withLink(_ I: Info, via: String) {
+        if let s = share, s["disabled"] as? Bool != true, let url = s["url"] as? String, !url.isEmpty { deliver(I, url, via: via) }
+        else { make(I, via: via) }
+    }
+    /// "copy" copies the link, "sms" opens Apple Messages with it written in, "send" opens iOS's share window.
+    private func deliver(_ I: Info, _ url: String, via: String) {
+        switch via {
+        case "send": sending = URL(string: url)
+        case "sms":
+            let text = msgText(I, url)
+            guard let enc = text.addingPercentEncoding(withAllowedCharacters: .alphanumerics), let u = URL(string: "sms:&body=" + enc) else { return }
+            openURL(u)
+        default: copy(url)
+        }
+    }
+    /// Makes the whole link, then hands it on as `via` says.
     private func make(_ I: Info, via: String = "copy") {
         run(nil) {
-            var b = body(I, withCover: true); newPerms(I).forEach { b[$0.key] = $0.value }
-            let j = try await API.json("/v1/shares", method: "POST", body: b)
-            guard let s = j["share"] as? [String: Any] else { throw API.Failure(message: (j["error"] as? String) ?? "Could not make a link. Please try again.", status: 0) }
-            putLocal(s); np = ["allowDownload": false, "allowAdd": false, "allowCollab": false]
-            let url = s["url"] as? String ?? ""
-            if via == "messages" { msgSend = MsgShare(text: I.title + (I.artist.isEmpty ? "" : " · " + I.artist) + "\n" + url, what: I.title, song: song) }
-            else if via == "send" { sending = URL(string: url) }
-            else { copy(url) }
+            let s = try await create(I)
+            deliver(I, s["url"] as? String ?? "", via: via)
+        }
+    }
+    /// Makes the whole link with the options chosen and returns it.
+    private func create(_ I: Info) async throws -> [String: Any] {
+        var b = body(I, withCover: true); newPerms(I).forEach { b[$0.key] = $0.value }
+        let j = try await API.json("/v1/shares", method: "POST", body: b)
+        guard let s = j["share"] as? [String: Any] else { throw API.Failure(message: (j["error"] as? String) ?? "Could not make a link. Please try again.", status: 0) }
+        putLocal(s); np = ["allowDownload": false, "allowAdd": false, "allowCollab": false]
+        return s
+    }
+    /// The whole link's address, made first when there is none.
+    private func linkURL(_ I: Info) async throws -> String {
+        if let s = share {
+            if s["disabled"] as? Bool == true { throw API.Failure(message: "This link is off. Turn it on, then send.", status: 0) }
+            if let u = s["url"] as? String, !u.isEmpty { return u }
+        }
+        let s = try await create(I)
+        guard let u = s["url"] as? String, !u.isEmpty else { throw API.Failure(message: "Could not make a link. Please try again.", status: 0) }
+        return u
+    }
+
+    /// The link (and a song itself) to each person picked, in their Compass Messages chat.
+    private func sendToPicked(_ I: Info) {
+        guard !sendBusy, !busy, !picked.isEmpty, net.online else { return }
+        guard store.stage == .ready else { sendErr = "Open Messages once on this iPhone, then send from here."; return }
+        let words = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tr = song
+        sendBusy = true; busy = true; sendErr = nil; err = nil
+        Task {
+            do {
+                let url = try await linkURL(I)
+                let linkText = msgText(I, url)
+                let text: String = words.isEmpty ? linkText : words + "\n" + linkText
+                for p in picked {
+                    let id = try await store.startChat(with: p.handle)
+                    try await store.send(text, to: id)
+                    if let tr { store.sendSong(tr, to: id) }
+                    // a retry after a failure does not send twice to those already sent to
+                    picked.removeAll { $0.handle.lowercased() == p.handle.lowercased() }
+                }
+                Haptic.done()
+                Uploads.shared.say("Sent")
+                dismiss()
+            } catch {
+                sendErr = FeedAPI.message(error, fallback: "This was not sent. Please try again.")
+            }
+            sendBusy = false; busy = false
+        }
+    }
+
+    /// Messages' store, as Send in Messages starts it.
+    private func startMessages() async {
+        guard !lib.guest, !peopleStarted else { return }
+        peopleStarted = true
+        storeOwned = store.stage != .ready
+        await store.start()
+    }
+    /// Your friends (mutual follows), as Send in Messages and New message load them.
+    private func loadFriends() async {
+        guard !lib.guest, friends.isEmpty else { return }
+        guard let j = try? await API.json("/v1/me/friends"), let list = j["friends"] as? [[String: Any]] else { return }
+        friends = list.compactMap { f -> MsgPerson? in
+            guard let h = f["handle"] as? String, !h.isEmpty, (f["me"] as? Bool) != true else { return nil }
+            return MsgPerson(handle: h, name: f["name"] as? String, avatar: f["avatar"] as? String)
+        }
+    }
+    /// The server's search for people (GET /v1/search?type=users), a moment after typing stops.
+    private func searchPeople() async {
+        let q = typed
+        guard !q.isEmpty, !lib.guest, Net.shared.online else { found = []; return }
+        try? await Task.sleep(nanoseconds: 220_000_000)
+        guard !Task.isCancelled else { return }
+        let path = "/v1/search?type=users&q=" + (q.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? q)
+        guard let r = try? await API.call(path, as: UserReply.self) else { return }
+        guard !Task.isCancelled, typed == q else { return }
+        found = (r.users ?? []).compactMap { u -> MsgPerson? in
+            guard let h = u.handle, !h.isEmpty, u.me != true else { return nil }
+            return MsgPerson(handle: h, name: u.name, avatar: u.avatar)
         }
     }
     private func makeSel(_ I: Info, order: [String]) {
