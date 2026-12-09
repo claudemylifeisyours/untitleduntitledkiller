@@ -86,7 +86,7 @@ struct CDPlayerView: View {
                 if let e = p.error { Text(e).font(.compass(14, .bold)).foregroundStyle(t.danger).multilineTextAlignment(.center) }
                 // no disc to draw on (a case with none): the plain waveform under the case
                 if disc == nil && (p.playing || discOnly) {
-                    DialWave(peaks: p.peaks, time: { p.playing ? p.liveTime : p.time }, duration: p.duration) { p.seek($0) }
+                    DialWave(peaks: p.peaks, time: { p.playing ? p.liveTime : p.time }, duration: p.duration, seek: { p.seek($0) }, playing: p.playing, place: p.time)
                         .frame(height: 44).padding(.top, 8)
                 }
             }.frame(maxWidth: .infinity)

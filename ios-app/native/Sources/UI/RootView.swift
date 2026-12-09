@@ -21,6 +21,8 @@ struct RootView: View {
     /// How far the Music Player is pulled down. Held in a box that this view does not observe: only PullFade and
     /// PullOffset redraw while a finger pulls, never the Library behind.
     @State private var pull = PlayerPull()
+    /// A finger is pulling the Music Player (down or up from the island): the island shows through, so its waveform runs.
+    @State private var pulling = false
     @State private var blades = false
     @ObservedObject private var openPage = OpenPage.shared
     /// Uploads behind the Library: "Move the song to" rises when they are in (owner, Dec 8)
@@ -83,7 +85,7 @@ struct RootView: View {
                         }
                         .allowsHitTesting(false).transition(.opacity).zIndex(1)
                 }
-                if hasSong { MiniPlayer(open: { open() }, lift: lift, lifted: lifted, covered: playerOpen || cdPlayer).padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
+                if hasSong { MiniPlayer(open: { open() }, lift: lift, lifted: lifted, covered: (playerOpen && !pulling) || cdPlayer).padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
 
                 if playerOpen {
                     // the page stays in sight behind the island, softened; a tap on it closes the player
@@ -171,11 +173,15 @@ struct RootView: View {
                 // pull closes the player from anywhere on it (owner, Dec 7)
                 if pull.fromArt == nil { pull.fromArt = abs(v.translation.width) > abs(v.translation.height) } // one way per drag: sideways never pulls, a pull never slides (owner)
                 if pull.fromArt == true { return }
-                if v.translation.height > 0 && v.translation.height > abs(v.translation.width) { pull.drag = v.translation.height }
+                if v.translation.height > 0 && v.translation.height > abs(v.translation.width) {
+                    if !pulling { pulling = true }
+                    pull.drag = v.translation.height
+                }
             }
             .onEnded { v in
                 let fromArt: Bool = pull.fromArt == true
                 pull.fromArt = nil
+                pulling = false
                 let d: CGFloat = pull.drag
                 let flung: Bool = d > 20 && v.predictedEndTranslation.height > 380
                 if !fromArt && (d > 120 || flung) { close() }
@@ -186,11 +192,13 @@ struct RootView: View {
     private func lift(_ by: CGFloat) {
         let h = UIScreen.main.bounds.height
         if !playerOpen { var tx = Transaction(); tx.disablesAnimations = true; withTransaction(tx) { playerOpen = true } }
+        if !pulling { pulling = true }
         pull.drag = max(0, h - by)
     }
     /// The pull ends: past a third of the way (or flicked up) it opens; otherwise it drops back.
     private func lifted(_ by: CGFloat, _ flick: CGFloat) {
         let h = UIScreen.main.bounds.height
+        pulling = false
         if by > h / 3 || flick < -300 { withAnimation(.spring(duration: 0.38, bounce: 0.1)) { pull.drag = 0 } }
         else { withAnimation(.spring(duration: 0.32)) { pull.drag = h } completion: { playerOpen = false; pull.drag = 0 } }
     }
@@ -706,7 +714,7 @@ final class CoverCache: @unchecked Sendable {
     static let full: Int = 900
     static let small: Int = 300
     /// Up to 150 MB of decoded covers (a 900-pixel cover is about 3 MB); the oldest are let go first.
-    init() { mem.countLimit = 400; mem.totalCostLimit = 150 * 1024 * 1024 }
+    init() { mem.countLimit = 400; mem.totalCostLimit = 300 * 1024 * 1024 // about 90 grid covers at 900 px, so scrolling back never shows grey; iOS empties it under memory pressure }
     /// The memory key of a cover decoded at `size` pixels: the full size keeps the plain key.
     static func memKey(_ k: String, _ size: Int) -> String {
         if size == CoverCache.full { return k }
