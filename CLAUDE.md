@@ -66,6 +66,10 @@
 - "this new build has to work. don't ship it without it passing bug testing." Every build is bug-reviewed (agents test the buttons and audit for compile errors) and every finding is fixed before it is pushed.
 - "heavy performance optimizations, and pro motion for support devices. other devices will offer 60fps. non negotiable. no lag, no stutter. music." 120 Hz on ProMotion iPhones, a steady 60 fps elsewhere, and playback that never glitches. Animations drop to low rates when idle.
 
+## Post-release (owner)
+- iOS widgets (owner, 2026-12-09: "save widgets for post release"): Now Playing (small, medium, with play/pause and next), Lock Screen (disc with a progress ring; song and artist), Live Activity for uploads and downloads. Needs a widget extension and an App Group. Not before 1.0.
+- Videos folder and the AVPlayer video player on iOS.
+
 ## DAWs (owner, 2026-11-30)
 - The advanced project tools (drum kit scanning and linking, kits sent with projects, plug-in tools) are **FL Studio only** for now: we can't test other DAWs. Other DAWs keep project management and Launcher features. Saving your sound library (kits, MIDI, plug-ins) works for everyone from the Launcher, with a default "Sounds" folder in the Content Drawer. FL Studio's data folders (presets, templates, settings and the user data folder) are saved to the cloud too, so a new computer gets them back (owner, 2026-11-30).
 
