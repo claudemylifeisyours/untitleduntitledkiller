@@ -39,6 +39,9 @@ struct AlbumArt3D: View {
     @State private var coverSheet = false
     /// Only the disc or record shows (held on the case).
     @State private var soloed = false
+    /// A Library card's size, and a redraw once its picture is kept (see CardSnaps).
+    @State private var box: CGSize = .zero
+    @State private var snapTick = 0
     /// A Library card follows the Library's setting (or, when its page says so, the page's choice); a page its own choice.
     private var mode: CoverPrefs.Mode {
         _ = prefs.tick
@@ -87,9 +90,35 @@ struct AlbumArt3D: View {
     /// The same name the Library card keeps the cover under, so a cover seen there shows here at once (owner: opening a
     /// project loaded its cover again)
     private var coverKey: String? { if case .col(let id) = ref, let c = Library.shared.col(id)?.cover { return "art:" + c }; return nil }
+    /// The kept picture of this card as it stands (its case, its record in or out, its size), if there is one.
+    private func cardPicture(_ s: SCNScene) -> UIImage? {
+        _ = snapTick
+        guard still, !soloed, records.playing != playKey || playKey == nil else { return nil }
+        return CardSnaps.get(snapKey(s))
+    }
+    private func snapKey(_ s: SCNScene) -> String {
+        let id: String = String(UInt(bitPattern: ObjectIdentifier(s).hashValue))
+        return ref.id + "|" + id + "|" + (recordIn ? "in" : "out") + "|" + String(Int(box.width)) + "x" + String(Int(box.height))
+    }
+    private func snapHandler(_ s: SCNScene) -> ((UIImage) -> Void)? {
+        guard still else { return nil }
+        return { img in keepPicture(img, s) }
+    }
+    private func keepPicture(_ img: UIImage, _ s: SCNScene) {
+        guard box.width > 1 else { return }
+        CardSnaps.put(img, snapKey(s))
+        snapTick += 1
+    }
     var body: some View {
         ZStack {
-            if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn, recordSpin: playKey != nil && records.playing == playKey, solo: soloed, onSolo: { on in withAnimation(.snappy) { soloed = on } })
+            if let scene, ignoreFlat || !flat, let pic = cardPicture(scene) {
+                // a Library card already drawn once: its picture, not a live 3D view (owner, Dec 9: frame drops on
+                // switching shelves and opening projects). The card whose album plays stays live, so its disc spins.
+                Image(uiImage: pic).resizable()
+                    .shadow(color: t.dark ? Color.white.opacity(0.22) : .clear, radius: 1.2)
+            }
+            else if let scene, ignoreFlat || !flat { CaseView(scene: scene, turning: spinning, still: still, recordIn: recordIn, recordSpin: playKey != nil && records.playing == playKey, solo: soloed, onSolo: { on in withAnimation(.snappy) { soloed = on } },
+                                                              onSnap: snapHandler(scene))
                 // dark mode: a faint light rim so a dark sleeve still stands off the black page (owner: "can't see on dark
                 // mode for darker covers"); the record itself is 20 % off black
                 .shadow(color: t.dark ? Color.white.opacity(0.22) : .clear, radius: 1.2)
@@ -109,6 +138,7 @@ struct AlbumArt3D: View {
                 } else { flatCover }
             }
         }
+        .background { if still { GeometryReader { g in Color.clear.onAppear { box = g.size }.onChange(of: g.size) { _, n in box = n } } } }
         .animation(.easeOut(duration: 0.35), value: scene != nil && (ignoreFlat || !flat))
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
@@ -240,11 +270,14 @@ struct CaseView: UIViewRepresentable {
     /// The CD Player: how far a finger has turned the disc (radians, forward is clockwise on screen), or nil when no
     /// finger is on it. While turned, the disc follows the finger exactly, as the waveform's needle does (owner, Dec 9).
     var turnAngle: Double? = nil
+    /// A Library card: a picture of it once drawn and settled, so the card can show that in place of a live 3D view.
+    var onSnap: ((UIImage) -> Void)? = nil
 
     func makeUIView(context: Context) -> SCNView {
         let v = SizedSCNView(frame: .zero)
         let c = context.coordinator
-        v.onLayout = { [weak c] size in c?.fit(size) }
+        v.onLayout = { [weak c] size in c?.fit(size); c?.snapSoon() }
+        c.view = v
         v.backgroundColor = .clear
         v.antialiasingMode = .multisampling2X
         // ProMotion: the screen's full rate (up to 120) on pages and in the player, where the case always hovers; Library
@@ -282,6 +315,8 @@ struct CaseView: UIViewRepresentable {
         context.coordinator.onSolo = onSolo
         if onDisc != nil { context.coordinator.onDisc = onDisc }
         context.coordinator.pin(solo)
+        context.coordinator.onSnap = onSnap
+        context.coordinator.snapSoon()
     }
 
     static func dismantleUIView(_ v: SCNView, coordinator: Coordinator) { v.isPlaying = false; v.scene = nil }
@@ -290,7 +325,14 @@ struct CaseView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { let c = Coordinator(); c.clearFront = true; c.recIn = recordIn; c.tile = still; return c }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate, SCNSceneRendererDelegate {
-        var onDisc: (((CGPoint, CGFloat)?) -> Void)?
+        /// What SceneKit's render thread reads each frame (the disc, the model, the callback) is set on the main thread
+        /// when the song changes: read and written under this lock, or a switch to another album crashed the app (owner, Dec 9).
+        private let gate = NSLock()
+        private var _onDisc: (((CGPoint, CGFloat)?) -> Void)?
+        var onDisc: (((CGPoint, CGFloat)?) -> Void)? {
+            get { gate.lock(); defer { gate.unlock() }; return _onDisc }
+            set { gate.lock(); _onDisc = newValue; gate.unlock() }
+        }
         private var lastDisc: (CGPoint, CGFloat)?
         /// Each frame, after the slides and spins: the disc's middle and rim, projected onto the view.
         func renderer(_ r: SCNSceneRenderer, didApplyAnimationsAtTime _: TimeInterval) {
@@ -334,8 +376,29 @@ struct CaseView: UIViewRepresentable {
             return abs(s.x) > abs(s.y) * 1.2
         }
         let camera = SCNNode()
-        var model: SCNNode?
+        private var _model: SCNNode?
+        var model: SCNNode? {
+            get { gate.lock(); defer { gate.unlock() }; return _model }
+            set { gate.lock(); _model = newValue; gate.unlock() }
+        }
         var source: SCNScene?
+        weak var view: SCNView?
+        var onSnap: ((UIImage) -> Void)?
+        private var snapAsked = ""
+        /// Once the card has settled (its record slid in or out), a picture of it for CardSnaps. Asked again only when
+        /// the case, the record's place or the size changes.
+        func snapSoon() {
+            guard onSnap != nil, let v = view, let s = source, v.bounds.width > 1, v.bounds.height > 1 else { return }
+            let key: String = String(UInt(bitPattern: ObjectIdentifier(s).hashValue)) + (recIn ? "in" : "out") + "\(v.bounds.size)"
+            guard key != snapAsked else { return }
+            snapAsked = key
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self, weak v] in
+                guard let self, let v, self.snapAsked == key, v.window != nil, let cb = self.onSnap else { return }
+                let img: UIImage = v.snapshot()
+                // only a picture that kept the clear around the case: else the card stays a live 3D view
+                if CardSnaps.seeThrough(img) { cb(img) }
+            }
+        }
         /// The Library card: the front lid's clear plastic is left out, so nothing lies over the cover; the back and the
         /// tray stay as they are (owner, Dec 7: "front clear, but back tray normal ... nothing obstructing from showing the
         /// cover"). The lid's printed cover and its edge lines stay. The album page and the player keep the whole case.
@@ -480,7 +543,11 @@ struct CaseView: UIViewRepresentable {
             centreOut = SCNVector3(g.x0 - (outMid - g.piv) * g.sc, centreOut.y, centreOut.z)
             if !recIn && !soloing { for sl in slides { sl.node.removeAction(forKey: "slide"); sl.node.position = sl.out }; m.removeAction(forKey: "slide"); m.position = centreOut }
         }
-        private var recNode: SCNNode?
+        private var _recNode: SCNNode?
+        private var recNode: SCNNode? {
+            get { gate.lock(); defer { gate.unlock() }; return _recNode }
+            set { gate.lock(); _recNode = newValue; gate.unlock() }
+        }
         /// Hold a CD or vinyl: only its disc or record shows, centred where the case is, and stays; hold it again and the case comes back
         /// (owner, Dec 7 and 8). Not on Library cards: holding a card moves it or opens its menu.
         private var others: [SCNNode] = []
@@ -510,7 +577,11 @@ struct CaseView: UIViewRepresentable {
             m.removeAction(forKey: "slide"); m.runAction(c, forKey: "slide")
             spin.removeAction(forKey: "size"); spin.runAction(.scale(to: 1, duration: t), forKey: "size")
         }
-        private var recAxis = SCNVector3(0, 0, 1)
+        private var _recAxis = SCNVector3(0, 0, 1)
+        private var recAxis: SCNVector3 {
+            get { gate.lock(); defer { gate.unlock() }; return _recAxis }
+            set { gate.lock(); _recAxis = newValue; gate.unlock() }
+        }
         private var recSpinning = false
         /// A finger turns the disc (the CD Player): its own spin stops and the disc goes round with the finger, by the
         /// same angle as the waveform's needle; when the finger lifts, the spin starts again.
@@ -785,6 +856,35 @@ struct CaseView: UIViewRepresentable {
 }
 
 /// An SCNView that reports its size once laid out, so the vinyl's record comes out only as far as it shows whole.
+/// Pictures of Library cards that were drawn in 3D once (owner, Dec 9: switching shelves and opening projects dropped
+/// frames, each card being its own live 3D view). The newest 36 are kept.
+@MainActor enum CardSnaps {
+    private static var pics: [String: UIImage] = [:]
+    private static var order: [String] = []
+    static func get(_ k: String) -> UIImage? { pics[k] }
+    static func put(_ img: UIImage, _ k: String) {
+        if pics[k] == nil { order.append(k) }
+        pics[k] = img
+        while order.count > 36 { pics[order.removeFirst()] = nil }
+    }
+    /// Whether any corner of the picture is see-through (the view's clear ground came through).
+    static func seeThrough(_ img: UIImage) -> Bool {
+        guard let cg = img.cgImage else { return false }
+        let w: CGFloat = CGFloat(cg.width), h: CGFloat = CGFloat(cg.height)
+        let corners: [CGPoint] = [CGPoint(x: 0, y: 0), CGPoint(x: -(w - 1), y: 0), CGPoint(x: 0, y: -(h - 1)), CGPoint(x: -(w - 1), y: -(h - 1))]
+        for o in corners {
+            var px = [UInt8](repeating: 255, count: 4)
+            let space = CGColorSpaceCreateDeviceRGB()
+            let info: UInt32 = CGImageAlphaInfo.premultipliedLast.rawValue
+            guard let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space, bitmapInfo: info) else { return false }
+            ctx.clear(CGRect(x: 0, y: 0, width: 1, height: 1))
+            ctx.draw(cg, in: CGRect(x: o.x, y: o.y, width: w, height: h))
+            if px[3] < 8 { return true }
+        }
+        return false
+    }
+}
+
 final class SizedSCNView: SCNView {
     var onLayout: ((CGSize) -> Void)?
     override func layoutSubviews() { super.layoutSubviews(); onLayout?(bounds.size) }
