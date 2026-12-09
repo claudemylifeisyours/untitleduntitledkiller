@@ -83,7 +83,7 @@ struct RootView: View {
                         }
                         .allowsHitTesting(false).transition(.opacity).zIndex(1)
                 }
-                if hasSong { MiniPlayer(open: { open() }, lift: lift, lifted: lifted).padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
+                if hasSong { MiniPlayer(open: { open() }, lift: lift, lifted: lifted, covered: playerOpen || cdPlayer).padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
 
                 if playerOpen {
                     // the page stays in sight behind the island, softened; a tap on it closes the player
@@ -304,6 +304,9 @@ struct MiniPlayer: View {
 
     var lift: (CGFloat) -> Void = { _ in }
     var lifted: (CGFloat, CGFloat) -> Void = { _, _ in }
+    /// The Music Player or the CD Player is open over the island: its waveform stops moving every frame (it is under
+    /// the player's blur, which would be redrawn each frame with it).
+    var covered = false
     /// A hold on the island: the waveform zooms in under a fixed needle and slides with the finger (owner).
     @State private var scrubbing = false
     /// Where the song stood when the hold began, and where the finger has slid it.
@@ -473,7 +476,7 @@ struct MiniPlayer: View {
             .background(GeometryReader { g in Color.clear.onAppear { nameBox.rect = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in nameBox.rect = f } })
             // always the zoomed waveform: the song slides under a fixed needle in the middle, with the time over it (owner's reference)
             // drawn every frame while playing, from the player's own clock (owner: it moved at about 2 frames a second)
-            TimelineView(.animation(minimumInterval: nil, paused: !p.playing || scrubbing)) { _ in
+            TimelineView(.animation(minimumInterval: nil, paused: !p.playing || scrubbing || covered)) { _ in
                 ZoomWave(peaks: p.peaks, time: scrubAt ?? (p.playing ? p.liveTime : p.time), duration: p.duration, window: window)
             }
                 .frame(width: 150, height: 34)
