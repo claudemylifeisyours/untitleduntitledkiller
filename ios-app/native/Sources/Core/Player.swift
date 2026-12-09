@@ -295,7 +295,7 @@ struct QueueItem: Identifiable, Equatable {
         preTask = Task {
             guard let url = try? await it.resolve(), !Task.isCancelled, self.upcoming == i, self.queue.indices.contains(i), self.queue[i].id == id,
                   let cur = self.av.currentItem else { return }
-            let item = AVPlayerItem(asset: Self.asset(url)); item.preferredForwardBufferDuration = 8
+            let item = AVPlayerItem(asset: Self.asset(url)); item.preferredForwardBufferDuration = 30
             self.av.insert(item, after: cur)
             self.pre = (i, id, item); self.av.actionAtItemEnd = .advance
         }
@@ -328,7 +328,7 @@ struct QueueItem: Identifiable, Equatable {
                 // an active playback session is what puts the song on the lock screen and in the Dynamic Island (owner)
                 try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
                 activateSession()
-                let pi = AVPlayerItem(asset: w?.asset ?? Self.asset(url)); pi.preferredForwardBufferDuration = 8 // start as soon as a few seconds are in
+                let pi = AVPlayerItem(asset: w?.asset ?? Self.asset(url)); pi.preferredForwardBufferDuration = 30 // a longer reserve ahead, so a slow moment in the stream does not stall
                 av.automaticallyWaitsToMinimizeStalling = true
                 dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; av.play(); playing = true; error = nil; settleCheck()
                 nowPlaying(); loadArt(it); warmNext(); refreshPreload()
@@ -337,13 +337,17 @@ struct QueueItem: Identifiable, Equatable {
                 if let p = Self.peakCache[it.id] ?? Self.storedPeaks(it.id) { peaks = p; Self.peakCache[it.id] = p }
                 else if url.isFileURL { Task.detached(priority: .userInitiated) { await self.makePeaks(url, for: it.id) } }
                 else {
-                    // a streamed song gets its waveform too (owner: "fix wave form it's flat"), as soon as the song itself
-                    // has enough to keep playing, so it keeps the bandwidth first; the waveform is then kept on the phone
+                    // a streamed song gets its waveform too (owner: "fix wave form it's flat"). The second download waits so
+                    // the song keeps the bandwidth first: on Wi-Fi until the song can keep playing, on a metered connection
+                    // until the whole song is buffered. The waveform is then kept on the phone.
                     Task {
-                        for _ in 0..<20 {
+                        while true {
                             try? await Task.sleep(for: .milliseconds(500))
                             guard self.current?.id == it.id else { return }
-                            if self.av.currentItem?.isPlaybackLikelyToKeepUp == true { break }
+                            let keepsUp = self.av.currentItem?.isPlaybackLikelyToKeepUp == true
+                            let onWiFi = !Net.shared.expensive
+                            if onWiFi && keepsUp { break }
+                            if Self.fullyBuffered(pi) { break }
                         }
                         guard self.current?.id == it.id else { return }
                         Task.detached(priority: .utility) { await self.makePeaks(url, for: it.id) }
@@ -355,6 +359,19 @@ struct QueueItem: Identifiable, Equatable {
                 if queue.count > 1 { next() } else { dropPreload(); av.removeAllItems(); playing = false; nowPlaying() } // never the old song under this title
             }
         }
+    }
+
+    /// The item's loaded ranges cover the whole song.
+    private static func fullyBuffered(_ item: AVPlayerItem) -> Bool {
+        let d = item.duration.seconds
+        guard d.isFinite, d > 0 else { return false }
+        for v in item.loadedTimeRanges {
+            let r = v.timeRangeValue
+            let start: Double = r.start.seconds
+            let end: Double = start + r.duration.seconds
+            if start <= 0.5, end >= d - 0.5 { return true }
+        }
+        return false
     }
 
     /// The server's links carry no file extension, and the type it sends is the one saved with the upload (often none,

@@ -6,11 +6,15 @@ import Network
 @MainActor final class Net: ObservableObject {
     static let shared = Net()
     @Published private(set) var online = true
+    /// The connection is metered (cellular, a hotspot or Low Data Mode). Not published: nothing redraws on it.
+    private(set) var expensive = true
     private let monitor = NWPathMonitor()
     private init() {
         monitor.pathUpdateHandler = { path in
             let on = path.status == .satisfied
+            let costly = path.isExpensive || path.isConstrained
             Task { @MainActor in
+                Net.shared.expensive = costly
                 let back = on && !Net.shared.online
                 Net.shared.online = on
                 if back { NotificationCenter.default.post(name: Net.back, object: nil) }
