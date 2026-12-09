@@ -853,17 +853,20 @@ extension View {
     /// Whether a song of it is not on this iPhone yet (never without an account).
     static func needed(_ c: Col) -> Bool {
         let lib = Library.shared, off = Offline.shared
-        if lib.guest { return false }
+        if lib.guest || off.albums.contains(AlbumRef.col(c.id).id) { return false }
         let songs: [Track] = lib.tracks(of: c)
         return !songs.allSatisfy { off.has($0.fileKey) || LocalMigration.isOnThisPhone($0.fileKey) }
     }
     static func needed(_ o: Owned) -> Bool {
         let off = Offline.shared
+        if off.albums.contains(AlbumRef.owned(o).id) { return false }
         return !Library.shared.guest && !o.songs.indices.allSatisfy { off.has(Offline.ownedKey(o, n: $0)) }
     }
     static func col(_ c: Col) {
         let name = c.name, rid = AlbumRef.col(c.id).id, off = Offline.shared
         if off.albums.contains(rid) { return }
+        guard Net.shared.online else { Uploads.shared.say("Downloading needs a connection."); return }
+        keepLooks(.col(c.id), art: nil, col: c)
         off.albums.insert(rid)
         Uploads.shared.say("Downloading \(name)…")
         Task { @MainActor in
@@ -882,9 +885,26 @@ extension View {
             Uploads.shared.say(failed ? "Some songs of \(name) could not be downloaded. Please try again." : "\(name) is on this iPhone.")
         }
     }
+    /// The cover, the CD and the vinyl go with the songs, so the album shows them offline too (as the album page's
+    /// download; owner, Dec 8).
+    private static func keepLooks(_ ref: AlbumRef, art: URL?, col: Col?) {
+        Task { @MainActor in
+            var a: URL? = art
+            if a == nil, let c = col { a = await Library.shared.coverURL(c) }
+            if let u = a {
+                let k = CoverCache.key(u)
+                if await CoverCache.shared.disk(k) == nil { _ = await CoverCache.shared.fetch(u, key: k) }
+                if let id = col?.cover { _ = await CoverCache.shared.fetch(u, key: "art:" + id) }
+            }
+            _ = await CaseModels.shared.scene(ref, .cd)
+            _ = await CaseModels.shared.scene(ref, .vinyl)
+        }
+    }
     static func owned(_ o: Owned) {
         let name = o.title, L = PlayActions.items(owned: o), rid = AlbumRef.owned(o).id, off = Offline.shared
         if off.albums.contains(rid) { return }
+        guard Net.shared.online else { Uploads.shared.say("Downloading needs a connection."); return }
+        keepLooks(.owned(o), art: Library.shared.coverURL(o), col: nil)
         off.albums.insert(rid)
         Uploads.shared.say("Downloading \(name)…")
         Task { @MainActor in

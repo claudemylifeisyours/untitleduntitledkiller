@@ -234,7 +234,7 @@ struct AlbumView: View {
                         Text("It takes \(removeSize) of storage on this iPhone. The songs stay in your cloud and play from there.")
                     }
                 } else {
-                    Button { if !fetching { saveAll() } } label: {
+                    Button { if !fetching && !offline.albums.contains(ref.id) { saveAll() } } label: {
                         if fetching || downloading { DownloadRing(done: savedCount, total: cloudKeys.count) }
                         else { Image(systemName: "arrow.down").font(.system(size: 18, weight: .bold)) }
                     }
@@ -440,7 +440,7 @@ struct AlbumView: View {
                 if on { songOver = nil; songAt = nil } else { carry.point = nil }
             }
             follow = { p, tall in overDisc(p, tall, from: disc) }
-            gap = { g in if songAt != g { songAt = g } }
+            gap = { g in if songOver == disc, songAt != g { songAt = g } }
         }
         let incoming: Bool = disc != nil && songOver == disc
         return TrackList(lines: part.enumerated().map { i, r in
@@ -612,9 +612,11 @@ struct AlbumView: View {
         let rf = ref
         Task { _ = await CaseModels.shared.scene(rf, .cd); _ = await CaseModels.shared.scene(rf, .vinyl) }
         fetching = true
+        offline.albums.insert(rf.id) // the Library card's play key shows the ring too
         Task {
             for r in list where !offline.has(r.key) && !LocalMigration.isOnThisPhone(r.key) { if let u = try? await r.item.resolve() { try? await offline.save(r.key, from: u) } }
             fetching = false
+            offline.albums.remove(rf.id)
         }
     }
 }

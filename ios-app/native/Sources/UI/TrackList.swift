@@ -114,6 +114,9 @@ struct TrackList: View {
                             case .changed:
                                 guard held == id else { return }
                                 follow(p)
+                            case .cancelled, .failed:
+                                outside = false // cut off (a call, a system gesture): the song never goes to another disc
+                                drop()
                             default: drop()
                             }
                         }
