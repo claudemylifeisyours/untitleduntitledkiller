@@ -626,7 +626,7 @@ struct MsgThread: Equatable {
         for c in all where (c.kind == "group" || (c.kind == "channel" && c.isPublic != true)) && names[c.id] == nil && !metaTried.contains(c.id) {
             metaTried.insert(c.id)
             if let r = try? await API.call("/v1/msg/chats/\(c.id)/messages?device=\(d)&kind=meta", as: MsgList.self), let m = r.messages.first, g == gen { await openMessage(m, chat: c) }
-            guard g == gen else { return }
+            guard g == gen else { metaTried.remove(c.id); return } // dropped, not tried: the next open asks again
         }
         if full { if let s = try? await API.json("/v1/msg/settings"), g == gen { fwdNobody = (s["fwd"] as? String) == "nobody" } }
         guard g == gen else { return }

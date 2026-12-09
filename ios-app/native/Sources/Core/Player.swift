@@ -220,7 +220,7 @@ struct QueueItem: Identifiable, Equatable {
         if Hub.shared.drive(.toggle) { return }
         if current == nil { return }
         // still being fetched: the key only says whether it starts when ready (there is no audio to play or pause yet)
-        if fetching { holdPlay.toggle(); playing = !holdPlay; nowPlaying(); return }
+        if fetching { holdPlay = playing; if holdPlay { av.pause() }; playing = !holdPlay; nowPlaying(); return } // follows what the key shows; the player is held too (the lock screen may have started it)
         if av.timeControlStatus == .paused { activateSession(); av.play() } else { av.pause() }
         playing = av.timeControlStatus != .paused; nowPlaying()
         settleCheck()
@@ -404,7 +404,7 @@ struct QueueItem: Identifiable, Equatable {
                 let pi = AVPlayerItem(asset: w?.asset ?? Self.asset(url)); pi.preferredForwardBufferDuration = 30 // a longer reserve ahead, so a slow moment in the stream does not stall
                 av.automaticallyWaitsToMinimizeStalling = true
                 dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; error = nil; failRun = 0
-                if holdPlay { holdPlay = false; playing = false } else { av.play(); playing = true; settleCheck() } // paused while it loaded: it waits, ready
+                if holdPlay { holdPlay = false; av.pause(); playing = false } else { av.play(); playing = true; settleCheck() } // paused while it loaded: it waits, ready
                 nowPlaying(); loadArt(it); warmNext(); refreshPreload()
                 loadPeaks(it, url: url, item: pi)
             } catch {
