@@ -3,7 +3,7 @@ import SceneKit
 
 /// The CD Player (owner, Dec 8): the album playing as its real 3D CD case. Stopped, the disc rests in the case; playing,
 /// it slides out and spins. Turn the disc with a finger to scrub: the song's waveform shows round the side that pokes out,
-/// top to bottom, only while it is turned (owner, Dec 9), and the disc goes round exactly as far as the needle moves.
+/// bottom to top, only while it is turned (owner, Dec 9), and the disc goes round exactly as far as the needle moves.
 /// Disc only (the ••• key, or hold the case) shows the disc alone, turned the same way.
 /// CD only for now: no vinyl on this page (owner, Dec 8: testing more versions is tedious).
 struct CDPlayerView: View {
@@ -172,12 +172,12 @@ struct CDPlayerView: View {
         // each step from the last one (the shortest way round), so a long turn past half a circle never jumps
         var step: Double = from.a.isNaN ? 0 : a - from.a
         if step > .pi { step -= 2 * .pi } else if step < -.pi { step += 2 * .pi }
-        let f: Double = min(1, max(0, from.f + step / span))
+        let f: Double = min(1, max(0, from.f - step / span)) // the song runs up the arc: a turn the other way goes forward
         turnFrom = (a: a, f: f, f0: from.f0)
         let s: Double = f * p.duration
         if scrub == nil { Haptic.hold() } else if let o = scrub, Int(o / 5) != Int(s / 5) { Haptic.tick() } // a tick every 5 s
         scrub = s
-        turnAngle = (f - from.f0) * span // the needle's angle: the disc turns exactly as far
+        turnAngle = (from.f0 - f) * span // the needle's angle: the disc turns exactly as far
     }
     private func endTurn() {
         // barely turned (a touch, not a turn): no seek
@@ -419,10 +419,12 @@ private struct DiscCover: View {
     }
 }
 
-/// The one-sided radial waveform: from the top of the disc, round its right side, to the bottom. Played part in the
+/// The one-sided radial waveform: from the bottom of the disc, round its right side, up to the top (owner, Dec 9). Played part in the
 /// theme's ink, the rest faint, the playhead and its knob in the accent.
 struct DiscWave: View {
     static let a0 = -Double.pi / 2 + 0.12, a1 = Double.pi / 2 - 0.12
+    /// Where a point `f` of the way through the song sits: the start at the bottom (a1), the end at the top (a0).
+    static func angle(_ f: Double) -> Double { a1 - (a1 - a0) * f }
     var peaks: [Float]
     var played: Double
     var centre: CGPoint
@@ -435,7 +437,7 @@ struct DiscWave: View {
             guard n > 1 else { return }
             var on = Path(), off = Path()
             for (i, v) in peaks.enumerated() {
-                let f = Double(i) / Double(n - 1), a = Self.a0 + (Self.a1 - Self.a0) * f
+                let f = Double(i) / Double(n - 1), a = Self.angle(f)
                 let len = 3 + CGFloat(v) * maxLen
                 let u = CGPoint(x: cos(a), y: sin(a))
                 var b = Path()
@@ -446,7 +448,7 @@ struct DiscWave: View {
             let style = StrokeStyle(lineWidth: 2.6, lineCap: .round)
             ctx.stroke(off, with: .color(ink.opacity(0.28)), style: style)
             ctx.stroke(on, with: .color(ink), style: style)
-            let a = Self.a0 + (Self.a1 - Self.a0) * min(1, max(0, played)), u = CGPoint(x: cos(a), y: sin(a))
+            let a = Self.angle(min(1, max(0, played))), u = CGPoint(x: cos(a), y: sin(a))
             var head = Path()
             head.move(to: CGPoint(x: centre.x + u.x * (radius - 4), y: centre.y + u.y * (radius - 4)))
             head.addLine(to: CGPoint(x: centre.x + u.x * (radius + gap + maxLen + 6), y: centre.y + u.y * (radius + gap + maxLen + 6)))

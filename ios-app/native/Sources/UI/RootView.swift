@@ -347,6 +347,9 @@ struct MiniPlayer: View {
     @State private var stopped = false
     @State private var stopGen = 0
     @State private var resumeOnUndo = false
+    /// Paused by a person (not the paused song brought back at launch): after 25 seconds the island closes and
+    /// everything stops (owner, Dec 9).
+    @State private var idleArmed = false
 
     var body: some View {
         Group {
@@ -355,6 +358,15 @@ struct MiniPlayer: View {
         // a song started again meanwhile (the lock screen, another page): the island is back and nothing stops
         .onChange(of: p.playing) { _, on in if on && stopped { stopGen += 1; stopped = false } }
         .onChange(of: p.current?.id) { _, _ in if stopped { stopGen += 1; stopped = false } }
+        .onChange(of: p.playing) { was, on in idleArmed = was && !on }
+        .task(id: idleArmed && !covered) {
+            guard idleArmed, !covered else { return }
+            try? await Task.sleep(for: .seconds(25))
+            guard !Task.isCancelled, idleArmed, !p.playing, hub.remote == nil, p.current != nil else { return }
+            stopGen += 1
+            stopped = false
+            withAnimation(.spring(duration: 0.35)) { p.stopAll() }
+        }
     }
 
     private var undoChip: some View {
@@ -410,7 +422,14 @@ struct MiniPlayer: View {
                                 Haptic.hold()
                                 touch = nil; openSource(of: p.current); return
                             }
-                            guard atWave else { return }
+                            if !atWave {
+                                // a longer hold anywhere else on the island: it closes and the song stops (owner, Dec 9)
+                                try? await Task.sleep(for: .seconds(0.25))
+                                guard touch == started, !moved, hub.remote == nil else { return }
+                                touch = nil
+                                stopWithUndo()
+                                return
+                            }
                             Haptic.hold()
                             scrubFrom = p.time
                             withAnimation(.spring(duration: 0.25)) { scrubbing = true }
@@ -464,7 +483,7 @@ struct MiniPlayer: View {
                 })
             .accessibilityAction(named: "Open the player") { open() }
             .accessibilityAction(named: "Stop") { stopWithUndo() }
-            .accessibilityHint("Slide the waveform to move through the song. Hold the name to open its page. Pull up to open the player. Swipe down to stop.")
+            .accessibilityHint("Slide the waveform to move through the song. Hold the name to open its page. Hold anywhere else to stop. Pull up to open the player. Swipe down to stop.")
     }
 
     /// The owner's reference (the phone web app): the round cover is the play and pause key, the song with

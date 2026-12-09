@@ -170,7 +170,7 @@ struct QueueItem: Identifiable, Equatable {
         // an empty queue (the app opening, before restore) keeps last time's save; Stop clears it
         guard at >= 0 else { if !queue.isEmpty { UserDefaults.standard.removeObject(forKey: Self.resumeKey) }; return }
         let t: Double = resumeAt ?? liveTime
-        let d: [String: Any] = ["q": rows, "i": at, "t": t, "s": shuffle]
+        let d: [String: Any] = ["q": rows, "i": at, "t": t, "s": shuffle, "d": duration]
         UserDefaults.standard.set(d, forKey: Self.resumeKey)
     }
     /// Once the library has loaded: last time's queue and song, paused. Play picks up at the same place.
@@ -210,6 +210,16 @@ struct QueueItem: Identifiable, Equatable {
         let t: Double = d["t"] as? Double ?? 0
         resumeId = items[idx].id
         resumeAt = t > 1 ? t : nil
+        // the island's waveform needs the song's length before it is loaded, or it draws nothing (owner: empty waveform)
+        var len: Double = d["d"] as? Double ?? 0
+        if len <= 0, at < rows.count, let tid = rows[at]["t"], let tr = lib.track(tid) { len = tr.dur }
+        duration = max(0, len)
+        time = len > 0 ? min(t, len) : t
+        let key = items[idx].waveKey, id = items[idx].id
+        if Self.peakCache[key] == nil, let got = await Self.readStoredPeaks(key) {
+            Self.peakCache[key] = got
+            if current?.id == id { peaks = got }
+        }
     }
 
     // MARK: queue
