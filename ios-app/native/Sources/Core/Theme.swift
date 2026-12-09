@@ -552,11 +552,21 @@ private struct SilverKeySurface<S: Shape>: ViewModifier {
 enum UISize {
     static let key = "ui.size"
     static let steps: [DynamicTypeSize] = [.xSmall, .small, .medium, .large, .xLarge, .xxLarge, .xxxLarge]
+    /// Icon size (owner, Dec 9: "ui scaling for text and icons, separately and together"): small, medium or large,
+    /// the sizes iOS draws its symbols at. With `together` on, the text size picks it.
+    static let iconKey = "ui.icons"
+    static let togetherKey = "ui.together"
+    static func iconScale(_ name: String) -> Image.Scale { name == "small" ? .small : name == "large" ? .large : .medium }
+    /// The icon size that goes with a text step: the two smallest steps small, the two largest large.
+    static func iconScale(forText step: Int) -> Image.Scale { step < 0 ? .medium : step <= 1 ? .small : step >= 5 ? .large : .medium }
 }
 struct UISizeModifier: ViewModifier {
     @AppStorage(UISize.key) private var size = -1
+    @AppStorage(UISize.iconKey) private var icons = "medium"
+    @AppStorage(UISize.togetherKey) private var together = false
     func body(content: Content) -> some View {
-        if UISize.steps.indices.contains(size) { content.dynamicTypeSize(UISize.steps[size]) } else { content }
+        let scale = together ? UISize.iconScale(forText: size) : UISize.iconScale(icons)
+        if UISize.steps.indices.contains(size) { content.dynamicTypeSize(UISize.steps[size]).imageScale(scale) } else { content.imageScale(scale) }
     }
 }
 

@@ -12,6 +12,8 @@ struct SettingsView: View {
     @State private var confirmSignOut = false
     @AppStorage(UISize.key) private var uiSize = -1
     @AppStorage(PageLayout.key) private var pageLayout = PageLayout.compass
+    @AppStorage(UISize.iconKey) private var iconSize = "medium"
+    @AppStorage(UISize.togetherKey) private var sizeTogether = false
     var body: some View {
         NavigationStack {
             Form {
@@ -23,17 +25,24 @@ struct SettingsView: View {
                         Text("Project and album pages")
                         ChoiceSwitch(choices: [(PageLayout.compass, "Compass"), (PageLayout.compact, "Compact")], value: $pageLayout)
                     }
+                    Toggle("Text and icons together", isOn: $sizeTogether)
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("Text size")
+                            Text(sizeTogether ? "Size" : "Text size")
                             Spacer()
                             if uiSize >= 0 { Button("Match the iPhone") { uiSize = -1 }.font(.compass(14, .bold)).buttonStyle(.borderless) }
                         }
                         HStack(spacing: 10) {
                             Text("A").font(.system(size: 13))
                             Slider(value: Binding<Double>(get: { Double(uiSize >= 0 ? uiSize : 3) }, set: { uiSize = Int($0.rounded()) }), in: 0...Double(UISize.steps.count - 1), step: 1)
-                                .accessibilityLabel("Text size")
+                                .accessibilityLabel(sizeTogether ? "Text and icon size" : "Text size")
                             Text("A").font(.system(size: 22))
+                        }
+                    }
+                    if !sizeTogether {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Icon size")
+                            ChoiceSwitch(choices: [("small", "Small"), ("medium", "Medium"), ("large", "Large")], value: $iconSize)
                         }
                     }
                 }
