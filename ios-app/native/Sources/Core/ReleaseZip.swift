@@ -2,15 +2,18 @@ import Foundation
 import UIKit
 
 /// The "for release" zip (the desktop's exportDisc(cid, 'full')): one folder named "<Artist> - <Album> (<date>)" with
-/// Artwork/, Tracks/ (numbered, the version in use, original bytes), Instrumentals/, Tracklist.txt and release.json.
-/// Files come from this iPhone first (LocalFiles), then the cloud's original when online (as FileExport.song), then the
-/// downloaded copy kept for offline listening. The zip is written to disk in 1 MB pieces (STORE, no compression), so a
-/// large release never sits in memory. The caller deletes the returned zip when the share window is done.
+/// Artwork/, Tracks/ (numbered, the version in use; WAV, MP3 and FLAC tagged with the song's details and the cover, in a
+/// copy: AudioTags), Instrumentals/, Tracklist.txt, Song info.txt, README.txt, release.json and 3D CD/ (the project's
+/// saved CD: ReleaseCD). Files come from this iPhone first (LocalFiles), then the cloud's original when online (as
+/// FileExport.song), then the downloaded copy kept for offline listening. The zip is written to disk in 1 MB pieces
+/// (STORE, no compression), so a large release never sits in memory. The caller deletes the returned zip when the share
+/// window is done.
 @MainActor enum ReleaseZip {
     /// Builds "<release name>.zip" in a temporary folder and returns its URL. progress: 0...1 and a short formal line ("Adding 3 of 12…").
     static func make(_ c: Col, progress: @escaping (Double, String) -> Void) async throws -> URL {
         #if DEBUG
         assert(ReleaseZipCRC32.selfCheck(), "CRC-32 self-check failed")
+        assert(AudioTags.selfCheck(), "Audio tag self-check failed")
         #endif
         let fm = FileManager.default
         let uid = UUID().uuidString
@@ -53,7 +56,7 @@ import UIKit
         let lib = Library.shared
         let fm = FileManager.default
         let name: String = releaseName(c)
-        let ts: [Track] = lib.tracks(of: c)
+        let ts: [Track] = ReleaseTexts.tracks(c) // disc by disc, as on the computer
         let ins: [Track] = c.isFolder ? [] : c.inst.compactMap { lib.track($0) }
         progress(0, "Preparing the release…")
 
@@ -66,8 +69,10 @@ import UIKit
             let label: String = i == 0 ? "Cover" : "Cover " + String(i + 1)
             wants.append(Want(key: "art:" + id, base: "Artwork/" + label, ext: "jpg", title: label, cover: true))
         }
+        var trackWant: [Int] = []  // per song, its index in wants
         for (i, t) in ts.enumerated() {
             let base: String = "Tracks/" + two(i + 1) + " " + safe(t.title)
+            trackWant.append(wants.count)
             wants.append(Want(key: t.fileKey, base: base, ext: fileExt(t), title: t.title, cover: false))
         }
         var instWant: [Int] = []   // per instrumental, its index in wants
@@ -98,7 +103,7 @@ import UIKit
         }
 
         // 3. the cloud's original files (never the streaming copy), one at a time into the work folder
-        let share: Double = fetch.isEmpty ? 0 : 0.6
+        let share: Double = fetch.isEmpty ? 0 : 0.5
         if !fetch.isEmpty {
             progress(0, "Getting the files…")
             let keys: [String] = fetch.map { wants[$0].key }
@@ -118,7 +123,43 @@ import UIKit
             }
         }
 
-        // 4. the entries, in the computer's order: Artwork, Tracks, Instrumentals, Tracklist.txt, release.json
+        // 3b. the song details and the cover written into a copy of each song (the file itself is never changed), as on
+        // the computer: WAV, MP3 and FLAC by their first bytes; other kinds, and a file that cannot be read, go as they are
+        let tagShare: Double = 0.15
+        let art: AudioTagArt? = coverArt(c, wants, got)
+        let year = String((c.targetDate ?? "").prefix(4))
+        let room: Bool = roomToTag(got, trackWant)
+        if room {
+            for (j, t) in ts.enumerated() {
+                try Task.checkCancellation()
+                let i: Int = trackWant[j]
+                guard let g = got[i], let src = g.file, let kind = Offline.sniff(src), AudioTags.kinds.contains(kind) else { continue }
+                let p: Double = share + tagShare * Double(j) / Double(ts.count)
+                progress(p, "Adding the song details to " + String(j + 1) + " of " + String(ts.count) + "…")
+                let meta = AudioTagMeta(n: j + 1, of: ts.count, title: t.title, artist: artistOf(t, c), album: c.name, year: year, comment: "", art: art)
+                let dst: URL = work.appendingPathComponent("tagged-" + String(j) + "." + g.ext)
+                let job = Task.detached(priority: .userInitiated) { () -> Bool in
+                    AudioTags.writeTagged(src, kind: kind, meta: meta, to: dst)
+                }
+                let ok: Bool = await job.value
+                if !ok { continue }
+                // a downloaded original is not needed once its tagged copy is made
+                if src.path.hasPrefix(work.path + "/") { try? fm.removeItem(at: src) }
+                got[i] = Got(file: dst, data: nil, ext: g.ext)
+            }
+        }
+        try Task.checkCancellation()
+
+        // 3c. the 3D CD: the project's saved CD; left out when it has none or anything fails
+        var cd: ReleaseCD.Folder? = nil
+        if !c.isFolder {
+            progress(share + tagShare, "Adding the 3D CD…")
+            cd = await ReleaseCD.make(c, work: work)
+        }
+        try Task.checkCancellation()
+
+        // 4. the entries, in the computer's order: Artwork, Tracks, Instrumentals, Tracklist.txt, Song info.txt,
+        // README.txt, release.json, 3D CD
         let root: String = name + "/"
         var entries: [ReleaseZipEntry] = [ReleaseZipEntry(path: root, file: nil, data: nil, size: 0, isDir: true)]
         var lastFolder = ""
@@ -145,9 +186,6 @@ import UIKit
                 entries.append(ReleaseZipEntry(path: root + rel, file: f, data: nil, size: size, isDir: false))
             }
         }
-        // shortcut: no tags yet (desktop writes WAV LIST/INFO, MP3 ID3v2.3, FLAC VORBIS_COMMENT + cover); add before 1.0
-        // shortcut: no 3D CD folder yet; add before 1.0
-        // shortcut: no README.txt or Song info.txt yet (the desktop's releaseReadme and projectInfoText); add before 1.0
 
         var pos: [String: Int] = [:]
         for (i, t) in ts.enumerated() where pos[t.id] == nil { pos[t.id] = i + 1 }
@@ -165,8 +203,24 @@ import UIKit
         }
         let txt: String = tracklist(c, ts, instLines)
         entries.append(ReleaseZipEntry(path: root + "Tracklist.txt", file: nil, data: Data(txt.utf8), size: UInt64(txt.utf8.count), isDir: false))
+        let info = Data(ReleaseTexts.songInfo(c).utf8)
+        entries.append(ReleaseZipEntry(path: root + "Song info.txt", file: nil, data: info, size: UInt64(info.count), isDir: false))
+        let readme = Data(ReleaseTexts.readme(c, songs: ts.count, cdModel: cd?.model).utf8)
+        entries.append(ReleaseZipEntry(path: root + "README.txt", file: nil, data: readme, size: UInt64(readme.count), isDir: false))
         let json: Data = try releaseJSON(c, ts, instInfo)
         entries.append(ReleaseZipEntry(path: root + "release.json", file: nil, data: json, size: UInt64(json.count), isDir: false))
+        if let cd {
+            entries.append(ReleaseZipEntry(path: root + "3D CD/", file: nil, data: nil, size: 0, isDir: true))
+            var kitDir = false
+            for part in cd.parts {
+                if part.path.hasPrefix("kit/") && !kitDir {
+                    entries.append(ReleaseZipEntry(path: root + "3D CD/kit/", file: nil, data: nil, size: 0, isDir: true))
+                    kitDir = true
+                }
+                let size: UInt64 = fileSize(part.file)
+                entries.append(ReleaseZipEntry(path: root + "3D CD/" + part.path, file: part.file, data: nil, size: size, isDir: false))
+            }
+        }
 
         // 5. room for it: a plain zip (no ZIP64) holds 4 GB and 65,535 entries
         var need: UInt64 = 22
@@ -184,7 +238,7 @@ import UIKit
         let list: [ReleaseZipEntry] = entries
         let fileCount: Int = entries.filter { !$0.isDir }.count
         let total: UInt64 = entries.reduce(0) { $0 + $1.size }
-        let base: Double = share
+        let base: Double = share + tagShare
         let send: @Sendable (Double, String) -> Void = { p, s in Task { @MainActor in progress(p, s) } }
         let job = Task.detached(priority: .userInitiated) { () throws -> Void in
             try ReleaseZipWriter.write(list, to: zipURL) { (idx: Int, done: UInt64) in
@@ -237,6 +291,38 @@ import UIKit
         }
         guard let f = Offline.shared.file(w.key) else { return nil }
         return Got(file: f, data: nil, ext: extFor(f, w))
+    }
+
+    /// The cover in use as the desktop embeds it (coverArt): about 1000 px square JPEG; nil when there is none.
+    private static func coverArt(_ c: Col, _ wants: [Want], _ got: [Got?]) -> AudioTagArt? {
+        guard let m = c.cover, !m.isEmpty, let w = wants.first, w.key == "art:" + m, got.count == wants.count else { return nil }
+        guard let g = got[0] else { return nil }
+        var raw: Data? = g.data
+        if raw == nil, let f = g.file { raw = try? Data(contentsOf: f) }
+        guard let d = raw, let img = UIImage(data: d) else { return nil }
+        return AudioTagArt.square(img, 1000)
+    }
+
+    /// Whether there is room for a tagged copy of every song as well as the zip; if not, the songs go untagged.
+    private static func roomToTag(_ got: [Got?], _ songs: [Int]) -> Bool {
+        var all: UInt64 = 0
+        var tagged: UInt64 = 0
+        for (i, g) in got.enumerated() {
+            guard let g else { continue }
+            var n = UInt64(g.data?.count ?? 0)
+            if let f = g.file { n = fileSize(f) }
+            all += n
+            if songs.contains(i) { tagged += n }
+        }
+        let space = try? FileManager.default.temporaryDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        guard let free = space?.volumeAvailableCapacityForImportantUsage, free > 0 else { return true }
+        let need: UInt64 = all + tagged + UInt64(64 << 20)
+        return UInt64(free) >= need
+    }
+
+    private static func fileSize(_ f: URL) -> UInt64 {
+        let attrs = try? FileManager.default.attributesOfItem(atPath: f.path)
+        return (attrs?[.size] as? NSNumber)?.uint64Value ?? 0
     }
 
     /// A file's extension: a cover's by its first bytes; a song's from its name, else the version's or the song's.
@@ -370,8 +456,8 @@ import UIKit
         }
         var second: [String] = []
         if !c.artistLine.isEmpty { second.append(c.artistLine) }
-        second.append(c.kindLabel)
-        if let r = releaseLine(c) { second.append(r) }
+        if let k = ReleaseTexts.kind(c) { second.append(k) }
+        if !c.isFolder, let r = releaseLine(c) { second.append(r) }
         let count: String = ts.count == 1 ? "1 song" : String(ts.count) + " songs"
         var s: String = c.name + "\n" + second.joined(separator: " \u{00B7} ") + "\n\n"
         s += lines.joined(separator: "\n") + "\n\n"
