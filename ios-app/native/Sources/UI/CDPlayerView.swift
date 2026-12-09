@@ -318,6 +318,8 @@ struct CDPlayerView: View {
     /// A copy of a made case with a disc in it, named "Record" so the case view slides and spins it like a saved CD's.
     /// The cached case other screens show is left as it is.
     static func withDisc(_ s: SCNScene, key: String, art: URL?, face: UIImage?) -> SCNScene {
+        // a case that has its disc already (every case the app makes now has one): as it is
+        if s.rootNode.childNode(withName: "Record", recursively: true) != nil { return s }
         let key = key + "|" + (art.map { CoverCache.key($0) } ?? "") // a new cover makes a new disc
         if let c = discCache[key] { return c }
         let img: UIImage? = face

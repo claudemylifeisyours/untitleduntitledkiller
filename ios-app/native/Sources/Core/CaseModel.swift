@@ -189,6 +189,19 @@ import GLTFKit2
         let back = plane(1.2, 1.2, backImg); back.position = SCNVector3(Float(-(W / 2 - 0.62)), 0, Float(-D / 2 - 0.002)); back.eulerAngles.y = .pi; root.addChildNode(back)
         let spine = box(0.16, H, D, UIColor(white: 0.12, alpha: 1)); spine.position = SCNVector3(Float(-W / 2 + 0.08), 0, 0); root.addChildNode(spine)
         let lid = box(W, H, D + 0.01, .white, clear: true); lid.name = "Lid"; root.addChildNode(lid) // the clear case over it all (named like the desktop's lid, so the Library card can leave it out)
+        // the disc, printed with the cover, named "Record" as a saved CD's is: it slides out and spins the same way, so a
+        // case made from the cover looks like the saved ones on the shelf (owner, Dec 9: The Master Plan had no disc)
+        let g = SCNCylinder(radius: 0.58, height: 0.012)
+        let face = SCNMaterial(); face.diffuse.contents = img; face.lightingModel = .constant
+        let edge = SCNMaterial(); edge.diffuse.contents = UIColor(white: 0.85, alpha: 1)
+        g.materials = [edge, face, edge]
+        let disc = SCNNode(geometry: g); disc.name = "Record"
+        disc.eulerAngles.x = .pi / 2 // its printed face toward the front
+        disc.position = SCNVector3(0.09, 0, 0)
+        let hole = SCNNode(geometry: SCNCylinder(radius: 0.07, height: 0.014))
+        hole.geometry?.firstMaterial?.diffuse.contents = UIColor(white: 0.06, alpha: 1)
+        disc.addChildNode(hole)
+        root.addChildNode(disc)
         s.rootNode.addChildNode(root); return s
     }
     /// A record sleeve with the cover on both sides and the black record half out to the right, its label the cover.
