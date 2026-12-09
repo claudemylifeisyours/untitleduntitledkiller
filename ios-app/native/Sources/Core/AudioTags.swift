@@ -235,6 +235,8 @@ enum AudioTags {
             guard h[0] == 0xFF, (h[1] & 0xE0) == 0xE0 else { return nil }
         }
         if start > r.size { return nil }
+        // a FLAC file with an ID3v2 tag in front reads as MP3 by its first bytes: it goes untagged
+        if let m = r.read(start, 4), ascii(m, 0, 4) == "fLaC" { return nil }
         var body: [UInt8] = textFrame("TIT2", t.title)
         body += textFrame("TPE1", t.artist)
         body += textFrame("TALB", t.album)
