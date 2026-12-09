@@ -1253,7 +1253,8 @@ html.wm-page .top { gap: 6px; } html.wm-page .top h1 { flex: 0 1 auto; } .wm-sp 
 .cp-bar { margin-top: 10px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 14%, transparent); overflow: hidden; } .cp-bar i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .15s; }
 .cp-acts { margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap; } .cp-acts .btn { height: 42px; }
 .cp-foot { margin-top: 18px; } .cp-foot .btn { width: 100%; height: 50px; font-size: 17px; }
-@media (max-width: 560px) { .cp-opts { grid-template-columns: 1fr; } .cp-acts .btn { flex: 1; } }
+.cp-link { margin: 0 0 20px; padding: 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); } .cp-lklab { display: block; font-weight: 700; font-size: 14px; color: var(--ink2); margin-bottom: 8px; } .cp-lkrow { display: flex; gap: 10px; } .cp-lkin { flex: 1; min-width: 0; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 500 15px Arial, Helvetica, sans-serif; } .cp-lkrow .btn { height: 46px; white-space: nowrap; } .cp-lkkind { display: flex; gap: 8px; margin-top: 10px; } .cp-lkkind button { flex: 1; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink2); font: 700 14px Arial, Helvetica, sans-serif; cursor: pointer; } .cp-lkkind button.on { background: var(--acc); color: #06080c; border-color: var(--acc); } .cp-lkst { margin: 10px 0 0; font-size: 14px; color: var(--ink2); } .cp-lkst:empty { margin: 0; } .cp-lkst.err { color: #ff6a6a; } .cp-lkacts { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; } .cp-lkacts .btn { height: 40px; }
+@media (max-width: 560px) { .cp-opts { grid-template-columns: 1fr; } .cp-acts .btn { flex: 1; } .cp-lkrow { flex-direction: column; } .cp-lkrow .btn { width: 100%; } }
 /* bh-linkhist: Conversion history in the Convert dialog; a song's source icon (SoundCloud / Untitled) next to its DAW icon */
 .cvh { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); } .cvh-head { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; } .cvh-head b, .cvh-head small { white-space: nowrap; }
 #fdlg .fdlg-box.cvw { max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; } @media (max-width: 899.98px) { #fdlg .fdlg-box.cvw { max-height: calc(100dvh - 12vh - 28px - var(--safe-t, 0px)); } } /* the history makes it taller than a phone: the dialog scrolls */
@@ -2157,11 +2158,15 @@ async function cvwRun() { if (CVW.busy) return; const fmt = cvwFmt(), q = cvwQ(f
   CVW.busy = false; cvwPaint(); toast(CVW.stop ? 'Conversion cancelled' : n ? (CVW.into ? (n === 1 ? 'Converted 1 file. Adding it to ' : 'Converted ' + n + ' files. Adding them to ') + (cvwGet('cvPlace', 'inst') === 'inst' ? 'Instrumentals in ' : '') + CVW.into.c.name : n === 1 ? 'Converted 1 file. It’s in your downloads.' : 'Converted ' + n + ' files. They’re in your downloads.') : 'Nothing was converted'); }
 /* ---------- Convert page (/convert and compassconverter.com): a full converter as its own sidebar page; works signed out.
    After converting: Download (to this device) or Use in Music Player (downloads it, then signs in if needed and adds it to a project). (owner 2026-12-09) ---------- */
-const CP = { files: [], busy: false, stop: false, pending: null };
+const CP = { files: [], busy: false, stop: false, pending: null, lkKind: 'project', pendingLink: null };
 function renderConvert() {
   const fmt = cvwFmt(), qo = k => CVW_Q[k].map(o => '<option value="' + o[0] + '"' + (o[0] === cvwQ(k) ? ' selected' : '') + '>' + o[1] + '</option>').join(''), pending = CP.files.some(x => !x.out && !x.err);
   V.innerHTML = header('Convert')
     + '<div class="cp"><p class="cp-sub">Convert audio or video to any format, right here. Your files are converted on this device and never uploaded.</p>'
+    + '<div class="cp-link"><label class="cp-lklab">Add to your library by link</label>'
+    + '<div class="cp-lkrow"><input id="cp-url" class="cp-lkin" placeholder="SoundCloud, Untitled or Compass Music Player link" autocomplete="off" spellcheck="false" aria-label="Add to your library by link"><button class="btn" id="cp-lkgo">' + EI.plus + ' Add</button></div>'
+    + '<div class="cp-lkkind">' + [['project', 'As a project'], ['album', 'As an album']].map(o => '<button data-lkkind="' + o[0] + '" class="' + ((CP.lkKind || 'project') === o[0] ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div>'
+    + '<p class="cp-lkst" id="cp-lkst" role="status" aria-live="polite"></p></div>'
     + '<div class="cp-opts"><label>Format<select id="cp-fmt">' + CVW_FMTS.map(o => '<option value="' + o[0] + '"' + (o[0] === fmt ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label><label>Quality<select id="cp-q">' + qo(fmt) + '</select></label></div>'
     + '<div class="cp-drop" id="cp-drop"><span class="cp-dropic">' + EI.up + '</span><b>Upload your file</b><span>Drop an audio or video file here, or choose one</span><button class="btn" id="cp-pick">' + EI.plus + ' Choose files</button></div>'
     + '<div class="cp-list" id="cp-list"></div>'
@@ -2171,6 +2176,7 @@ function renderConvert() {
   $('#cp-q').onchange = e => cvwSet('cvQ.' + cvwFmt(), e.target.value);
   $('#cp-pick').onclick = cpPick;
   $('#cp-go').onclick = cpRun;
+  { const lg = $('#cp-lkgo'); if (lg) lg.onclick = cpLinkGo; const lu = $('#cp-url'); if (lu) lu.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); cpLinkGo(); } }; V.querySelectorAll('[data-lkkind]').forEach(b => b.onclick = () => { CP.lkKind = b.dataset.lkkind; V.querySelectorAll('[data-lkkind]').forEach(x => x.classList.toggle('on', x === b)); }); }
   const d = $('#cp-drop'); if (d) { d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = e => { if (!d.contains(e.relatedTarget)) d.classList.remove('over'); }; d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); cpTake(e.dataTransfer && e.dataTransfer.files); }; }
   const list = $('#cp-list'); if (list) list.onclick = e => { const dl = e.target.closest('[data-cpdl]'); if (dl) { const x = CP.files[+dl.dataset.cpdl]; if (x && x.out) cvwSave(x.out, x.name); return; } const u = e.target.closest('[data-cpuse]'); if (u) cpUse(+u.dataset.cpuse); }; }
 function cpPick() { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = CVW_ACCEPT; i.onchange = () => cpTake(i.files); i.click(); }
@@ -2192,7 +2198,56 @@ async function cpAdd(file) { try { if (!st.mine) await loadMine(); if (!st.cloud
   const cols = ((st.cloud && st.cloud.cols) || []).filter(c => edCanB(c)), rows = [{ label: 'New project for it', icon: EI.plus, run: () => { edNew(); const c = colOf(st.proj); if (c) edAddFiles(c, [file]); toast('New project — adding ' + file.name); } }];
   cols.forEach(c => rows.push({ label: c.name, icon: I.lib, run: () => { edAddFiles(c, [file]); st.proj = c.id; st.tab = 'library'; st.acct = false; render(); toast('Adding ' + file.name + ' to ' + c.name); } }));
   sheet('Add ' + file.name + ' to', rows); }
-auth.onAuthStateChanged(u => { if (u && CP.pending) { const f = CP.pending; CP.pending = null; setTimeout(() => cpAdd(f), 300); } }); /* finish Use in Music Player once sign-in completes */
+auth.onAuthStateChanged(u => { if (u && CP.pending) { const f = CP.pending; CP.pending = null; setTimeout(() => cpAdd(f), 300); }
+  if (u && CP.pendingLink) { const L = CP.pendingLink; CP.pendingLink = null; setTimeout(() => { if (st.tab !== 'convert') { st.tab = 'convert'; st.acct = false; render(); } if (L.kind) CP.lkKind = L.kind; const i = $('#cp-url'); if (i) i.value = L.url; cpLinkGo(); }, 400); } }); /* finish Use in Music Player / Add by link once sign-in completes */
+/* Add to your library by link (web + phone): SoundCloud, Untitled and Compass Music Player links. YouTube needs a desktop-only downloader and is not offered here. */
+const LK_SC2 = /^(https:\\/\\/)?(www\\.|m\\.|on\\.)?soundcloud\\.com\\//i, LK_UT2 = /^(https:\\/\\/)?(www\\.)?untitled\\.stream\\//i, LK_CO2 = /\\/s\\/([A-Za-z0-9_-]{10,12})/;
+const cpErr = e => (e && e.message) ? e.message : 'That link could not be added.';
+function cpLkMsg(t, bad) { const el = $('#cp-lkst'); if (el) { el.textContent = t; el.classList.toggle('err', !!bad); const a = el.querySelector('.cp-lkacts'); if (a) a.remove(); } }
+function cpLinkGo() { const inp = $('#cp-url'), url = (inp ? inp.value : '').trim(); if (!url) return cpLkMsg('Paste a link first.', true);
+  const kind = CP.lkKind === 'album' ? 'album' : 'project', co = url.match(LK_CO2), sc = LK_SC2.test(url), ut = LK_UT2.test(url);
+  if (!co && !sc && !ut) return cpLkMsg('Paste a SoundCloud, Untitled or Compass Music Player link.', true);
+  if (!auth.currentUser) { CP.pendingLink = { url: url, kind: kind }; toast('Sign in to add music to your library.'); return signIn(); }
+  if (co) return cpCompass(co[1], kind); if (sc) return cpSc(url, kind); return cpUt(url, kind); }
+async function cpCompass(id, kind) { cpLkMsg('Adding from the Compass Music Player link…');
+  try { await apiM('POST', '/v1/shares/' + id + '/add', { mode: 'album', as: kind }); }
+  catch (e) { if (e.status === 400 || e.status === 409) { try { await apiM('POST', '/v1/shares/' + id + '/add', { mode: 'single' }); } catch (e2) { return cpLkMsg(cpErr(e2), true); } } else return cpLkMsg(cpErr(e), true); }
+  st.cloud = null; try { await loadCloud(); } catch (e) { } cpLkMsg(''); toast('Added to your library.'); st.tab = 'library'; st.acct = false; render(); }
+async function cpSc(url, kind) { cpLkMsg('Reading the SoundCloud link…'); let d;
+  try { d = await api('/v1/soundcloud/peek', { url: url }); } catch (e) { return cpLkMsg(cpErr(e), true); }
+  const tracks = (d.tracks || []).filter(t => t && t.audio);
+  if (!(d.direct && tracks.length)) { const all = (d.tracks || []).length + (d.skipped || []).length, free = tracks.length;
+    cpLkMsg((free ? free + ' of ' + all + ' song' + (all === 1 ? '' : 's') + ' can be downloaded on SoundCloud. ' : 'SoundCloud only lets people signed in to SoundCloud download songs. ') + 'Open it on SoundCloud, download the songs, then choose them here.');
+    return cpGuidedPick(d, url, kind, 'SoundCloud'); }
+  cpLkMsg('Downloading ' + tracks.length + ' song' + (tracks.length === 1 ? '' : 's') + ' from ' + (d.title || 'SoundCloud') + '…'); const files = [];
+  for (const t of tracks) { try { const r = await fetch(t.audio); if (r.ok) { const b = await r.blob(); files.push(new File([b], ((t.title || 'track').replace(/[^a-z0-9 _.-]+/gi, ' ').trim() || 'track') + '.mp3', { type: 'audio/mpeg' })); } } catch (e) { } }
+  if (!files.length) return cpLkMsg('The songs could not be downloaded. Try again.', true);
+  const c = cpNewProj(d.title, kind); if (!c) return cpLkMsg('Could not make a project.', true);
+  if (d.cover) cpSetCover(c, d.cover); edAddFiles(c, files); cpLkMsg(''); st.proj = c.id; st.tab = 'library'; st.acct = false; render();
+  toast('Added ' + files.length + ' song' + (files.length === 1 ? '' : 's') + ' to ' + (d.title || 'a new ' + kind) + '.'); }
+function cpUt(url, kind) { cpLkMsg('Untitled does not let other apps read its links. Open the project on Untitled, download it, then choose the files here.'); cpGuidedPick({ title: '' }, url, kind, 'Untitled'); }
+function cpNewProj(title, kind) { edNew(); const c = colOf(st.proj); if (!c) return null; const nm = String(title || '').trim().slice(0, 120); if (nm) edOp({ op: 'renameProject', colId: c.id, name: nm }); if (kind === 'album') c.type = 'album'; return c; }
+async function cpSetCover(c, u) { try { const r = await fetch(u); if (!r.ok) return; const b = await r.blob(); if (!/^image\\//.test(b.type || '')) return; const id = edId(); await edXhr(null, 'PUT', '/v1/cloud/file/' + encodeURIComponent('art:' + id), b, b.type || 'image/jpeg'); await links(['art:' + id], true).catch(() => { }); edOp({ op: 'addCover', colId: c.id, coverId: id }); edOp({ op: 'setCover', colId: c.id, coverId: id }); } catch (e) { } }
+function cpGuidedPick(d, url, kind, site) { const el = $('#cp-lkst'); if (!el) return; const href = /^https?:/i.test(url) ? url : 'https://' + url;
+  const acts = document.createElement('span'); acts.className = 'cp-lkacts';
+  acts.innerHTML = '<a class="btn ghost" href="' + esc(href) + '" target="_blank" rel="noopener">Open on ' + esc(site) + '</a><button class="btn" id="cp-lkpick">' + EI.up + ' Choose the files…</button>';
+  el.appendChild(acts); const pb = $('#cp-lkpick'); if (!pb) return;
+  pb.onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = CVW_ACCEPT + ',.zip,application/zip';
+    i.onchange = async () => { const fs = [...(i.files || [])]; if (!fs.length) return; cpLkMsg('Reading your files…'); let files; try { files = await cpExpand(fs); } catch (e) { files = fs.filter(isAudio); }
+      if (!files.length) return cpLkMsg('No audio was found in those files.', true); const c = cpNewProj(d && d.title, kind); if (!c) return cpLkMsg('Could not make a project.', true);
+      if (d && d.cover) cpSetCover(c, d.cover); edAddFiles(c, files); cpLkMsg(''); st.proj = c.id; st.tab = 'library'; st.acct = false; render(); toast('Added ' + files.length + ' song' + (files.length === 1 ? '' : 's') + '.'); }; i.click(); }; }
+async function cpExpand(fs) { const out = []; for (const f of fs) { if (/\\.zip$/i.test(f.name) || f.type === 'application/zip') { try { (await cpUnzip(f)).forEach(g => { if (isAudio(g)) out.push(g); }); } catch (e) { } } else if (isAudio(f)) out.push(f); } return out; }
+async function cpUnzip(file) { const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer); let eo = -1;
+  for (let i = buf.length - 22; i >= 0 && i > buf.length - 22 - 65536; i--) { if (dv.getUint32(i, true) === 0x06054b50) { eo = i; break; } } if (eo < 0) throw new Error('bad zip');
+  const cnt = dv.getUint16(eo + 10, true); let off = dv.getUint32(eo + 16, true); const out = [], td = new TextDecoder();
+  for (let n = 0; n < cnt && off + 46 <= buf.length; n++) { if (dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true), nlen = dv.getUint16(off + 28, true), elen = dv.getUint16(off + 30, true), clen = dv.getUint16(off + 32, true), lho = dv.getUint32(off + 42, true);
+    const name = td.decode(buf.subarray(off + 46, off + 46 + nlen)); off += 46 + nlen + elen + clen;
+    if (/\\/$/.test(name) || name.indexOf('__MACOSX') === 0) continue; if (lho + 30 > buf.length || dv.getUint32(lho, true) !== 0x04034b50) continue;
+    const lnlen = dv.getUint16(lho + 26, true), lelen = dv.getUint16(lho + 28, true), ds = lho + 30 + lnlen + lelen, comp = buf.subarray(ds, ds + csize); let data;
+    if (method === 0) data = comp; else if (method === 8) { try { data = new Uint8Array(await new Response(new Blob([comp]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); } catch (e) { continue; } } else continue;
+    out.push(new File([data], name.split('/').pop() || name, {})); }
+  return out; }
 function settingsSheet() { const sk = themePick(), loc = localStorage.getItem('tone') || (st.prof || {}).tone || 'auto';
   sheet('Settings', [{ head: 'Theme' }, ...(!THEME_DEV ? [{ label: 'Themes are in the desktop app and on your phone. Get the desktop app', icon: I.gear, run: getAppSheet }] : THEMES.filter(t => seasonOk(t[0])).map(([k, l, sw]) => ({ label: l, on: sk === k, disabled: !themeOk(k), icon: themeIc(k), run: () => { seasonKeep(k); localStorage.setItem('skin', k); applyTheme(); render(); } }))),
     { head: 'Playback and cloud' }, { label: 'Playback sync: ' + (hubSyncOn() ? 'On' : 'Off'), icon: DEVI, run: () => { const on = !hubSyncOn(); try { localStorage.setItem('compass.hubSync', on ? '1' : '0'); } catch (e) { } hubResync(); toast(on ? 'Playback sync is on' : 'Playback sync is off'); } }, { label: 'Cloud library settings', icon: I.lib, run: () => auth.currentUser ? csOpen() : signIn() }, { label: 'Get desktop app', icon: I.gear, run: getAppSheet },
@@ -2657,7 +2712,7 @@ function shwSelPaint(X, I0) {
 }
 /* bh-links2: what a link lets people do (play is always on; the server checks the rest), two links at most, Undo after Turn off */
 const SHW_MAX = 2, SHW_PERMS = [['allowDownload', 'Downloads', function (n) { return 'Listeners can save the ' + (n === 1 ? 'audio file.' : 'audio files.'); }], ['allowAdd', 'Add to library', function (n) { return 'Signed-in listeners can copy ' + (n === 1 ? 'the song' : 'the songs') + ' into their own Compass Music Player.'; }], ['allowCollab', 'Ask to collaborate', function () { return 'Signed-in listeners can send you a request. It shows in Notifications.'; }]];
-const shwNewPerms = X => { const p = X.np || (X.np = { allowDownload: false, allowAdd: false, allowCollab: false }); return X.kind === 'project' ? (X.smode === 'project' ? Object.assign({}, p, { allowAdd: true, allowDownload: true, mode: 'project' }) : Object.assign({}, p, { allowAdd: false, mode: 'live' })) : p; };
+const shwNewPerms = X => { const p = X.np || (X.np = { allowDownload: true, allowAdd: false, allowCollab: false }); return X.kind === 'project' ? (X.smode === 'project' ? Object.assign({}, p, { allowAdd: true, allowDownload: true, mode: 'project' }) : Object.assign({}, p, { allowAdd: false, mode: 'live' })) : p; };
 /* bh-sharemode: a project link is a project (they get their own copy, files included) or a live album (they follow it and listen; Downloads is the owner's choice) */
 const SHW_MODES = [['project', 'Share as project', 'They get their own copy to edit: every song file, the discs, covers and details. Your project and theirs stay separate.'], ['live', 'Share as live album', 'They follow along and listen. It updates as you change it. You choose whether they can download.']];
 function shwModesPaint(X) { return '<p class="lab" style="margin-top:4px" id="shwml">How to share</p><div class="shw-modes" role="radiogroup" aria-labelledby="shwml">' + SHW_MODES.map(function (m) { const on = X.smode === m[0], has = (X.wholes || []).concat(X.links || []).some(function (w) { return w.mode === m[0]; });
