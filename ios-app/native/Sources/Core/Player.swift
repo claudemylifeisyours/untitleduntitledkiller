@@ -175,6 +175,7 @@ struct QueueItem: Identifiable, Equatable {
     /// Plays the song at `i` in the current queue, keeping the queue, its order and shuffle (the Queue sheet).
     func jump(to i: Int) {
         guard queue.indices.contains(i) else { return }
+        failRun = 0
         load(i)
     }
 
@@ -279,7 +280,10 @@ struct QueueItem: Identifiable, Equatable {
         Hub.shared.push(claim: false)
     }
 
-    func next() {
+    /// The next key (and a song that ended): a fresh start, so earlier failures do not count.
+    func next() { failRun = 0; advance() }
+    /// On to the next song; a song that failed to start comes here directly, so its failure keeps counting.
+    private func advance() {
         if Hub.shared.drive(.next) { return }
         guard !queue.isEmpty else { return }
         let p = order.firstIndex(of: index) ?? 0
@@ -297,6 +301,7 @@ struct QueueItem: Identifiable, Equatable {
     /// restart: past 3 seconds the first press starts the song again (the previous key); a swipe always goes back.
     func previous(restart: Bool = true) {
         if Hub.shared.drive(.prev) { return }
+        failRun = 0
         if restart && time > 3 { seek(0); return }
         let p = order.firstIndex(of: index) ?? 0
         if p > 0 { load(order[p - 1]) } else { seek(0) }
@@ -406,7 +411,7 @@ struct QueueItem: Identifiable, Equatable {
                 guard current?.id == it.id else { return }
                 fetching = false; self.error = error.localizedDescription; failRun += 1
                 // paused while it loaded: it does not go on to start the next song either
-                if !holdPlay, queue.count > 1, failRun < queue.count { next() } else { holdPlay = false; failRun = 0; dropPreload(); av.removeAllItems(); playing = false; nowPlaying() } // never the old song under this title
+                if !holdPlay, queue.count > 1, failRun < queue.count { advance() } else { holdPlay = false; failRun = 0; dropPreload(); av.removeAllItems(); playing = false; nowPlaying() } // never the old song under this title
             }
         }
     }
