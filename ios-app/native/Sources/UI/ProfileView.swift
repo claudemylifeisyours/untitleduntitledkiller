@@ -512,11 +512,13 @@ struct DigitalTileView: View {
     private var title: Text {
         let k: CGFloat = 0.86
         let lift = (0.358 - 0.3525 * k) * titleSize
-        let seal = Text(Image(systemName: "checkmark.seal.fill").symbolRenderingMode(.palette))
+        // foregroundColor keeps these as Text: the two-colour foregroundStyle made a view, and a view put into the title's
+        // string showed as "ModifiedContent…" in place of the seal (owner, Dec 10)
+        let seal: Text = Text(Image(systemName: "checkmark.seal.fill"))
             .font(.system(size: titleSize * k, weight: .semibold))
-            .foregroundStyle(.white, Color(hex: 0x2fcf4f))
+            .foregroundColor(Color(hex: 0x2fcf4f))
             .baselineOffset(lift)
-        let name = Text(tile.title).font(.compass(titleSize, .bold)).foregroundStyle(t.ink)
+        let name: Text = Text(tile.title).font(.compass(titleSize, .bold)).foregroundColor(t.ink)
         return Text("\(name)\u{00A0}\(seal)") // a no-break space: the seal never wraps onto a line of its own
     }
 
