@@ -145,7 +145,7 @@ struct TrackMenu: View {
         var r: [MenuRow] = [MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([item]); dismiss() }]
         if !lib.guest { r.append(MenuRow(sym: "link", title: "Share…") { sharing = true }) }
         // the editor is back, simpler (owner, Dec 8)
-        if !lib.guest { r.append(MenuRow(sym: "slider.horizontal.3", title: "Edit…") { editor = true }) }
+        if !lib.guest { r.append(MenuRow(sym: "slider.horizontal.3", title: "Edit audio") { editor = true }) } // owner, Dec 10: "Edit audio", not "Edit…"
         r += dawRows
         if let s = tr.src { r.append(MenuRow(sym: "link", title: "Open on \(s.name)") { if let u = URL(string: s.url) { UIApplication.shared.open(u) } }) }
         // Move (desktop's Move ›): the tracklist or a disc, Undesignated, Instrumentals, Alternates, or another project
@@ -402,11 +402,24 @@ struct TrackDetails: View {
     @State private var isrc = ""; @State private var label = ""; @State private var copyright = ""; @State private var explicit = false
     /// when the song was recorded, kept as "yyyy-MM-dd" in its meta (owner, Dec 8: in place of the lyrics)
     @State private var recorded: Date?
+    /// Featured artists, as the desktop's Features window (owner, Dec 10): a name, its Compass @handle when picked from
+    /// Compass people, and where it is named ("title", "artist" or "none").
+    struct Feat: Identifiable, Hashable { var name: String; var handle: String; var place: String; var id: String { name.lowercased() } }
+    struct Hit: Identifiable, Hashable { var handle: String; var name: String; var id: String { handle } }
+    @State private var feats: [Feat] = []
+    @State private var featQuery = ""
+    @State private var featHits: [Hit] = []
+    private var typed: String {
+        var q = featQuery.trimmingCharacters(in: .whitespaces)
+        while q.hasPrefix("@") { q.removeFirst() }
+        return q
+    }
     private static let day: DateFormatter = { let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f }()
     var body: some View {
         NavigationStack {
             Form {
                 Section("Song") { TextField("Artist", text: $artist); TextField("Tempo (BPM)", text: $bpm).keyboardType(.decimalPad); TextField("Key", text: $key); Toggle("Explicit", isOn: $explicit) }
+                featuresSection
                 Section("Release") { TextField("Genre", text: $genre); TextField("Year", text: $year).keyboardType(.numberPad); TextField("ISRC", text: $isrc); TextField("Label", text: $label); TextField("Copyright", text: $copyright) }
                 Section("Recording") {
                     if let r = recorded {
@@ -426,13 +439,90 @@ struct TrackDetails: View {
         .onAppear {
             artist = track.artist; bpm = track.bpm.map { String(format: "%g", $0) } ?? ""; key = track.key ?? ""; recorded = track.meta?.recorded.flatMap(Self.day.date)
             genre = track.meta?.genre ?? ""; year = track.meta?.year ?? ""; isrc = track.meta?.isrc ?? ""; label = track.meta?.label ?? ""; copyright = track.meta?.copyright ?? ""; explicit = track.explicit
+            feats = track.features.map { Feat(name: $0, handle: track.featHandle[$0] ?? "", place: track.place(of: $0)) }
         }
+        .task(id: featQuery) { await searchPeople() }
+    }
+
+    private var featuresSection: some View {
+        Section {
+            ForEach($feats) { $f in
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(f.name).font(.compass(16, .bold))
+                            Text(f.handle.isEmpty ? "Name only" : "@" + f.handle).font(.compass(13.5)).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Button { removeFeat(f.id) } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 20)).foregroundStyle(.secondary) }
+                            .buttonStyle(.borderless).accessibilityLabel("Remove \(f.name)")
+                    }
+                    Picker("Where \(f.name) is named", selection: $f.place) {
+                        Text("In the title").tag("title")
+                        Text("Under the title").tag("artist")
+                        Text("Not named").tag("none")
+                    }
+                    .pickerStyle(.segmented).labelsHidden()
+                }
+                .padding(.vertical, 2)
+            }
+            TextField("Add a featured artist", text: $featQuery)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done)
+                .onSubmit { addFeat(typed, handle: "") }
+            ForEach(featHits) { h in
+                Button { addFeat(h.name, handle: h.handle) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(h.name).font(.compass(16, .bold))
+                        Text("@" + h.handle).font(.compass(13.5)).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if !typed.isEmpty && !feats.contains(where: { $0.id == typed.lowercased() }) {
+                Button { addFeat(typed, handle: "") } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Add “\(typed)”").font(.compass(16, .bold))
+                        Text("as a name (no account)").font(.compass(13.5)).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        } header: { Text("Features") } footer: { Text("Type a name to find people on Compass, or add any name.") }
+    }
+    private func addFeat(_ name: String, handle: String) {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        guard !n.isEmpty, !feats.contains(where: { $0.id == n.lowercased() }), feats.count < 10 else { return }
+        feats.append(Feat(name: n, handle: handle, place: "artist"))
+        featQuery = ""; featHits = []
+    }
+    private func removeFeat(_ id: String) { feats.removeAll { $0.id == id } }
+    /// Compass people for the typed name (GET /v1/search?type=users, as the desktop), a moment after typing stops.
+    private func searchPeople() async {
+        let q = typed
+        guard !q.isEmpty, !lib.guest else { featHits = []; return }
+        try? await Task.sleep(for: .milliseconds(220))
+        if Task.isCancelled { return }
+        guard let j = try? await API.json("/v1/search?type=users&q=" + (q.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? q)) else { return }
+        if Task.isCancelled || q != typed { return }
+        let users: [[String: Any]] = (j["users"] as? [[String: Any]]) ?? []
+        var out: [Hit] = []
+        for u in users {
+            guard let h = u["handle"] as? String, !h.isEmpty, u["me"] as? Bool != true, !feats.contains(where: { $0.handle == h }) else { continue }
+            let a: String = (u["artist"] as? String) ?? ""
+            let n: String = (u["name"] as? String) ?? ""
+            out.append(Hit(handle: h, name: !a.isEmpty ? a : (!n.isEmpty ? n : h)))
+            if out.count == 6 { break }
+        }
+        featHits = out
     }
     private func save() {
         var f: [String: Any] = ["artist": artist, "key": key,
                                 "meta": ["genre": genre, "year": year, "isrc": isrc, "label": label, "copyright": copyright, "explicit": explicit,
                                          "recorded": recorded.map(Self.day.string) ?? ""]]
         if let b = Double(bpm.replacingOccurrences(of: ",", with: ".")) { f["bpm"] = b }
+        // featured artists, as the desktop's fxSave writes them (the server needs Cosmo's setTrackMeta update to keep them)
+        f["features"] = feats.map(\.name)
+        var hs: [String: String] = [:], pl: [String: String] = [:]
+        for x in feats { pl[x.name] = x.place; if !x.handle.isEmpty { hs[x.name] = x.handle } }
+        f["featHandle"] = hs; f["featPlace"] = pl; f["featInTitle"] = false
         Task { await lib.apply(["op": "setTrackMeta", "trackId": track.id, "fields": f]); dismiss() }
     }
 }

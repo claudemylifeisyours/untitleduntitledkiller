@@ -190,7 +190,7 @@ struct AlbumArt3D: View {
     enum Mode: String, CaseIterable { case own = "Each item's own", art = "Art", cd = "CD", vinyl = "Vinyl" }
     /// The choices the Library's ⋯ key offers (owner, Dec 7: vinyl by default; CD or flat covers).
     static let choices: [Mode] = [.vinyl, .cd, .art]
-    @Published var global: Mode = { let m = Mode(rawValue: UserDefaults.standard.string(forKey: "lib.covers") ?? "") ?? .vinyl; return m == .own ? .vinyl : m }() {
+    @Published var global: Mode = { let m = Mode(rawValue: UserDefaults.standard.string(forKey: "lib.covers") ?? "") ?? .art; return m == .own ? .art : m }() { // Art by default (owner, Dec 10)
         didSet {
             let d = UserDefaults.standard
             d.set(global.rawValue, forKey: "lib.covers")
@@ -271,6 +271,8 @@ struct CaseView: UIViewRepresentable {
     /// The CD Player: where the disc is on screen (its middle and its radius, in points), or nil while it is in its case,
     /// so the waveform drawn over the view follows the disc as it slides out (owner, Dec 8).
     var onDisc: (((CGPoint, CGFloat)?) -> Void)? = nil
+    /// The CD Player: true while the case (or the disc alone) shows its back.
+    var onBack: ((Bool) -> Void)? = nil
     /// The CD Player: how far a finger has turned the disc (radians, forward is clockwise on screen), or nil when no
     /// finger is on it. While turned, the disc follows the finger exactly, as the waveform's needle does (owner, Dec 9).
     var turnAngle: Double? = nil
@@ -294,7 +296,7 @@ struct CaseView: UIViewRepresentable {
         v.pointOfView = context.coordinator.camera
         // a Library card draws only when something changes or an action runs (no hover there), so idle cards cost nothing
         v.isPlaying = !still
-        if let onDisc { c.onDisc = onDisc; v.delegate = c }
+        if let onDisc { c.onDisc = onDisc; c.onBack = onBack; v.delegate = c }
         if still { v.isUserInteractionEnabled = false; return v }
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan(_:)))
         pan.delegate = context.coordinator // inside a scrolling page, up and down stays the scroll (owner: "scrolling still broken")
@@ -317,7 +319,7 @@ struct CaseView: UIViewRepresentable {
         context.coordinator.turnDisc(turnAngle)
         context.coordinator.spinRecord(recordSpin && !recordIn)
         context.coordinator.onSolo = onSolo
-        if onDisc != nil { context.coordinator.onDisc = onDisc }
+        if onDisc != nil { context.coordinator.onDisc = onDisc; context.coordinator.onBack = onBack }
         context.coordinator.pin(solo)
         context.coordinator.onSnap = onSnap
         context.coordinator.snapSoon()
@@ -338,9 +340,19 @@ struct CaseView: UIViewRepresentable {
             set { gate.lock(); _onDisc = newValue; gate.unlock() }
         }
         private var lastDisc: (CGPoint, CGFloat)?
+        private var _onBack: ((Bool) -> Void)?
+        var onBack: ((Bool) -> Void)? {
+            get { gate.lock(); defer { gate.unlock() }; return _onBack }
+            set { gate.lock(); _onBack = newValue; gate.unlock() }
+        }
+        private var lastBack = false
         /// Each frame, after the slides and spins: the disc's middle and rim, projected onto the view.
         func renderer(_ r: SCNSceneRenderer, didApplyAnimationsAtTime _: TimeInterval) {
             guard let cb = onDisc else { return }
+            // its back towards the camera (flipped or turned over): the CD Player's waveform and turning are off (owner, Dec 10)
+            let facing: SCNVector3 = spin.presentation.convertVector(SCNVector3(0, 0, 1), to: nil)
+            let back: Bool = facing.z < 0
+            if back != lastBack, let ob = onBack { lastBack = back; DispatchQueue.main.async { ob(back) } }
             var now: (CGPoint, CGFloat)?
             if let rec = recNode {
                 let p = rec.presentation

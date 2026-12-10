@@ -146,7 +146,7 @@ struct MsgOutgoing: Identifiable, Equatable {
     var thumb: UIImage?
 }
 
-struct MsgLinkCard: Equatable { var title: String; var artist: String; var kind: String; var cover: URL?
+struct MsgLinkCard: Equatable, Identifiable { var id: String { kind + "|" + title }; var title: String; var artist: String; var kind: String; var cover: URL?
     /// the link lets people copy it (allowAdd), it isn't a live album, and it isn't your own link
     var canAdd = false }
 enum MsgLinkState: Equatable { case loading, off, ready(MsgLinkCard) }
@@ -702,7 +702,12 @@ struct MsgLinkCardView: View {
         if case .ready(let c) = st, c.canAdd, c.kind == "project" || c.kind == "track" {
             VStack(spacing: 6) {
                 // owner (Dec 7): Add To Projects is the main (silver) key, Add To Albums an ordinary dark key; both make your own copy, files included
-                Button { add(c, as: "project") } label: { Text(adding == "project" ? "Adding…" : "Add To Projects").frame(maxWidth: .infinity) }.buttonStyle(.silver)
+                // a song: Add To Library opens an island asking where it goes, Songs or one of your projects (owner, Dec 10)
+                if c.kind == "track" {
+                    Button { placing = c } label: { Text("Add To Library").frame(maxWidth: .infinity) }.buttonStyle(.silver)
+                } else {
+                    Button { add(c, as: "project") } label: { Text(adding == "project" ? "Adding…" : "Add To Projects").frame(maxWidth: .infinity) }.buttonStyle(.silver)
+                }
                 if c.kind == "project" { Button { add(c, as: "album") } label: { Text(adding == "album" ? "Adding…" : "Add To Albums").frame(maxWidth: .infinity) }.buttonStyle(.key) }
                 if let d = done { Text(d).font(.compass(13, .bold)).foregroundStyle(t.ink2).frame(maxWidth: .infinity, alignment: .leading) }
             }.disabled(adding != nil).padding([.horizontal, .bottom], 8)
@@ -710,8 +715,12 @@ struct MsgLinkCardView: View {
         }
         .frame(maxWidth: 260).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(t.panel))
         .onAppear { store.loadLinkCard(id) }
+        .sheet(item: $placing) { c in
+            AddSongSheet(shareId: id, title: c.title) { done = $0 }.compassSheet().presentationDetents([.medium, .large])
+        }
     }
 
+    @State private var placing: MsgLinkCard?
     @State private var adding: String?
     @State private var done: String?
     /// POST /v1/shares/:id/add: a whole project or album copied as a project or a local album (as), a song as a single.
@@ -1378,5 +1387,90 @@ struct MsgOwnedFull: View {
     var body: some View {
         Button { Player.shared.play([item]) } label: { Label("You own this album. Play the whole song", systemImage: "play.fill").font(.compass(15, .bold)) }
             .buttonStyle(.key).padding(.top, 6)
+    }
+}
+
+/// Add To Library for a shared song (owner, Dec 10): an island asking where it goes. Songs (your Songs, in no project) or one
+/// of your projects (its tracklist). GET /v1/shares/:id/add lists the projects it can go in; POST adds it (addlib.js).
+struct AddSongSheet: View {
+    var shareId: String
+    var title: String
+    var finished: (String) -> Void
+    struct Proj: Identifiable { var id: String; var name: String }
+    @Environment(\.theme) private var t
+    @Environment(\.dismiss) private var dismiss
+    @State private var choosing = false
+    @State private var projects: [Proj]?
+    @State private var busy = false
+    @State private var fail: String?
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(choosing ? "Choose a project" : "Add \u{201C}" + title + "\u{201D}").font(.compass(20, .bold)).foregroundStyle(t.ink)
+                .multilineTextAlignment(.center).lineLimit(2)
+            Text(choosing ? "It is added to the project as a new song." : "Where should it go?").font(.compass(15)).foregroundStyle(t.ink3)
+            if choosing { projectList } else {
+                option("Songs", "Your Songs folder", "music.note") { Task { await add(["mode": "songs"], "Added to your Songs.") } }
+                option("A project", "Add it to one of your projects", "square.stack") { choosing = true }
+            }
+            if let e = fail { Text(e).font(.compass(14)).foregroundStyle(t.danger).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
+            if busy { ProgressView() }
+            Button(choosing ? "Back" : "Cancel") { if choosing { choosing = false } else { dismiss() } }.buttonStyle(.key).disabled(busy)
+        }
+        .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .disabled(busy)
+        .task(id: choosing) { if choosing && projects == nil { await loadProjects() } }
+    }
+
+    @ViewBuilder private var projectList: some View {
+        if let ps = projects {
+            if ps.isEmpty {
+                Text("You have no projects to add it to yet.").font(.compass(15)).foregroundStyle(t.ink3)
+            } else {
+                ScrollView {
+                    VStack(spacing: 8) {
+                        ForEach(ps) { p in
+                            option(p.name, nil, "square.stack") { Task { await add(["mode": "project", "colId": p.id], "Added to " + p.name + ".") } }
+                        }
+                    }
+                }
+            }
+        } else if fail == nil { ProgressView().padding() }
+    }
+
+    private func option(_ name: String, _ sub: String?, _ sym: String, _ go: @escaping () -> Void) -> some View {
+        Button { Haptic.tick(); go() } label: {
+            HStack(spacing: 12) {
+                IconKey(symbol: sym, size: 38)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.compass(17, .bold)).lineLimit(1)
+                    if let sub { Text(sub).font(.compass(14)).foregroundStyle(t.ink3) }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 15, weight: .bold)).foregroundStyle(t.ink3)
+            }
+            .foregroundStyle(t.ink).padding(12).island(16)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func loadProjects() async {
+        fail = nil
+        do {
+            let j = try await API.json("/v1/shares/" + shareId + "/add")
+            let list = (j["projects"] as? [[String: Any]]) ?? []
+            projects = list.compactMap { d in (d["id"] as? String).map { Proj(id: $0, name: (d["name"] as? String) ?? "Untitled project") } }
+        } catch { fail = FeedAPI.message(error, fallback: "Your projects could not be loaded. Please try again.") }
+    }
+
+    private func add(_ body: [String: Any], _ said: String) async {
+        busy = true; fail = nil
+        defer { busy = false }
+        do {
+            _ = try await API.json("/v1/shares/" + shareId + "/add", body: body)
+            await Library.shared.load()
+            finished(said)
+            dismiss()
+        } catch { fail = FeedAPI.message(error, fallback: "The song could not be added. Please try again.") }
     }
 }

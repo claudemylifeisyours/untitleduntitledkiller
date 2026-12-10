@@ -88,7 +88,7 @@ struct AlbumView: View {
     private var rowSource: [Track] { col.map { lib.tracks(of: $0) } ?? [] }
     private func makeRows() -> [Row] {
         if let c = col {
-            return lib.tracks(of: c).enumerated().map { i, tr in Row(id: tr.id, n: i + 1, title: tr.title, explicit: tr.explicit, item: Offline.item(tr, in: c, art: art), track: tr, key: tr.fileKey) }
+            return lib.tracks(of: c).enumerated().map { i, tr in Row(id: tr.id, n: i + 1, title: tr.dispTitle, explicit: tr.explicit, item: Offline.item(tr, in: c, art: art), track: tr, key: tr.fileKey) }
         }
         if let o = owned { return o.songs.enumerated().map { i, f in Row(id: f, n: i + 1, title: o.songTitle(f), explicit: false, item: Offline.item(o, file: f, n: i), track: nil, key: Offline.ownedKey(o, n: i)) } }
         return []
@@ -426,18 +426,24 @@ struct AlbumView: View {
                             let items = f.2.map { Offline.item($0, in: c, art: art) }
                             ForEach(Array(f.2.enumerated()), id: \.element.id) { i, tr in
                                 HStack(spacing: 12) {
-                                    Text(tr.title).font(.compass(18, .bold)).foregroundStyle(playingId == items[i].id ? t.play : t.ink).lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                                    Text(tr.title).font(.compass(17, .bold)).foregroundStyle(playingId == items[i].id ? t.play : t.ink).lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
                                     // the song it is the instrumental of, as the desktop's "Title (Song)"; a tap goes to it (owner, Dec 8)
                                     if f.0 == "inst", let sid = tr.instOf.first, let song = lib.track(sid) {
                                         Button { goToSong(song, in: c) } label: {
                                             Text("(" + song.title + ")").font(.compass(16, .bold)).foregroundStyle(t.accent).lineLimit(1)
                                         }.buttonStyle(.plain).accessibilityLabel("Go to \(song.title)")
                                     }
+                                    // the tag the desktop and the web show (Cosmo's): "(alternate of <song>)"; a tap goes to it (owner, Dec 10)
+                                    if let pid = tr.altOf, let song = lib.track(pid) {
+                                        Button { goToSong(song, in: c) } label: {
+                                            Text("(alternate of " + song.title + ")").font(.compass(16, .bold)).foregroundStyle(t.accent).lineLimit(2).multilineTextAlignment(.leading)
+                                        }.buttonStyle(.plain).accessibilityLabel("Alternate of \(song.title). Go to it")
+                                    }
                                     Spacer(minLength: 0)
                                     Button { menuFor = tr } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).foregroundStyle(t.ink2).frame(width: 44, height: 44) }.buttonStyle(.plain)
                                         .accessibilityLabel("More for \(tr.title)")
                                 }
-                                .padding(.leading, 54).padding(.trailing, 6).frame(minHeight: 54).padding(.vertical, 6).contentShape(Rectangle())
+                                .padding(.leading, 16).padding(.trailing, 6).frame(minHeight: 54).padding(.vertical, 6).contentShape(Rectangle()) // from the island's edge, under the folder's icon (owner, Dec 10)
                                 .onTapGesture { Player.shared.play(items, at: i) }
                                 .contextMenu {
                                     Button { Player.shared.play(items, at: i) } label: { Label("Play", systemImage: "play.fill") }
@@ -558,7 +564,7 @@ struct AlbumView: View {
         let incoming: Bool = disc != nil && songOver == disc
         return TrackList(lines: part.enumerated().map { i, r in
                       TrackLine(id: r.id, n: renumber ? i + 1 : r.n, title: r.title,
-                                artist: r.track.map { $0.artist.isEmpty ? artist : $0.artist } ?? artist,
+                                artist: r.track.map { $0.dispArtist(artist) } ?? artist,
                                 dur: r.track.map { tr in tr.versions.first(where: { $0.id == tr.ver })?.dur ?? tr.dur } ?? 0,
                                 explicit: r.explicit, downloaded: offline.has(r.key),
                                 onPhone: !lib.guest && LocalMigration.isOnThisPhone(r.key)) },

@@ -118,7 +118,7 @@ import Foundation
     static func item(_ t: Track, in c: Col?, art: URL?) -> QueueItem {
         let key = t.fileKey
         let ext: String = t.versions.first(where: { $0.id == key })?.ext ?? t.ext
-        return QueueItem(id: "c:" + t.id, title: t.title, artist: t.artist.isEmpty ? (c?.artistLine ?? "") : t.artist, album: c?.name ?? "", art: art,
+        return QueueItem(id: "c:" + t.id, title: t.dispTitle, artist: t.dispArtist(c?.artistLine ?? ""), album: c?.name ?? "", art: art,
                          trackId: t.id, colId: c?.id, explicit: t.explicit, ext: ext.isEmpty ? nil : ext, peakKey: "c:" + key) {
             // saved for offline, or kept on this iPhone (a guest's library, music imported to the phone): no link needed
             let kept: URL? = await MainActor.run { Offline.shared.file(key) ?? LocalFiles.file(key) }

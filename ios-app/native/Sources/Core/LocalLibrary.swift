@@ -247,7 +247,7 @@ struct RawLibrary {
         case "renameTrack": if let t, let n = o["title"] as? String { tracks[t]["title"] = n }
         case "setTrackMeta":
             guard let t, let f = o["fields"] as? [String: Any] else { return [] }
-            for k in ["artist", "bpm", "key", "status", "lyrics"] { if let v = f[k], !(v is NSNull) { tracks[t][k] = v } }
+            for k in ["artist", "bpm", "key", "status", "lyrics", "features", "featHandle", "featPlace", "featInTitle"] { if let v = f[k], !(v is NSNull) { tracks[t][k] = v } }
             if let m = f["meta"] as? [String: Any] {
                 var cur = (tracks[t]["meta"] as? [String: Any]) ?? [:]
                 for (k, v) in m where !(v is NSNull) { cur[k] = v }

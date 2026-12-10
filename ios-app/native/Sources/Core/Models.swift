@@ -182,6 +182,25 @@ struct Track: Decodable, Identifiable, Hashable {
     var dawDefault = 0
     struct DawFile: Hashable { var app: String; var name: String; var key: String? }
     var src: Source?           // the Untitled / SoundCloud link it was added from
+    /// Featured artists, as the desktop keeps them: the names, each one's Compass @handle when it is a person on Compass,
+    /// and where each is named ("title": "(feat. X)" after the title, "artist": after the artist, "none": not named).
+    var features: [String] = []
+    var featHandle: [String: String] = [:]
+    var featPlace: [String: String] = [:]
+    var featInTitle = false
+
+    /// Where a featured artist is named (the desktop's featPlace).
+    func place(of n: String) -> String { featPlace[n] ?? (featInTitle ? "title" : "artist") }
+    /// "Title (feat. A & B)", as the desktop's dispTitle.
+    var dispTitle: String {
+        let f = features.filter { place(of: $0) == "title" }
+        return f.isEmpty ? title : title + " (feat. " + Track.andList(f) + ")"
+    }
+    /// The artist, then the featured artists named under the title (the desktop's dispArtist).
+    func dispArtist(_ fallback: String) -> String {
+        ([artist.isEmpty ? fallback : artist] + features.filter { place(of: $0) == "artist" }).filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+    static func andList(_ a: [String]) -> String { a.count < 2 ? (a.first ?? "") : a.dropLast().joined(separator: ", ") + " & " + a[a.count - 1] }
 
     struct DAW: Hashable { var id: String; var file: String
         static let names = ["fl": "FL Studio", "ableton": "Ableton Live", "logic": "Logic Pro", "studioone": "Studio One", "reaper": "REAPER", "cubase": "Cubase", "bitwig": "Bitwig Studio", "protools": "Pro Tools", "reason": "Reason", "garageband": "GarageBand"]
@@ -229,8 +248,12 @@ struct Track: Decodable, Identifiable, Hashable {
             daw = DAW(id: d, file: String((l.path ?? l.file ?? "").split(whereSeparator: { $0 == "/" || $0 == "\\" }).last ?? ""))
         }
         if let x = try? c.decode(Source.self, forKey: .src), ["soundcloud", "untitled"].contains(x.site), x.url.hasPrefix("https://"), x.url.count <= 500 { src = x }
+        features = ((try? c.decode([String].self, forKey: .features)) ?? []).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        featHandle = (try? c.decode([String: String].self, forKey: .featHandle)) ?? [:]
+        featPlace = (try? c.decode([String: String].self, forKey: .featPlace)) ?? [:]
+        featInTitle = (try? c.decode(Bool.self, forKey: .featInTitle)) == true
     }
-    enum K: String, CodingKey { case id, title, artist, ext, dur, size, added, bpm, key, status, lyrics, meta, versions, ver, from, instOf, altOf, links, linkDef, src }
+    enum K: String, CodingKey { case id, title, artist, ext, dur, size, added, bpm, key, status, lyrics, meta, versions, ver, from, instOf, altOf, links, linkDef, src, features, featHandle, featPlace, featInTitle }
 }
 
 /// A digital album the person owns (GET /v1/tokens).

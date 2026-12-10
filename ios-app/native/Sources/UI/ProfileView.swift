@@ -536,7 +536,8 @@ struct DigitalTileView: View {
 /// PLACEHOLDER before 1.0: editing the profile (name, username, picture, bio, roles) is only on the computer and the
 /// phone web app for now; this page shows it and does not change it.
 /// (owner, Dec 8: simpler) Your own name, username (when you have none yet), picture and header picture are now changed in
-/// place here: tap them. The bio, roles and details are still changed on the computer or the phone web app.
+/// place here: tap them. (owner, Dec 10) Edit profile under your name changes all of it, with the bio, location,
+/// website and roles (ProfileEditSheet).
 struct ProfileView: View {
     /// Someone else's account id. The Compass server opens other profiles by username only (GET /v1/u/:handle), so a
     /// uid alone is shown as unavailable unless it is your own.
@@ -564,6 +565,7 @@ struct ProfileView: View {
     @State private var editBusy = false
     @State private var editError: String?
     @State private var people: PeopleOpen?
+    @State private var editing = false
 
     // someone else's profile
     @State private var other: MyProfile?
@@ -651,6 +653,7 @@ struct ProfileView: View {
                 Button("Save") { saveHandle() }
             } message: { Text("2 to 20 letters, numbers, _ or .") }
             .sheet(item: $people) { o in PeopleList(handle: o.handle, kind: o.kind).compassSheet() }
+            .sheet(isPresented: $editing) { ProfileEditSheet().compassSheet() }
             .photosPicker(isPresented: $picking, selection: $pickItem, matching: .images)
             .onChange(of: pickItem) { _, item in
                 guard let item else { return }
@@ -717,6 +720,10 @@ struct ProfileView: View {
                 .buttonStyle(.plain)
             } else {
                 Text(handleLine(p, loading: loading)).font(.compass(16)).foregroundStyle(t.ink2).multilineTextAlignment(.center)
+            }
+            if isMe && p != nil {
+                Button { editing = true } label: { Label("Edit profile", systemImage: "pencil") }
+                    .buttonStyle(.key).controlSize(.small).padding(.top, 2)
             }
             if let e = editError {
                 Text(e).font(.compass(14)).foregroundStyle(t.danger).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

@@ -22,6 +22,8 @@ struct CDPlayerView: View {
     @State private var tab = 0
     @State private var scene: SCNScene?
     @State private var disc: (c: CGPoint, r: CGFloat)?
+    /// The case or the disc is flipped to its back: no waveform and no turning to seek (owner, Dec 10).
+    @State private var back = false
     @State private var scrub: Double?
     /// A finger turning the disc: where it started (its angle round the disc, and the song's place then).
     @State private var turnFrom: (a: Double, f: Double, f0: Double)?
@@ -94,7 +96,7 @@ struct CDPlayerView: View {
                     .font(.compass(16)).foregroundStyle(t.ink3).lineLimit(1)
                 if let e = p.error { Text(e).font(.compass(14, .bold)).foregroundStyle(t.danger).multilineTextAlignment(.center) }
                 // no disc to draw on (a case with none): the plain waveform under the case
-                if disc == nil && (p.playing || discOnly) {
+                if disc == nil && !back && (p.playing || discOnly) {
                     CDDial().frame(height: 44).padding(.top, 8)
                 }
             }.frame(maxWidth: .infinity)
@@ -117,11 +119,11 @@ struct CDPlayerView: View {
                 }
                 if let scene {
                     CaseView(scene: scene, recordIn: !shownPlaying, recordSpin: shownPlaying, solo: discOnly,
-                             onSolo: { on in discOnly = on }, onDisc: { d in disc = d.map { (c: $0.0, r: $0.1) } }, turnAngle: turnAngle)
+                             onSolo: { on in discOnly = on }, onDisc: { d in disc = d.map { (c: $0.0, r: $0.1) } }, onBack: { b in back = b }, turnAngle: turnAngle)
                         // room on the right for the waveform round the disc
                         .padding(.trailing, 44)
                 }
-                if let d = disc {
+                if let d = disc, !back {
                     if waveShown {
                         CDDiscWave(bars: discBars, scrub: scrub, centre: d.c, radius: d.r, ink: t.ink, accent: t.accent)
                             .allowsHitTesting(false)
