@@ -59,7 +59,7 @@ struct CompassApp: App {
             .preferredColorScheme(themes.auto ? nil : (themes.dark ? .dark : .light))
             .tint(themes.theme.accent)
             .toggleStyle(.compass)
-            .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { if auth.user != nil { Task { await ProfileStore.shared.load() } } /* first: the username check waits on it */ await library.load(); await Player.shared.restore(library); if auth.user != nil { await Hub.shared.register(); await Hub.shared.connect(); await Self.warm() } }
+            .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { if auth.user != nil { Task { await ProfileStore.shared.load() } }; await library.load(); await Player.shared.restore(library); if auth.user != nil { await Hub.shared.register(); await Hub.shared.connect(); await Self.warm() } }
             // online status for friends (Compass Connect presence), and this phone among the account's devices; never
             // without an account (PresenceStore.start needs a signed-in account)
             .onChange(of: phase) { _, p in
