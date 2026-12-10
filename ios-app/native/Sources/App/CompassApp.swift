@@ -9,6 +9,7 @@ struct CompassApp: App {
     @StateObject private var offline = Offline.shared
     @StateObject private var mode = AppMode.shared
     @StateObject private var profiles = ProfileStore.shared
+    @StateObject private var tester = TesterStore.shared
     @Environment(\.scenePhase) private var phase
 
     /// A signed-in account whose profile has no username chooses one before anything else (owner, Dec 10). Only once the
@@ -43,6 +44,7 @@ struct CompassApp: App {
             Group {
                 if auth.user != nil || auth.guest {
                     if needsHandle { UsernameView() }
+                    else if tester.needed && !auth.guest { TesterView() }
                     else if mode.setupDone { RootView() }
                     // wait for the account's library before asking: an existing user never sees the question
                     else if auth.guest || library.setupChecked { SetupView() }
@@ -59,7 +61,7 @@ struct CompassApp: App {
             .preferredColorScheme(themes.auto ? nil : (themes.dark ? .dark : .light))
             .tint(themes.theme.accent)
             .toggleStyle(.compass)
-            .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { if auth.user != nil { Task { await ProfileStore.shared.load() } }; await library.load(); await Player.shared.restore(library); if auth.user != nil { await Hub.shared.register(); await Hub.shared.connect(); await Self.warm() } }
+            .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { if auth.user != nil { Task { await ProfileStore.shared.load() }; Task { await TesterStore.shared.check() } }; await library.load(); await Player.shared.restore(library); if auth.user != nil { await Hub.shared.register(); await Hub.shared.connect(); await Self.warm() } }
             // online status for friends (Compass Connect presence), and this phone among the account's devices; never
             // without an account (PresenceStore.start needs a signed-in account)
             .onChange(of: phase) { _, p in
