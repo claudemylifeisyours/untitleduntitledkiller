@@ -287,7 +287,7 @@ pre { background: var(--panel2); border-radius: 8px; padding: 8px 10px; max-heig
 <!-- ======== Accounts ======== -->
 <section class="page" data-page="accounts" hidden>${head('Accounts', 'Find someone to change their username, give or take back albums, and set their cloud plan. Their files stay private: this site never opens them.')}
   <section class="card"><div class="inline"><input id="a-q" placeholder="@username, account ID or email" autocomplete="off" aria-label="Find an account"><button class="primary sm" id="a-find">Find</button><button class="sm" id="a-all">All accounts</button></div><div class="msg" id="amsg"></div>
-    <div id="a-list" hidden><div class="inline" style="margin:8px 0"><input id="a-filter" placeholder="Filter by name, username or email" autocomplete="off" aria-label="Filter accounts"><span class="faint small" id="a-count"></span></div><div class="acc-tbl"><table class="t click stack"><thead><tr><th>Account</th><th>Email</th><th>Cloud plan</th><th>Used</th><th>Last sync</th></tr></thead><tbody id="a-rows"></tbody></table></div></div></section>
+    <div id="a-list" hidden><div class="inline" style="margin:8px 0"><input id="a-filter" placeholder="Filter by name, username or email" autocomplete="off" aria-label="Filter accounts"><span class="faint small" id="a-count"></span></div><div class="acc-tbl"><table class="t click stack"><thead><tr><th>Account</th><th>Email</th><th>Cloud plan</th><th>Used</th><th>Created</th><th>Last sync</th></tr></thead><tbody id="a-rows"></tbody></table></div></div></section>
   <section class="card" id="a-view" hidden>
       <div class="acct-h"><b id="a-who"></b><span class="faint" id="a-mail"></span><code id="a-uid"></code></div><div class="faint small" id="a-roles"></div>
       ${sec('ac-albums', 'Albums', '<div id="a-toks"></div><div class="inline mt"><select id="a-rel" aria-label="Album to give"></select><button class="sm" id="a-give">Give album</button></div><div class="msg" id="a-tmsg"></div>', { flat: true, open: true })}
@@ -927,7 +927,7 @@ function drawAccts() { const q = $('#a-filter').value.trim().toLowerCase(), L = 
   for (const a of L) { const tr = document.createElement('tr'), C = a.cloud, cell = (t, s, l) => { const td = document.createElement('td'); if (l) { td.dataset.l = l; td.className = 'il'; } td.textContent = t; if (s) { const sm = document.createElement('small'); sm.textContent = s; td.appendChild(sm); } tr.appendChild(td); };
     cell(a.username ? '@' + a.username : (a.name || 'No profile'), a.username && a.name ? a.name : a.uid); cell(a.email || '', '', 'Email');
     cell(C ? (C.plan === 'trial' ? 'Free trial' : C.plan[0].toUpperCase() + C.plan.slice(1)) + ' · ' + gb(C.limit) : 'No cloud yet', C && C.until ? (C.canUpload ? 'until ' : 'ended ') + day(C.until) : '', 'Plan');
-    cell(C ? gb(C.bytes) : '', '', 'Used'); cell(C && C.libraryAt ? day(C.libraryAt) : '', '', 'Last sync');
+    cell(C ? gb(C.bytes) : '', '', 'Used'); cell(C && C.since ? day(C.since) : '', '', 'Created'); cell(C && C.libraryAt ? day(C.libraryAt) : '', '', 'Last sync');
     tr.onclick = () => { $('#a-q').value = a.uid; findNew(); $('#a-view').scrollIntoView({ behavior: 'smooth', block: 'start' }); }; rows.appendChild(tr); } }
 $('#a-all').onclick = listAccts; $('#a-filter').oninput = drawAccts;
 $('#a-find').onclick = findNew; $('#a-q').onkeydown = e => { if (e.key === 'Enter') findNew(); };
