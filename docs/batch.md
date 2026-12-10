@@ -78,3 +78,15 @@ Open questions / blockers (do NOT run until owner answers):
 
 ## Later / backlog (not now)
 - **Read receipts / listening receipts in Messaging (owner, 2026-12-10, "save for later").** Messaging: show when a message has been read, and "listening receipts" — indicate when a shared song/track in a chat has been played/listened to by the recipient. All platforms; message content stays e2e-encrypted. Design the receipt signal so it doesn't leak message content. Admin panel gets controls per the online-feature rule. Not started.
+
+## Worker + desktop + web — featured artists from Details (Gizmo, 2026-12-10) — HOLDING per owner stop
+Gizmo (iOS) is porting the desktop Features window (openFeatures/fxSave). Needs the server contract widened so phone-set features sync to desktop/web.
+- cloud.js `setTrackMeta` currently allows only artist, bpm, key, status, lyrics, meta. Add (or a new op — decide with Gizmo):
+  - `features`: up to 10 strings, each trimmed to 100 chars (match addTrack line 116);
+  - `featHandle`: object name→handle, handle `[a-z0-9_.]{2,20}`;
+  - `featPlace`: object name→'title'|'artist'|'none';
+  - `featInTitle`: boolean.
+- Also wire the same op into mobile.js `applyOp` and the desktop's merge of phone ops.
+- Phone sends `{op:'setTrackMeta', trackId, fields:{..., features, featHandle, featPlace, featInTitle:false}}`. Feature search = GET /v1/search?type=users&q= (same as desktop).
+- Per-person S.people data (legal name, role, PRO, IPI, publisher, email) does NOT sync — phone omits it. Open Q: sync it? If so, how (it's desktop-local today).
+- Validate + worker test; add to ports.md. NOT started (owner paused work).
