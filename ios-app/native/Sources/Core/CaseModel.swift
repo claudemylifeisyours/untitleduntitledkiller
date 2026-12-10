@@ -191,6 +191,16 @@ import GLTFKit2
         if clear { m.blendMode = .alpha; m.transparency = 0.05; m.writesToDepthBuffer = false; m.specular.intensity = 0 }
         g.materials = [m]; return SCNNode(geometry: g)
     }
+    /// The cover's average colour, lifted toward white: the inlay's spine flap on a made case.
+    private static func avgTint(_ img: UIImage) -> UIColor {
+        guard let cg = img.cgImage else { return UIColor(white: 0.85, alpha: 1) }
+        var px = [UInt8](repeating: 0, count: 4)
+        guard let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return UIColor(white: 0.85, alpha: 1) }
+        ctx.interpolationQuality = .medium
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let k: CGFloat = 0.45
+        return UIColor(red: CGFloat(px[0]) / 255 * k + (1 - k), green: CGFloat(px[1]) / 255 * k + (1 - k), blue: CGFloat(px[2]) / 255 * k + (1 - k), alpha: 1)
+    }
     /// A CD jewel case (142 × 125 mm): the cover behind clear plastic, a dark spine hinge on the left, the cover on the back too.
     private static func jewel(_ img: UIImage, back backImg: Any) -> SCNScene {
         let s = SCNScene(), root = SCNNode()
@@ -198,11 +208,17 @@ import GLTFKit2
         root.addChildNode(box(W, H, D * 0.6, UIColor(white: 0.08, alpha: 1)))           // the tray
         let front = plane(1.2, 1.2, img); front.position = SCNVector3(Float(W / 2 - 0.62), 0, Float(D / 2 + 0.002)); root.addChildNode(front)
         let back = plane(1.2, 1.2, backImg); back.position = SCNVector3(Float(-(W / 2 - 0.62)), 0, Float(-D / 2 - 0.002)); back.eulerAngles.y = .pi; root.addChildNode(back)
-        // a light spine and silver edges, as a saved CD's case shows on the shelf (owner, Dec 9: a made case read as a flat
-        // square next to them; the card leaves the clear lid out, so these carry the case's shape)
-        let spine = box(0.16, H, D, UIColor(white: 0.55, alpha: 1)); spine.position = SCNVector3(Float(-W / 2 + 0.08), 0, 0); root.addChildNode(spine)
-        let hinge = box(0.014, H, D + 0.014, UIColor(white: 0.86, alpha: 1)); hinge.position = SCNVector3(Float(-W / 2 + 0.165), 0, 0); root.addChildNode(hinge)
-        let rim = UIColor(white: 0.78, alpha: 1), t: CGFloat = 0.026
+        // made to look like a saved CD's case (owner, Dec 10: a new project's CD looked nothing like a known one): the
+        // inlay's spine flap in the cover's own colour, a clear plastic hinge with its nubs, and thin silver edges
+        let flap = plane(W - 1.2 - 0.02, H - 0.04, avgTint(img)); flap.position = SCNVector3(Float(-W / 2 + (W - 1.2) / 2), 0, Float(D / 2 + 0.002)); root.addChildNode(flap)
+        let spine = box(0.05, H, D + 0.006, UIColor(white: 0.96, alpha: 1)); spine.position = SCNVector3(Float(-W / 2 + 0.025), 0, 0)
+        spine.geometry?.firstMaterial?.transparency = 0.45; spine.geometry?.firstMaterial?.blendMode = .alpha; root.addChildNode(spine)
+        for y: CGFloat in [H / 2 - 0.07, -H / 2 + 0.07] {
+            let nub = box(0.06, 0.12, D + 0.016, UIColor(white: 0.97, alpha: 1)); nub.position = SCNVector3(Float(-W / 2 + 0.03), Float(y), 0)
+            nub.geometry?.firstMaterial?.transparency = 0.6; nub.geometry?.firstMaterial?.blendMode = .alpha; root.addChildNode(nub)
+        }
+        let hinge = box(0.008, H, D + 0.012, UIColor(white: 0.9, alpha: 1)); hinge.position = SCNVector3(Float(-W / 2 + (W - 1.2) - 0.004), 0, 0); root.addChildNode(hinge)
+        let rim = UIColor(white: 0.9, alpha: 1), t: CGFloat = 0.014
         let top = box(W, t, D + 0.012, rim); top.position = SCNVector3(0, Float(H / 2 - t / 2), 0); root.addChildNode(top)
         let bottom = box(W, t, D + 0.012, rim); bottom.position = SCNVector3(0, Float(-H / 2 + t / 2), 0); root.addChildNode(bottom)
         let right = box(t, H, D + 0.012, rim); right.position = SCNVector3(Float(W / 2 - t / 2), 0, 0); root.addChildNode(right)
