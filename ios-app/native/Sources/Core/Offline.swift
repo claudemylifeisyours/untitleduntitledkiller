@@ -149,11 +149,27 @@ actor StreamLinks {
     private var pending: [String: Task<[String: String], Error>] = [:]
     func url(release: String, file: String) async throws -> URL? {
         if let g = got[release], Date().timeIntervalSince(g.at) < 1800, let s = g.urls[file] { return feedURL(s) }
-        let t = pending[release] ?? Task { (try await API.json("/v1/stream", body: ["release": release])["urls"] as? [String: String]) ?? [:] }
+        let t = pending[release] ?? Task { try await Self.fetch(release) }
         pending[release] = t
         defer { pending[release] = nil }
         let urls = try await t.value
         got[release] = (urls, Date())
         return feedURL(urls[file]) // a /v1/s/… path on the server's address (owner: songs never started)
+    }
+
+    /// POST /v1/stream. A copy nobody has opened yet (a new account's Movie: welcome gift) answers 409 "Open this album
+    /// first": pressing Play opens it (POST /v1/tokens/:id/redeem, as the web app's Open album) and it streams (owner, Dec 10).
+    private static func fetch(_ release: String) async throws -> [String: String] {
+        do { return try await links(release) }
+        catch let e as API.Failure where e.status == 409 {
+            let tok: String? = await MainActor.run { Library.shared.owned.first(where: { $0.release == release })?.id }
+            // the id as is (tok_…): the server matches the raw path, so an encoded "_" would not be found
+            guard let tok, tok.range(of: "^[A-Za-z0-9_-]{4,64}$", options: .regularExpression) != nil else { throw e }
+            _ = try await API.json("/v1/tokens/" + tok + "/redeem", body: [String: Any]())
+            return try await links(release)
+        }
+    }
+    private static func links(_ release: String) async throws -> [String: String] {
+        (try await API.json("/v1/stream", body: ["release": release])["urls"] as? [String: String]) ?? [:]
     }
 }

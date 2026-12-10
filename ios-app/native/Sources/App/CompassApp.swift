@@ -8,7 +8,15 @@ struct CompassApp: App {
     @StateObject private var library = Library.shared
     @StateObject private var offline = Offline.shared
     @StateObject private var mode = AppMode.shared
+    @StateObject private var profiles = ProfileStore.shared
     @Environment(\.scenePhase) private var phase
+
+    /// A signed-in account whose profile has no username chooses one before anything else (owner, Dec 10). Only once the
+    /// profile is known: offline or before it loads, the app opens as usual.
+    private var needsHandle: Bool {
+        guard let u = auth.user, !auth.guest, let p = profiles.profile, p.uid == u.uid else { return false }
+        return (p.handle ?? "").isEmpty
+    }
 
     /// Arial everywhere, the system's own bars included (owner: no Apple font).
     init() {
@@ -34,7 +42,8 @@ struct CompassApp: App {
         WindowGroup {
             Group {
                 if auth.user != nil || auth.guest {
-                    if mode.setupDone { RootView() }
+                    if needsHandle { UsernameView() }
+                    else if mode.setupDone { RootView() }
                     // wait for the account's library before asking: an existing user never sees the question
                     else if auth.guest || library.setupChecked { SetupView() }
                     else { themes.theme.ground.ignoresSafeArea() }
@@ -50,7 +59,7 @@ struct CompassApp: App {
             .preferredColorScheme(themes.auto ? nil : (themes.dark ? .dark : .light))
             .tint(themes.theme.accent)
             .toggleStyle(.compass)
-            .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { await library.load(); await Player.shared.restore(library); if auth.user != nil { await Hub.shared.register(); await Hub.shared.connect(); await Self.warm() } }
+            .task(id: (auth.user?.uid ?? "") + (auth.guest ? "|guest" : "")) { if auth.user != nil { Task { await ProfileStore.shared.load() } } /* first: the username check waits on it */ await library.load(); await Player.shared.restore(library); if auth.user != nil { await Hub.shared.register(); await Hub.shared.connect(); await Self.warm() } }
             // online status for friends (Compass Connect presence), and this phone among the account's devices; never
             // without an account (PresenceStore.start needs a signed-in account)
             .onChange(of: phase) { _, p in

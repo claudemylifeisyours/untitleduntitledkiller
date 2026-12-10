@@ -312,6 +312,7 @@ struct FounderSeal: View {
 struct ProfileCard: View {
     var openProfile: () -> Void
     var openSettings: () -> Void
+    var openPeople: (PeopleOpen) -> Void = { _ in }
     @EnvironmentObject private var auth: Auth
     @ObservedObject private var store = ProfileStore.shared
     @ObservedObject private var presence = PresenceStore.shared
@@ -334,10 +335,11 @@ struct ProfileCard: View {
             .accessibilityElement(children: .combine)
 
             // One compact line, no boxes (owner: no squares): 4 online · 1,208 followers · 312 following
+            // each opens its list (owner, Dec 10): online → Friends, followers → Followers, following → Following
             HStack(spacing: 12) {
-                CardStat(value: presence.friendsOnline, label: "online", dot: true)
-                CardStat(value: store.profile?.counts.followers, label: store.profile?.counts.followers == 1 ? "follower" : "followers")
-                CardStat(value: store.profile?.counts.following, label: "following")
+                peopleKey(.friends) { CardStat(value: presence.friendsOnline, label: "online", dot: true) }
+                peopleKey(.followers) { CardStat(value: store.profile?.counts.followers, label: store.profile?.counts.followers == 1 ? "follower" : "followers") }
+                peopleKey(.following) { CardStat(value: store.profile?.counts.following, label: "following") }
                 Spacer(minLength: 0)
             }
 
@@ -370,6 +372,13 @@ struct ProfileCard: View {
         if let n = store.profile?.name, !n.isEmpty { return n }
         if let n = auth.user?.name, !n.isEmpty { return n }
         return "Signed in"
+    }
+
+    /// A count that opens its list; without a username there is no list to open.
+    @ViewBuilder private func peopleKey<L: View>(_ k: PeopleList.Kind, @ViewBuilder label: () -> L) -> some View {
+        if let h = store.profile?.handle, !h.isEmpty {
+            Button { openPeople(PeopleOpen(handle: h, kind: k)) } label: { label() }.buttonStyle(.plain)
+        } else { label() }
     }
 }
 

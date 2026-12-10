@@ -16,7 +16,6 @@ struct CoverSheet: View {
     /// What the album page shows: the Library's setting, or what was picked here this session (never saved).
     @ObservedObject private var prefs = CoverPrefs.shared
     @State private var sel = 0
-    @State private var placed = false
     @State private var links: [String: URL] = [:]
     @State private var shareImage: UIImage?
     /// The CD and the vinyl drawn from their models, for the strip.
@@ -44,15 +43,43 @@ struct CoverSheet: View {
 
     /// In the desktop's order: the project's covers as they were added, then the CD and the vinyl (the desktop puts the
     /// Creator's cover there).
-    private var items: [Item] {
+    private var items: [Item] { Self.list(ref, lib: lib, compact: compact) }
+    @MainActor private static func list(_ ref: AlbumRef, lib: Library, compact: Bool) -> [Item] {
         var L: [Item] = []
-        if let c = col {
+        if case .col(let i) = ref, let c = lib.col(i) {
             L = c.covers.map { Item.cover($0.id, $0.added) }
             if let m = c.cover, !c.covers.contains(where: { $0.id == m }) { L.insert(.cover(m, nil), at: 0) }
         } else if case .owned = ref { L = [.store] }
         // always both: an album with no saved CD or vinyl shows the one made from its cover, as the page does
         if !compact { L.append(.cd); L.append(.vinyl) }
         return L
+    }
+
+    init(ref: AlbumRef) {
+        self.ref = ref
+        // open on what the album page shows: the cover art (starred), or the CD or the vinyl. Chosen before the window is
+        // drawn: set after it appeared, the paging view put it back on Cover 1 (owner, Dec 10)
+        _sel = State(initialValue: Self.start(ref, compact: UserDefaults.standard.string(forKey: PageLayout.key) == PageLayout.compact))
+    }
+    @MainActor private static func start(_ ref: AlbumRef, compact: Bool) -> Int {
+        let lib = Library.shared
+        let L = list(ref, lib: lib, compact: compact)
+        var main: String? = nil
+        if case .col(let i) = ref { main = lib.col(i)?.cover }
+        let m = CoverPrefs.shared.shown(ref.id)
+        let shown: Int? = L.firstIndex { (it: Item) -> Bool in
+            switch it {
+            case .vinyl: return m == .vinyl
+            case .cd: return m == .cd
+            case .store: return m == .art
+            case .cover(let id, _): return m == .art && id == main
+            }
+        }
+        let star: Int? = L.firstIndex { (it: Item) -> Bool in
+            if case .cover(let id, _) = it { return id == main }
+            return false
+        }
+        return shown ?? star ?? 0
     }
     /// The cover art's link (a Store album's cover).
     private var mainArt: URL? {
@@ -111,8 +138,7 @@ struct CoverSheet: View {
         .task {
             let keys = L.compactMap { (it: Item) -> String? in if case .cover(let id, _) = it { return "art:" + id }; return nil }
             if !keys.isEmpty { links = await lib.links(keys) }
-            // open on the cover art (the desktop), or on the CD or the vinyl when the album page shows it
-            if !placed { placed = true; sel = L.firstIndex(where: isShown) ?? L.firstIndex(where: isMain) ?? 0 }
+            // where it opens is chosen in init (Self.start)
             await loadShare()
             await loadShots()
         }

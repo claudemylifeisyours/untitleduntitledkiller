@@ -518,7 +518,8 @@ struct QueueItem: Identifiable, Equatable {
                 guard current?.id == it.id else { return }
                 fetching = false; self.error = error.localizedDescription; failRun += 1
                 // paused while it loaded: it does not go on to start the next song either
-                if !holdPlay, queue.count > 1, failRun < queue.count { advance() } else { holdPlay = false; failRun = 0; dropPreload(); av.removeAllItems(); playing = false; nowPlaying() } // never the old song under this title
+                // two songs in a row that cannot load: it stops and says why, instead of racing through the album (owner, Dec 10)
+                if !holdPlay, queue.count > 1, failRun < min(2, queue.count) { advance() } else { holdPlay = false; failRun = 0; dropPreload(); av.removeAllItems(); playing = false; nowPlaying() } // never the old song under this title
             }
         }
     }

@@ -29,6 +29,7 @@ struct LibraryView: View {
     @AppStorage("lib.sort") private var sortRaw = Sort.recent.rawValue
     @State private var path: [AlbumRef] = []
     @State private var showProfile = false
+    @State private var people: PeopleOpen? // the account card's counts: Friends, Followers, Following
     @State private var showCard = false
     @State private var showSettings = false
     @State private var dragging = false
@@ -222,7 +223,8 @@ struct LibraryView: View {
                         } else {
                             ProfileCard(
                                 openProfile: { withAnimation(.spring(duration: 0.25)) { showCard = false }; showProfile = true },
-                                openSettings: { withAnimation(.spring(duration: 0.25)) { showCard = false }; showSettings = true })
+                                openSettings: { withAnimation(.spring(duration: 0.25)) { showCard = false }; showSettings = true },
+                                openPeople: { o in withAnimation(.spring(duration: 0.25)) { showCard = false }; people = o })
                         }
                     }
                     .padding(.top, 56).padding(.trailing, 14)
@@ -231,6 +233,7 @@ struct LibraryView: View {
             }
         }
         .sheet(isPresented: $showProfile) { ProfileView().compassSheet() }
+        .sheet(item: $people) { o in PeopleList(handle: o.handle, kind: o.kind).compassSheet() }
         .quickMenuHost($ask)
         .onChange(of: auth.guest) { _, g in if !g { showCard = false } } // signed in from the card: the profile card next time
         .sheet(isPresented: $showSettings) { SettingsView().compassSheet() }
