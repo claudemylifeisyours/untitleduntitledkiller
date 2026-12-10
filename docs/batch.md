@@ -90,3 +90,11 @@ Gizmo (iOS) is porting the desktop Features window (openFeatures/fxSave). Needs 
 - Phone sends `{op:'setTrackMeta', trackId, fields:{..., features, featHandle, featPlace, featInTitle:false}}`. Feature search = GET /v1/search?type=users&q= (same as desktop).
 - Per-person S.people data (legal name, role, PRO, IPI, publisher, email) does NOT sync — phone omits it. Open Q: sync it? If so, how (it's desktop-local today).
 - Validate + worker test; add to ports.md. NOT started (owner paused work).
+
+## Desktop + web — profile editing parity + role/Projects (Gizmo, 2026-12-10) — HOLDING per owner stop
+Owner bug: "no way to make yourself anything but a listener, so there's no Projects section for some users and no way to get it." iOS now has an Edit-profile sheet (picture, header, display name, username, bio, location, website, "I am a" role chips: listener/artist/producer/manager; picking artist/producer/manager turns on the Projects shelf). Uses PUT /v1/me/profile (changed fields + `clear:[]`), POST /v1/me/handle, POST /v1/me/avatar|banner. Check/align desktop + web:
+1. Every profile editor has the role picker, and picking artist/producer/manager reveals Projects there too.
+2. Account fields: "makes music" (Projects on) + preferred cover display (art/cd/vinyl), so setup answers follow the account across phone/desktop/web. Today iOS keeps both phone-only — needs a synced home (profile or account record).
+3. Endpoint to REMOVE a profile picture/header (DELETE /v1/me/avatar, or `clear:['avatar'|'banner']`). iOS adds "Remove picture" once it exists.
+4. Setup question "How should covers look?" Art (default) / CD / Vinyl — desktop/web setup may want the same.
+Admin: no new stored fields. NOT started (owner paused).
