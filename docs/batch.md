@@ -75,3 +75,6 @@ Open questions / blockers (do NOT run until owner answers):
 3. The 4 exemptions need real identifiers (uid/email/handle) — @tamed = owner's own account?
 4. Execution: cannot run admin/worker ops against production from the cloud container (no prod token; worker ops gated). Either owner runs it in /admin, or build an admin bulk-set tool. Either way: **snapshot every affected account's current plan first** so we can restore.
 5. 30-day auto-revert: plans have no expiry today. Need to snapshot current plans and either add an `expires`/revert field or schedule a revert job that restores each account's PREVIOUS plan after 30 days. Confirm auto-revert target.
+
+## Later / backlog (not now)
+- **Read receipts / listening receipts in Messaging (owner, 2026-12-10, "save for later").** Messaging: show when a message has been read, and "listening receipts" — indicate when a shared song/track in a chat has been played/listened to by the recipient. All platforms; message content stays e2e-encrypted. Design the receipt signal so it doesn't leak message content. Admin panel gets controls per the online-feature rule. Not started.
