@@ -507,7 +507,7 @@ struct MiniPlayer: View {
             .buttonStyle(.plain).accessibilityLabel(shownPlaying ? "Pause" : "Play")
             VStack(alignment: .leading, spacing: 2) {
                 // a song from a verified (digital) album carries the green seal after its name (owner)
-                (Text(hub.remote?.state.title ?? p.current?.title ?? "") + (fromVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 16)) : Text("")))
+                (Text(hub.remote?.state.title ?? p.current?.title ?? "") + (fromVerified ? Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 16)) : fromITunes ? BadgeImages.itunesMark(capsOf: 16) : Text("")))
                     .font(.compass(16, .bold)).lineLimit(1)
                 Text(p.error ?? subline).font(.compass(14)).foregroundStyle(p.error != nil ? t.danger : t.ink3).lineLimit(1)
             }
@@ -556,6 +556,7 @@ struct MiniPlayer: View {
     /// Playing here, or on the other device while Compass Connect plays there (the key's icon follows the same).
     private var shownPlaying: Bool { hub.remote.map { !$0.state.paused } ?? p.playing }
     private var fromVerified: Bool { p.current?.release != nil || p.current?.colId.flatMap(lib.col)?.verified == true }
+    private var fromITunes: Bool { p.current?.colId.map { ITunesMarks.isITunes($0) } ?? false }
     private var subline: String {
         if let r = hub.remote { return "Playing on " + r.device.name }
         return [p.current?.album ?? "", p.current?.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ")

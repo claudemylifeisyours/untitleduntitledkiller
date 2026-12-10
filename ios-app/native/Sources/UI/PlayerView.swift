@@ -51,6 +51,7 @@ struct PlayerView: View {
     @State private var titleDX: CGFloat = 0
     @GestureState private var titlePull: CGFloat = 0
     private var fromVerified: Bool { item?.release != nil || item?.colId.flatMap(lib.col)?.verified == true }
+    private var fromITunes: Bool { item?.colId.map { ITunesMarks.isITunes($0) } ?? false }
     private var col: Col? { item?.colId.flatMap(lib.col) }
     private var ref: AlbumRef? {
         if let c = item?.colId { return .col(c) }
@@ -158,6 +159,7 @@ struct PlayerView: View {
     private var titleText: Text {
         var x = Text(shownTitle)
         if fromVerified { x = x + Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: 21)) }
+        else if fromITunes { x = x + BadgeImages.itunesMark(capsOf: 21) }
         if item?.explicit == true { x = x + Text("  ") + Text(Image(systemName: "e.square.fill")).foregroundColor(t.ink3) }
         return x
     }

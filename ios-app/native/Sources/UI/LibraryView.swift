@@ -405,6 +405,13 @@ extension EnvironmentValues { var cardList: Bool { get { self[CardListKey.self] 
     static let itunes: UIImage? = {
         let r = ImageRenderer(content: AppleMusicBadge(size: 16)); r.scale = UIScreen.main.scale; return r.uiImage
     }()
+    /// The Apple Music badge after a title, where a verified one has its seal (owner, Dec 10): lifted so its middle
+    /// sits on the middle of the capitals.
+    static func itunesMark(capsOf size: CGFloat) -> Text {
+        guard let i = itunes else { return Text("") }
+        let lift: CGFloat = UIFont.systemFont(ofSize: size, weight: .bold).capHeight / 2 - i.size.height / 2
+        return Text("\u{00A0}") + Text(Image(uiImage: i)).baselineOffset(lift)
+    }
 }
 
 /// Downloaded: every song of it is on this phone. A filled badge the size of the verified seal.

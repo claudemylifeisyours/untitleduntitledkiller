@@ -223,6 +223,7 @@ struct AlbumView: View {
         }
     }
     private func sealMark(_ size: CGFloat) -> Text {
+        if !isVerified, let id = col?.id, ITunesMarks.isITunes(id) { return BadgeImages.itunesMark(capsOf: size) }
         guard isVerified else { return Text("") }
         return Text("\u{00A0}") + Text(Image(uiImage: VerifiedSealPic.image)).baselineOffset(VerifiedSealPic.offset(capsOf: size))
     }
