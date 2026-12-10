@@ -51,7 +51,7 @@ struct QuickAsk: Identifiable {
             var share: [QuickItem] = []
             if !lib.guest {
                 // no Post to feed: Feed is not out yet (owner, Dec 8: simpler)
-                share = [QuickItem(title: "Share \(noun)", sym: "link", off: c.isLocalAlbum && c.verified) { ask(.share) }]
+                share = [QuickItem(title: "Share \(noun)", sym: "link", off: (c.isLocalAlbum && c.verified) || ITunesMarks.isITunes(c.id)) { ask(.share) }]
             }
             // under Share (owner, Dec 9)
             if download && AlbumDownload.needed(c) { share.append(QuickItem(title: "Download", sym: "arrow.down.circle") { AlbumDownload.col(c) }) }
@@ -60,7 +60,7 @@ struct QuickAsk: Identifiable {
                 QuickItem(title: c.pinned == true ? "Unpin \(noun)" : "Pin \(noun)", sym: c.pinned == true ? "pin.slash" : "pin") {
                     Task { await lib.apply(["op": "pinProject", "colId": c.id, "on": c.pinned != true]) } }]
             if editable && !c.isLocalAlbum { manage.append(QuickItem(title: "Move \(noun)", sym: "folder") { ask(.move) }) }
-            if editable && !lib.guest {
+            if editable && !lib.guest && !ITunesMarks.isITunes(c.id) {
                 manage.append(QuickItem(title: "Duplicate \(noun)", sym: "plus.square.on.square") {
                     Task { await lib.apply(["op": "duplicateProject", "colId": c.id, "newId": Edits.newId()]); await lib.load() } })
             }

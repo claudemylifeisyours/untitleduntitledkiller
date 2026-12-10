@@ -1253,7 +1253,7 @@ struct MsgSongSheet: View {
 
     /// Projects (not folders, not archived) or local albums that have songs, newest first.
     private var shelf: [Col] {
-        lib.cloud.cols.filter { !$0.isFolder && $0.archived != true && $0.isLocalAlbum == albums && !$0.tracks.isEmpty }
+        lib.cloud.cols.filter { !$0.isFolder && $0.archived != true && $0.isLocalAlbum == albums && !$0.tracks.isEmpty && !ITunesMarks.isITunes($0.id) }
             .sorted { ($0.created ?? 0) > ($1.created ?? 0) }
     }
 

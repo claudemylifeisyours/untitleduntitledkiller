@@ -143,6 +143,8 @@ struct TrackMenu: View {
     /// plays) and no Rename (tap the title) (owner, Dec 8: simpler). No Add to queue (owner, Dec 8).
     private var firstRows: [MenuRow] {
         var r: [MenuRow] = [MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([item]); dismiss() }]
+        // from the iPhone's music library: play only, nothing that copies or sends it (owner, Dec 10: piracy and policy)
+        if ITunesMarks.locked(track: tr.id) { return r }
         if !lib.guest { r.append(MenuRow(sym: "link", title: "Share…") { sharing = true }) }
         // the editor is back, simpler (owner, Dec 8)
         if !lib.guest { r.append(MenuRow(sym: "slider.horizontal.3", title: "Edit audio") { editor = true }) } // owner, Dec 10: "Edit audio", not "Edit…"

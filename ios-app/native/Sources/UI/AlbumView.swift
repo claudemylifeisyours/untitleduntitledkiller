@@ -368,7 +368,7 @@ struct AlbumView: View {
             .buttonStyle(keyStyle(s)).accessibilityLabel("Share")
             .sheet(isPresented: $messaging) { SendInMessagesSheet(text: o.title + " · " + o.artist + "\n" + u.absoluteString, what: o.title).compassSheet() }
         }
-        if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified) {
+        if let c = col, !lib.guest, !(c.isLocalAlbum && c.verified), !ITunesMarks.isITunes(c.id) {
             Button { ShareHold.tap { sharing = c } } label: { Image(systemName: "square.and.arrow.up").font(.system(size: iconSize(s), weight: .bold)).offset(y: -1) }
                 .buttonStyle(keyStyle(s)).accessibilityLabel("Share")
                 .shareHold(track: nil, col: c)
@@ -589,7 +589,7 @@ struct AlbumView: View {
                       if full != before { offerUndo(before) }
                   },
                   dragging: $listDragging,
-                  onShare: lib.guest ? nil : { i in shareSong = part[i].track },
+                  onShare: lib.guest || col.map({ ITunesMarks.isITunes($0.id) }) == true ? nil : { i in shareSong = part[i].track },
                   canShare: { i in part[i].track != nil },
                   shareTrack: { i in part[i].track },
                   lit: lit,

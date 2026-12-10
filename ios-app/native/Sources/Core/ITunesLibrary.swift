@@ -12,7 +12,8 @@ import UIKit
 /// and the import says how many it skipped.
 ///
 /// Each album becomes a local album (mine: true) in your Compass library: the audio is copied out of the music library
-/// as AAC (.m4a, no re-encode where it can pass through) and uploaded with its cover.
+/// as AAC (.m4a, no re-encode where it can pass through) and kept on this iPhone only. It is never uploaded, shared,
+/// exported or edited (owner, Dec 10: "piracy and policy"); the account only holds the album's names and cover.
 @MainActor enum ITunesLibrary {
     struct Album: Identifiable, Hashable {
         var id: UInt64          // the music library's persistent id for the album
@@ -58,8 +59,13 @@ import UIKit
         for (n, s) in a.songs.enumerated() {
             progress("Copying \(n + 1) of \(a.songs.count): \(s.title ?? "")")
             let f = try await copyOut(s)
-            _ = try await lib.addSong(file: f, title: s.title ?? "Untitled", artist: s.artist ?? a.artist, dur: s.playbackDuration, to: colId, reload: n == a.songs.count - 1)
+            // the audio stays on this iPhone: kept under the song's key, and only the song's details go to the account
+            let id = Edits.newId(), size = (try? FileManager.default.attributesOfItem(atPath: f.path)[.size] as? Int) ?? 0
+            try LocalFiles.put(key: id, file: f)
             try? FileManager.default.removeItem(at: f)
+            let track: [String: Any] = ["id": id, "title": s.title ?? "Untitled", "artist": s.artist ?? a.artist, "ext": "m4a", "dur": s.playbackDuration, "size": size,
+                                        "added": Int(Date().timeIntervalSince1970 * 1000)]
+            await lib.apply(["op": "addTrack", "track": track, "colId": colId])
         }
         return colId
     }
@@ -91,5 +97,9 @@ enum ITunesMarks {
     }
     static func mark(_ colId: String, album: UInt64) { var m = map; m[colId] = String(album); cached = m; UserDefaults.standard.set(m, forKey: key) }
     static func isITunes(_ colId: String) -> Bool { map[colId] != nil }
+    /// From the iPhone's music library: no sharing, exporting, editing, copying or upload (owner, Dec 10: piracy and policy).
+    @MainActor static func locked(track id: String) -> Bool {
+        Library.shared.cloud.cols.contains { isITunes($0.id) && ($0.tracks.contains(id) || $0.cuts.contains(id)) }
+    }
     static func colId(forAlbum a: UInt64) -> String? { map.first { $0.value == String(a) }?.key }
 }

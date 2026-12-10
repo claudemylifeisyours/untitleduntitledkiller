@@ -562,7 +562,7 @@ struct MiniPlayer: View {
         return [p.current?.album ?? "", p.current?.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ")
     }
     /// A song in the Library can be shared (a digital album's song has no link of its own).
-    private var shareTrack: Track? { p.current?.trackId.flatMap(lib.track) }
+    private var shareTrack: Track? { p.current?.trackId.flatMap { ITunesMarks.locked(track: $0) ? nil : lib.track($0) } }
 
 }
 

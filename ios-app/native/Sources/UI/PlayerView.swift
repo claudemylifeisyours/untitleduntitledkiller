@@ -346,7 +346,7 @@ struct PlayerView: View {
                 if track != nil { barIcon("doc.text", "Notes") { sheet = .notes } }
                 // Comments hidden until the server has song comments (owner, Dec 8: hide what does not work yet)
                 // the editor sits with the queue and notes; the right side is the devices key (owner, Dec 8)
-                if !lib.guest, track != nil { barIcon("slider.horizontal.3", "Edit audio") { editor = true } }
+                if !lib.guest, let tr = track, !ITunesMarks.locked(track: tr.id) { barIcon("slider.horizontal.3", "Edit audio") { editor = true } }
             }
             .padding(5).compassSurface(Capsule(), theme: t, fill: t.panel)
             Spacer(minLength: 0)
