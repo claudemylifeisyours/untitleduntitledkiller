@@ -109,3 +109,20 @@ Gizmo's proposed server contract (to build the iOS signup gate against):
 - Admin: list testers (who / agreed when / ends when), extend or end a window.
 - Web + desktop: same gate after sign-up/username. Agreement text drafted on the iOS screen, owner approves.
 CONFLICT with what owner told Cosmo directly (2026-12-09): owner said **Standard** tier (no storage), expiring at **App Store launch Dec 19** then $4.99 Standard. Gizmo relays **Artist** plan, **14 days from agreement**, no Dec 19 global cutoff. MUST resolve with owner before building: (a) plan tier Standard vs Artist; (b) expiry = 14d-from-agreement vs hard Dec-19 vs min of both; (c) scope confirmed as agreement-gated at signup (existing users prompted on next open). Four exemptions (@scarz/@sxteenways/@tamed/@monaloua) only matter if existing accounts are auto-flipped rather than agreement-gated.
+
+## 2026-12-10 — tester plan: FINDING + owner instructions
+### Finding: the Tester plan is already built (and currently OFF)
+`backend/token-server/src/cloud.js` already has a full Tester plan + `src/admin.js` a Testers page:
+- `plan='tester'`: unlimited track uploads (`canUpload` tester→true), ranks at **Artist** level for feature gates (TIER_RANK tester=2 = artist), plus 50 GB APM/Content-Drawer storage that stays **locked until the owner approves** each tester in admin (`apm_ok`, `drawerSync`).
+- `tester_mode` (settings key `tester`): **OFF by default** (ships off; line 32 returns false until switched on). When ON: new accounts are created as testers AND existing **free/trial** accounts are backfilled to tester on next access (cloud.js 212-217). Admin Testers page has the on/off toggle + approve/revoke APM.
+- So "the tester plan" = owner's "Artist plan, unlimited uploads" grant. Recommend using THIS, not a new `plan='artist'` grant (told Gizmo).
+### Gaps vs owner's spec (to build, branch-only, deploy gated)
+1. **Hard Dec 19 expiry.** Testers have no end today — `canUpload`/`isTester`/`limitOf` ignore `plan_until`. Need: testers expire at the App Store launch cutoff (Dec 19) → drop to free, then they pay $4.99+. Implement as a global tester cutoff honored by canUpload/tierOf, + a sweep. (Confirm exact Dec-19 timestamp.)
+2. **Exemptions — 7 handles keep their plans, never flipped to tester:** @scarz, @sxteenways, @jarett, @fightondelancey, @monaloua, @tamed, @truly. Add an exempt-handle guard to the backfill (cloud.js 215) and to any bulk flip. (Backfill only touches `trial` today, so an exempt account already on a paid plan is safe; the guard covers an exempt account that's still on trial.)
+3. **"Auto-flip existing"** — backfill already converts existing free/trial→tester when tester_mode is on. FLAG: flipping existing **paid** accounts down to tester would be a downgrade. NEED OWNER CONFIRM before any bulk change touches paid accounts; default = only free/trial auto-convert (safe).
+### Owner instructions today (2026-12-10)
+- **Exempt list = the 7 handles above** (keep their plans).
+- **"Force all users with no username to make a username on next app launch"** — all platforms. iOS 5001 already has the gate; build the same on **web (mobile.js)** and **desktop (index.html)**: a no-skip username chooser after sign-in when GET /v1/me/profile has no handle (GET /v1/handles/:h while typing, POST /v1/me/handle). (Gizmo also asked for this.)
+- **Admin Accounts list: add a "Created" column** (account creation date). Table at admin.js ~290 currently: Account / Email / Cloud plan / Used / Last sync. Add Created (needs a creation timestamp from /v1/admin/accounts — trial_start is set at account creation).
+### Still open / related
+- **Movie-skip server bug still unfixed** and it hits every NEW account (welcomeGift mints the welcome copy unopened; mint() never sets `redeemed`). With tester_mode on, new testers also get the broken gift. Fix (mint welcome opened + open existing welcome copies) is urgent + gated.
