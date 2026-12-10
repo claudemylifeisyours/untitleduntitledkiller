@@ -98,3 +98,14 @@ Owner bug: "no way to make yourself anything but a listener, so there's no Proje
 3. Endpoint to REMOVE a profile picture/header (DELETE /v1/me/avatar, or `clear:['avatar'|'banner']`). iOS adds "Remove picture" once it exists.
 4. Setup question "How should covers look?" Art (default) / CD / Vinyl — desktop/web setup may want the same.
 Admin: no new stored fields. NOT started (owner paused).
+
+## iOS 5002 pushed (Gizmo, 2026-12-10) b57a3cf
+Blast radius: Edit-profile sheet (PUT /v1/me/profile clear[], roles), Add-To-Library island for shared songs (POST /v1/shares/:id/add mode songs|project+colId, GET projects), setup cover-style Q (Art default, was Vinyl), track features via setTrackMeta (needs cloud.js features support — logged above), alternates tag, CD Player waveform off when flipped, QueueItem title/artist now dispTitle/dispArtist (audio path, low risk).
+
+## TESTER AGREEMENT — contract proposal (Gizmo relaying owner, 2026-12-10) — CONFLICT, awaiting owner
+Gizmo's proposed server contract (to build the iOS signup gate against):
+- GET /v1/me/tester -> { agreed: ms|null, until: ms|null, version:"1" }
+- POST /v1/me/tester { agree:true, version:"1" } -> plan='artist', plan_until=now+14d, unlimited upload size while plan_until>now (skip TIER_GB / trial byte cap), store agreed_at+version. Idempotent: re-agree does NOT restart the clock.
+- Admin: list testers (who / agreed when / ends when), extend or end a window.
+- Web + desktop: same gate after sign-up/username. Agreement text drafted on the iOS screen, owner approves.
+CONFLICT with what owner told Cosmo directly (2026-12-09): owner said **Standard** tier (no storage), expiring at **App Store launch Dec 19** then $4.99 Standard. Gizmo relays **Artist** plan, **14 days from agreement**, no Dec 19 global cutoff. MUST resolve with owner before building: (a) plan tier Standard vs Artist; (b) expiry = 14d-from-agreement vs hard Dec-19 vs min of both; (c) scope confirmed as agreement-gated at signup (existing users prompted on next open). Four exemptions (@scarz/@sxteenways/@tamed/@monaloua) only matter if existing accounts are auto-flipped rather than agreement-gated.
