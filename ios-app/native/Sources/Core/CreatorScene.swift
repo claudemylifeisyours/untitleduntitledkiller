@@ -4,13 +4,14 @@ import SceneKit
 /// The 3D case or record of a Creator design: the same CD100 jewel case and 12 in sleeve the app makes from a cover
 /// (CaseModel.jewel / sleeve), printed with the design's own panels. Parts are named as the desktop's models are
 /// ("Lid", "Record", "Jacket"), so CaseView opens the lid, slides the disc or record out and spins it as it does for a
-/// saved case.
+/// saved case. Each print is named "print:<sheet>" (the disc "print:disc", a record's label "print:vLabel" and its
+/// grooves "print:vRecord"), so the Creator's part keys can show one part alone (CaseView.isolate).
 enum CreatorScene {
     /// Pixels per mm of the 3D textures (the app's made cases use 4).
     static let texPx: CGFloat = 4
 
     struct CDPrints: @unchecked Sendable { var front, inside, tray, under, spineL, spineR, disc: UIImage }
-    struct VinylPrints: @unchecked Sendable { var front, back, labelA, labelB: UIImage }
+    struct VinylPrints: @unchecked Sendable { var front, back, spine, labelA, labelB: UIImage }
 
     static func cdPrints(_ d: CJSON, _ images: [String: UIImage]) -> CDPrints {
         func r(_ k: CSheet) -> UIImage { CreatorRender.sheet(k, design: d, px: texPx, mode: .real, images: images) }
@@ -21,7 +22,9 @@ enum CreatorScene {
     }
     static func vinylPrints(_ d: CJSON, _ images: [String: UIImage]) -> VinylPrints {
         func r(_ k: CSheet) -> UIImage { CreatorRender.sheet(k, design: d, px: 1024 / k.size.width, mode: .real, images: images) }
-        return VinylPrints(front: r(.vFront), back: r(.vBack), labelA: r(.vLabelA), labelB: r(.vLabelB))
+        // the spine is long and thin: drawn 2048 across so its letters read when it is shown alone
+        let spine = CreatorRender.sheet(.vSpine, design: d, px: 2048 / CSheet.vSpine.size.width, mode: .real, images: images)
+        return VinylPrints(front: r(.vFront), back: r(.vBack), spine: spine, labelA: r(.vLabelA), labelB: r(.vLabelB))
     }
 
     /// A blank panel (its Insert off) shows nothing: the case is see-through there.
@@ -49,10 +52,10 @@ enum CreatorScene {
         bx(W, 0.012, T * 0.72, shell, 0, H / 2 - 0.006, T * 0.36, root); bx(W, 0.012, T * 0.72, shell, 0, -H / 2 + 0.006, T * 0.36, root)
         bx(0.01, H - 0.024, T * 0.72, shell, W / 2 - 0.005, 0, T * 0.36, root); bx(0.01, H - 0.024, T * 0.72, shell, -W / 2 + 0.005, 0, T * 0.36, root)
         let bw: CGFloat = 1.373, th: CGFloat = 1.175, sd: CGFloat = 0.0635
-        if !isOff(d, .tray) { pic(bw, th, pr.tray, 0, 0, 0.0104, ry: .pi, root) }
-        if !isOff(d, .trayIn) { pic(bw, th, pr.under, 0, 0, 0.0108, root) }
-        if !isOff(d, .spineR) { pic(th, sd, pr.spineR, W / 2 - 0.011, 0, 0.0104 + sd / 2, ry: .pi / 2, root).eulerAngles.z = .pi / 2 }
-        if !isOff(d, .spineL) { pic(th, sd, pr.spineL, -W / 2 + 0.011, 0, 0.0104 + sd / 2, ry: -.pi / 2, root).eulerAngles.z = .pi / 2 }
+        if !isOff(d, .tray) { pic(bw, th, pr.tray, 0, 0, 0.0104, ry: .pi, root).name = "print:tray" }
+        if !isOff(d, .trayIn) { pic(bw, th, pr.under, 0, 0, 0.0108, root).name = "print:trayIn" }
+        if !isOff(d, .spineR) { let n = pic(th, sd, pr.spineR, W / 2 - 0.011, 0, 0.0104 + sd / 2, ry: .pi / 2, root); n.eulerAngles.z = .pi / 2; n.name = "print:spineR" }
+        if !isOff(d, .spineL) { let n = pic(th, sd, pr.spineL, -W / 2 + 0.011, 0, 0.0104 + sd / 2, ry: -.pi / 2, root); n.eulerAngles.z = .pi / 2; n.name = "print:spineL" }
         bx(0.006, H - 0.034, T * 0.88, thick, -W / 2 + 0.027, 0, T * 0.46, root)
         for sy: CGFloat in [1, -1] { bx(0.066, 0.082, T * 0.97, thick, -W / 2 + 0.033, sy * (H / 2 - 0.041), T * 0.49, root) }
         bx(W - 0.058, H - 0.05, 0.006, trayM, 0.002, 0, 0.066, root)
@@ -62,9 +65,10 @@ enum CreatorScene {
         let face = SCNMaterial(); face.diffuse.contents = isOff(d, .disc) ? UIColor(white: 0.86, alpha: 1) : pr.disc; face.lightingModel = .constant; face.transparencyMode = .aOne
         let edge = SCNMaterial(); edge.diffuse.contents = UIColor(white: 0.86, alpha: 1); edge.metalness.contents = 1.0; edge.roughness.contents = 0.16
         g.materials = [edge, face, edge]
-        let disc = SCNNode(geometry: g); disc.name = "Record"; disc.eulerAngles.x = .pi / 2
-        disc.position = SCNVector3(Float(discX), 0, 0.076)
-        root.addChildNode(disc)
+        // "Record" holds the disc: CaseView slides and fades the holder, the part view fades the disc itself
+        let disc = SCNNode(geometry: g); disc.name = "print:disc"; disc.eulerAngles.x = .pi / 2
+        let holder = SCNNode(); holder.name = "Record"; holder.position = SCNVector3(Float(discX), 0, 0.076)
+        holder.addChildNode(disc); root.addChildNode(holder)
         // the lid, hinged on the left, with the booklet under it
         let lid = SCNNode(); lid.name = "Lid"; lid.position = SCNVector3(Float(-W / 2), 0, Float(T)); root.addChildNode(lid)
         bx(W, H, 0.01, shell, W / 2, 0, -0.005, lid)
@@ -72,14 +76,14 @@ enum CreatorScene {
         bx(W - 0.14, 0.01, rd, shell, W / 2 + 0.07, H / 2 - 0.005, -0.02, lid); bx(W - 0.14, 0.01, rd, shell, W / 2 + 0.07, -H / 2 + 0.005, -0.02, lid)
         for y in [H / 2 - 0.041, -H / 2 + 0.041] { add(SCNCylinder(radius: 0.015, height: 0.08), shell, 0.002, y, -0.016, lid) }
         let bs: CGFloat = 1.2065
-        if !isOff(d, .front) { pic(bs, bs, pr.front, W / 2 + 0.045, 0, -0.0115, lid) }
-        if !isOff(d, .inside) { pic(bs, bs, pr.inside, W / 2 + 0.045, 0, -0.0122, ry: .pi, lid) }
+        if !isOff(d, .front) { pic(bs, bs, pr.front, W / 2 + 0.045, 0, -0.0115, lid).name = "print:front" }
+        if !isOff(d, .inside) { pic(bs, bs, pr.inside, W / 2 + 0.045, 0, -0.0122, ry: .pi, lid).name = "print:inside" }
         s.rootNode.addChildNode(root); return s
     }
 
     static func sleeve(_ pr: VinylPrints) -> SCNScene {
         let s = SCNScene(), root = SCNNode()
-        let disc = SCNNode(geometry: SCNCylinder(radius: 0.48, height: 0.01))
+        let disc = SCNNode(geometry: SCNCylinder(radius: 0.48, height: 0.01)); disc.name = "print:vRecord"
         let rec = SCNMaterial(); rec.diffuse.contents = grooves; rec.lightingModel = .constant
         let rim = SCNMaterial(); rim.diffuse.contents = UIColor(white: 0.22, alpha: 1); rim.lightingModel = .constant
         disc.geometry!.materials = [rim, rec, rec]
@@ -90,11 +94,16 @@ enum CreatorScene {
         let a = SCNMaterial(); a.diffuse.contents = pr.labelA; a.lightingModel = .constant
         let b = SCNMaterial(); b.diffuse.contents = pr.labelB; b.lightingModel = .constant
         lab.materials = [rim, a, b]
-        let label = SCNNode(geometry: lab); label.eulerAngles.x = .pi / 2; record.addChildNode(label)
+        let label = SCNNode(geometry: lab); label.name = "print:vLabel"; label.eulerAngles.x = .pi / 2; record.addChildNode(label)
         let jacket = SCNNode(geometry: SCNBox(width: 1, height: 1, length: 0.016, chamferRadius: 0)); jacket.geometry!.firstMaterial!.diffuse.contents = UIColor(white: 0.9, alpha: 1); jacket.name = "Jacket"; root.addChildNode(jacket)
         func plane(_ c: Any) -> SCNNode { let m = SCNMaterial(); m.diffuse.contents = c; m.lightingModel = .constant; let g = SCNPlane(width: 1, height: 1); g.materials = [m]; return SCNNode(geometry: g) }
-        let front = plane(pr.front); front.position = SCNVector3(0, 0, 0.0085); root.addChildNode(front)
-        let back = plane(pr.back); back.position = SCNVector3(0, 0, -0.0085); back.eulerAngles.y = .pi; root.addChildNode(back)
+        let front = plane(pr.front); front.name = "print:vFront"; front.position = SCNVector3(0, 0, 0.0085); root.addChildNode(front)
+        let back = plane(pr.back); back.name = "print:vBack"; back.position = SCNVector3(0, 0, -0.0085); back.eulerAngles.y = .pi; root.addChildNode(back)
+        // the spine on the jacket's left edge, its letter tops toward the front (desktop: vSpine, turned a quarter to the right)
+        let sm = SCNMaterial(); sm.diffuse.contents = pr.spine; sm.lightingModel = .constant
+        let sg = SCNPlane(width: 1, height: 0.016); sg.materials = [sm]
+        let spine = SCNNode(geometry: sg); spine.name = "print:vSpine"; spine.position = SCNVector3(-0.5005, 0, 0)
+        spine.eulerAngles = SCNVector3(0, -Float.pi / 2, -Float.pi / 2); root.addChildNode(spine)
         s.rootNode.addChildNode(root); return s
     }
 
