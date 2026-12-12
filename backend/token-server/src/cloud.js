@@ -129,6 +129,9 @@ function cleanOp(x) {
     case 'undesRemove': return need('trackId') || o;
     case 'trashTrack': return need('trackId') || o; /* Delete song everywhere: out of every project + Undesignated, to Recently deleted on the computer */
     case 'deleteVersion': return need('trackId', 'versionId') || (o.versionId === o.trackId ? 'The original can’t be deleted' : o);
+    /* the iPhone CD Creator (owner, Dec 12): a project's whole CD design (the desktop's S.cd.designs[colId], the vinyl under .vinyl). Its pictures are uploaded first as cdimg:<id>. */
+    case 'setDesign': { const e = need('colId'); if (e) return e; const d = x.design; if (!d || typeof d !== 'object' || Array.isArray(d)) return 'Bad design';
+      let j; try { j = JSON.stringify(d); } catch { return 'Bad design'; } if (j.length > 400000) return 'This design is too big'; o.design = JSON.parse(j); return o; }
     default: return 'Unknown change: ' + String(x.op).slice(0, 30);
   }
 }
