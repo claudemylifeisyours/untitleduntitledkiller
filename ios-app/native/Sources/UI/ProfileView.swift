@@ -588,7 +588,9 @@ struct ProfileView: View {
     @State private var moreLoading = false
     @State private var moreError: String?
 
-    init(uid: String? = nil, handle: String? = nil) { self.uid = uid; self.handle = handle }
+    /// Inside Social's Profile tab: no Done key (it closed the whole page) and no bar of its own.
+    var embedded = false
+    init(uid: String? = nil, handle: String? = nil, embedded: Bool = false) { self.uid = uid; self.handle = handle; self.embedded = embedded }
 
     private var wantedHandle: String? {
         guard let h = handle?.trimmingCharacters(in: .whitespaces), !h.isEmpty else { return nil }
@@ -643,7 +645,8 @@ struct ProfileView: View {
             .refreshable { await reload(); postsTick += 1 }
             .scrollContentBackground(.hidden)
             .navigationTitle(isMe ? "Profile" : (profile?.handle).map { "@" + $0 } ?? "Profile").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.buttonStyle(KeyStyle(silver: true)).controlSize(.small) } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { if !embedded { Button("Done") { dismiss() }.buttonStyle(KeyStyle(silver: true)).controlSize(.small) } } }
+            .toolbar(embedded ? .hidden : .automatic, for: .navigationBar)
             .alert("Your name", isPresented: $renaming) {
                 TextField("Name", text: $nameDraft)
                 Button("Cancel", role: .cancel) {}

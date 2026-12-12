@@ -395,7 +395,7 @@ struct SocialProfile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Segmented(items: [(false, "Social profile"), (true, "Artist profile")], value: $artist).frame(maxWidth: 320)
-            if artist { ArtistProfileTab() } else { ProfileView() }
+            if artist { ArtistProfileTab() } else { ProfileView(embedded: true) }
         }
     }
 }
@@ -499,7 +499,11 @@ struct ArtistPageEdit: View {
     @State private var tagline = ""
     @State private var accent = ""
     @State private var sections: [String: Bool] = ["latest": true, "top": true, "albums": true, "cds": true, "about": true]
-    @State private var bio = "", location = "", website = "", instagram = "", tiktok = ""
+    @State private var bio = ""
+    @State private var location = ""
+    @State private var website = ""
+    @State private var instagram = ""
+    @State private var tiktok = ""
     @State private var pics: [String: URL] = [:]
     @State private var picking: String?
     @State private var item: PhotosPickerItem?
@@ -540,8 +544,8 @@ struct ArtistPageEdit: View {
                     }.padding(.vertical, 6)
                 }
                 Section("On your page") {
-                    ForEach(Self.sectionNames, id: \.0) { k, n in
-                        Toggle(n, isOn: Binding(get: { sections[k] ?? true }, set: { sections[k] = $0 }))
+                    ForEach(Self.sectionNames, id: \.0) { s in
+                        Toggle(s.1, isOn: Binding(get: { sections[s.0] ?? true }, set: { sections[s.0] = $0 }))
                     }
                 }
                 Section {
