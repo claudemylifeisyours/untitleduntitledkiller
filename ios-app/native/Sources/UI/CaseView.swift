@@ -786,12 +786,16 @@ struct CaseView: UIViewRepresentable {
         /// and more spin it, faster each time, as on the desktop. It always lands on a face, front or back.
         @objc func tap(_ g: UITapGestureRecognizer) {
             let now = Date()
+            guard now > dizzyUntil else { return } // still dizzy: it stays front on until the stars go
             taps = taps.filter { now.timeIntervalSince($0) < 1.2 } + [now]
             let y = spin.presentation.eulerAngles.y, x = spin.presentation.eulerAngles.x
             let flip = taps.count < 3
             spins = flip ? 0 : spins + 1
-            let target = Self.nearestFace(y) + (flip ? .pi : .pi * 2 * min(3, 1 + Float(spins) / 2))
-            let time: CGFloat = flip ? 0.65 : 0.9
+            // Dizzy: stop spinning and come back to the front, cover facing out (owner: "most albums have a face on the cover").
+            let woozy = spins >= 5 && g.view != nil
+            let target = woozy ? (y / (.pi * 2)).rounded() * .pi * 2
+                : Self.nearestFace(y) + (flip ? .pi : .pi * 2 * min(3, 1 + Float(spins) / 2))
+            let time: CGFloat = woozy ? 0.6 : flip ? 0.65 : 0.9
             face = target
             spin.removeAction(forKey: "move")
             spin.eulerAngles = SCNVector3(x, y, 0)
@@ -800,8 +804,7 @@ struct CaseView: UIViewRepresentable {
                 n.eulerAngles = SCNVector3(x - x * e, y + (target - y) * e, 0)
             }
             spin.runAction(.sequence([turn, .run { [weak self] _ in DispatchQueue.main.async { self?.rest() } }]), forKey: "move")
-            if flip { Haptic.tap() } else { Haptic.hold() }
-            if spins >= 5, let v = g.view { taps = []; spins = 0; dizzy(v) }
+            if woozy, let v = g.view { taps = []; spins = 0; dizzy(v) } else if flip { Haptic.tap() } else { Haptic.hold() }
         }
 
         /// Spun too much: the case sways and stars circle above it for 3.2 s, as on the desktop (owner).
@@ -854,6 +857,11 @@ struct CaseView: UIViewRepresentable {
             return CFGetTypeID(c as CFTypeRef) == CGImage.typeID
         }
         private func rest() {
+            let wait = dizzyUntil.timeIntervalSinceNow
+            if wait > 0 { // no turning while dizzy
+                DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.rest() }
+                return
+            }
             if turningNow { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") } else { sway() }
         }
 
