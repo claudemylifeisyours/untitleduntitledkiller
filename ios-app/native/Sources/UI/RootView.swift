@@ -116,6 +116,9 @@ struct RootView: View {
                         .simultaneousGesture(pullToClose)
                         .transition(.move(edge: .bottom)).zIndex(6)
                 }
+                // the dim fades over the whole page while only the menu slides in (a tester: the dim slid in as a grey band)
+                if side { Backdrop().onTapGesture { withAnimation(.spring(duration: 0.3)) { side = false } }
+                        .zIndex(5.9).transition(.opacity) }
                 if side { SideMenu(close: { withAnimation(.spring(duration: 0.3)) { side = false } },
                                    openSettings: { withAnimation(.spring(duration: 0.3)) { side = false }; settings = true },
                                    openLauncher: { withAnimation(.spring(duration: 0.3)) { side = false }; launcher = true },
@@ -954,7 +957,6 @@ struct SideMenu: View {
     @Environment(\.theme) private var t
     var body: some View {
         ZStack(alignment: .leading) {
-            Backdrop().onTapGesture(perform: close)
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     LogoDisc().frame(width: 34, height: 34); Text("Music Player").font(.compass(22, .heavy)) // owner: the logo, then "Music Player"
@@ -977,6 +979,7 @@ struct SideMenu: View {
             .padding(.horizontal, 14).padding(.top, 70).frame(width: 300).frame(maxHeight: .infinity, alignment: .top)
             .background(ZStack { ThemeGround(t: t, disc: false); t.solid }.ignoresSafeArea().overlay(Rectangle().fill(t.line).frame(width: 1), alignment: .trailing)) // solid: the Library never shows through the menu (owner)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading) // the dim behind is RootView's own Backdrop
         // a swipe left closes it, the way it was swiped open
         .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { v in
             if v.translation.width < -60 && abs(v.translation.width) > abs(v.translation.height) * 1.5 { close() }
