@@ -42,7 +42,7 @@ struct LibraryView: View {
     private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
     /// Grid or list, each shelf its own (owner, Dec 8: "allow list view for projects and albums")
     /// List or grid, one choice for every shelf (owner, Dec 10: "make global"); it starts from the Projects shelf's old choice.
-    @AppStorage("lib.list") private var listAll = UserDefaults.standard.bool(forKey: "lib.list.projects")
+    @AppStorage(PageLayout.listKey) private var listAll = UserDefaults.standard.bool(forKey: "lib.list.projects")
     private var listView: Binding<Bool> { $listAll }
 
     /// The side the new shelf slides in from: the side its option sits on in the switch (owner: "when switching, animation
@@ -148,6 +148,10 @@ struct LibraryView: View {
                             QuickMenuList(sections: QuickMenu.sections(item.ref, lib: lib, download: true) { k in ask = QuickAsk(kind: k, ref: item.ref) },
                                           close: { quickRef = nil })
                                 .presentationCompactAdaptation(.popover)
+                                // the popover is its own window: it takes the theme's panel and light or dark at once, so its
+                                // edge and shadow never show the other mode's for a frame on load or after a switch (owner, Dec 12)
+                                .presentationBackground(t.panel)
+                                .environment(\.colorScheme, t.dark ? .dark : .light)
                         }
                     }
                     .environment(\.cardList, listView.wrappedValue)

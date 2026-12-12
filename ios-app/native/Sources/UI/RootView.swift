@@ -350,7 +350,7 @@ struct MiniPlayer: View {
     @State private var resumeOnUndo = false
     /// Paused by a person (not the paused song brought back at launch): after 25 seconds the island closes and
     /// everything stops (owner, Dec 9).
-    @State private var idleArmed = false
+    @State private var closeAsk = false
 
     var body: some View {
         Group {
@@ -359,14 +359,11 @@ struct MiniPlayer: View {
         // a song started again meanwhile (the lock screen, another page): the island is back and nothing stops
         .onChange(of: p.playing) { _, on in if on && stopped { stopGen += 1; stopped = false } }
         .onChange(of: p.current?.id) { _, _ in if stopped { stopGen += 1; stopped = false } }
-        .onChange(of: p.playing) { was, on in idleArmed = was && !on }
-        .task(id: idleArmed && !covered) {
-            guard idleArmed, !covered else { return }
-            try? await Task.sleep(for: .seconds(25))
-            guard !Task.isCancelled, idleArmed, !p.playing, hub.remote == nil, p.current != nil else { return }
-            stopGen += 1
-            stopped = false
-            withAnimation(.spring(duration: 0.35)) { p.stopAll() }
+        // no stop after a long pause: the island stays, paused, with its song and cover, and Control Center keeps them,
+        // until Close Player (hold the island) (owner, Dec 12: a long pause cleared Control Center to "Music Player")
+        .confirmationDialog(p.current?.title ?? "Player", isPresented: $closeAsk, titleVisibility: .visible) {
+            Button("Close Player", role: .destructive) { closePlayer() }
+            Button("Cancel", role: .cancel) {}
         }
     }
 
@@ -396,6 +393,12 @@ struct MiniPlayer: View {
             if !p.playing { withAnimation(.spring(duration: 0.35)) { p.stopAll() } }
         }
     }
+    /// Close Player: playback ends, the queue empties and the island goes.
+    private func closePlayer() {
+        guard p.current != nil else { return }
+        stopGen += 1; stopped = false
+        withAnimation(.spring(duration: 0.35)) { p.stopAll() }
+    }
     private func undoStop() {
         stopGen += 1
         withAnimation(.spring(duration: 0.3)) { stopped = false }
@@ -424,11 +427,12 @@ struct MiniPlayer: View {
                                 touch = nil; openSource(of: p.current); return
                             }
                             if !atWave {
-                                // a longer hold anywhere else on the island: it closes and the song stops (owner, Dec 9)
+                                // a longer hold anywhere else on the island: Close Player, which stops the song and
+                                // dismisses the island (owner, Dec 12)
                                 try? await Task.sleep(for: .seconds(0.25))
                                 guard touch == started, !moved, hub.remote == nil else { return }
                                 touch = nil
-                                stopWithUndo()
+                                Haptic.hold(); closeAsk = true
                                 return
                             }
                             Haptic.hold()
@@ -456,6 +460,7 @@ struct MiniPlayer: View {
                         let was = scrubAt ?? scrubFrom
                         scrubAt = min(max(0, p.duration), max(0, scrubFrom - Double(dx) * secPerPt))
                         if let n = scrubAt, Int(n * 2) != Int(was * 2) { Haptic.tick() } // a tick each half second passing the needle
+                        if let n = scrubAt { LiveSeek.drag(n) { p.seek($0) } } // the song follows the finger, not only on release (owner, Dec 12)
                         return
                     }
                     if abs(dx) > 8 || abs(dy) > 8 { moved = true }
@@ -632,11 +637,22 @@ struct DialWave: View {
                     let was = at ?? from!
                     at = min(max(0, duration), max(0, from! - Double(v.translation.width) * window / Double(max(1, g.size.width))))
                     if let n = at, Int(n * 2) != Int(was * 2) { Haptic.tick() }
+                    if let n = at { LiveSeek.drag(n, seek) }
                 }
                 .onEnded { _ in if let a = at { seek(a) }; from = nil; at = nil })
         }
         .accessibilityElement().accessibilityLabel("Song position")
         .accessibilityAdjustableAction { d in seek(min(duration, max(0, time() + (d == .increment ? 10 : -10)))) }
+    }
+}
+
+/// Seeking while a finger drags a waveform or bar (owner, Dec 12: the time changed only on release): at most every
+/// 80 ms, so a fast drag (or a remote device driven from here) is not flooded; the release still seeks to the exact place.
+@MainActor enum LiveSeek {
+    private static var last = Date.distantPast
+    static func drag(_ s: Double, _ seek: (Double) -> Void) {
+        let now = Date(); guard now.timeIntervalSince(last) > 0.08 else { return }
+        last = now; seek(s)
     }
 }
 
@@ -659,7 +675,7 @@ struct Scrubber: View {
             .frame(height: g.size.height)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { v in held = min(1, max(0, v.location.x / g.size.width)) }
+                .onChanged { v in held = min(1, max(0, v.location.x / g.size.width)); if let h = held { LiveSeek.drag(h, seek) } }
                 .onEnded { _ in if let h = held { seek(h) }; held = nil })
         }
         .frame(height: knob + 10)

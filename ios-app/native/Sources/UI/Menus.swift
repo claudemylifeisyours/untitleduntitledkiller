@@ -631,11 +631,28 @@ struct AlbumMenuButton: View {
     @State private var ask: QuickAsk?
     @EnvironmentObject private var lib: Library
     @Environment(\.theme) private var t
+    @AppStorage(PageLayout.key) private var layout = PageLayout.compass
+    @AppStorage(PageLayout.listKey) private var list = false
     // the small menu (owner: "context should display like this"); More options in it opens the full menu
     var body: some View {
         Menu {
             // no cover choice here: Library cards follow the Library's ⋯ key (owner, Dec 7)
             QuickMenuItems(sections: QuickMenu.sections(ref, lib: lib) { k in ask = QuickAsk(kind: k, ref: ref) })
+            // on the project or album page's own ⋯ key: the layout for every page, kept for the next session (owner, Dec 12)
+            if big || key != nil {
+                Section {
+                    Menu {
+                        Picker("Pages", selection: Binding(get: { layout }, set: { PageLayout.set($0) })) {
+                            Label("Compass", systemImage: "opticaldisc").tag(PageLayout.compass)
+                            Label("Compact", systemImage: "rectangle.compress.vertical").tag(PageLayout.compact)
+                        }
+                        Picker("Library", selection: $list) {
+                            Label("Grid", systemImage: "square.grid.2x2").tag(false)
+                            Label("List", systemImage: "list.bullet").tag(true)
+                        }
+                    } label: { Label("View Settings", systemImage: "slider.horizontal.below.rectangle") }
+                }
+            }
         } label: {
             if big || key != nil { Image(systemName: "ellipsis").font(.system(size: key == nil ? 17 : 15, weight: .bold)) }
             // a 44-point target that takes the old 28 points in the card's layout

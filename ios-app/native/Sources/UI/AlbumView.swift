@@ -36,6 +36,7 @@ struct AlbumView: View {
     @State private var find = ""
     @State private var sharing: Col?
     @State private var licensed: String?
+    @State private var artistPage: ArtistLink.Open?
     @State private var shareSong: Track?
     @State private var exportURL: URL? // a song row held: Export (owner, Dec 8)
     @State private var openDrawer: String?
@@ -195,6 +196,7 @@ struct AlbumView: View {
             titleView(25)
             // while the + key's Add track uploads into this project: its progress in place of the line
             Text(lineUnderTitle).font(.compass(15, .bold)).foregroundStyle(t.ink3)
+                .onTapGesture { openArtist() }.accessibilityAddTraits(artist.isEmpty ? [] : .isButton)
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 22).padding(.horizontal, 24)
         // one centred row (preview 3): the keys keep together around play whichever of them show. Hidden while a
@@ -202,6 +204,13 @@ struct AlbumView: View {
         if showKeys { keyRow }
     }
     private var addingHere: String? { openPage.project?.id == col?.id ? openPage.adding : nil }
+    /// The artist's name opens their Compass profile: follow or unfollow, and their releases (owner, Dec 12).
+    private func openArtist() {
+        guard addingHere == nil, !artist.isEmpty, !lib.guest else { return }
+        Haptic.tap()
+        let name = artist.components(separatedBy: ", ").first ?? artist
+        Task { if let o = await ArtistLink.find(name) { artistPage = o } else { Uploads.shared.say(name + " has no Compass profile yet.") } }
+    }
     private var lineUnderTitle: String { addingHere ?? ([artist] + [subline]).filter { !$0.isEmpty }.joined(separator: " · ") }
 
     /// The name, typed in place on a project (tap it; owner, Dec 8): Done or Return keeps it. A verified (digital) album
@@ -280,7 +289,8 @@ struct AlbumView: View {
                 .shadow(color: .black.opacity(0.35), radius: 12, y: 8)
             VStack(alignment: .leading, spacing: 4) {
                 titleView(20, seal: false).lineLimit(3).minimumScaleFactor(0.8)
-                if !artist.isEmpty { (Text(artist) + sealMark(13)).font(.compass(13)).foregroundStyle(t.ink2).lineLimit(2) }
+                if !artist.isEmpty { (Text(artist) + sealMark(13)).font(.compass(13)).foregroundStyle(t.ink2).lineLimit(2)
+                    .onTapGesture { openArtist() }.accessibilityAddTraits(.isButton) }
                 // songs and the whole length (or the upload's progress while songs are added): plain small grey type,
                 // always smaller than the name, no bubble (owner, Dec 9)
                 Text(lcdLine).font(.system(size: 10.5, weight: .bold, design: .monospaced)).foregroundStyle(t.ink3).lineLimit(2).padding(.top, 2)
@@ -383,6 +393,7 @@ struct AlbumView: View {
 
     var body: some View {
         page
+        .sheet(item: $artistPage) { o in (o.me ? ProfileView() : ProfileView(handle: o.handle)).compassSheet() }
         // the + key follows the page (owner, Dec 8): Add track and Convert on a project, none on an album
         .onAppear { OpenPage.shared.ref = ref }
         .onDisappear { if OpenPage.shared.ref == ref { OpenPage.shared.ref = nil } }
@@ -947,4 +958,19 @@ struct PageShade: View {
 private struct DiscFramesKey: PreferenceKey {
     static var defaultValue: [String: CGRect] = [:]
     static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) { value.merge(nextValue()) { $1 } }
+}
+
+/// An artist's name to their Compass profile: GET /v1/search?type=users finds people by @handle, name and artist name.
+/// The one whose artist name or name is exactly this one (any case) wins; nil when nobody has it.
+@MainActor enum ArtistLink {
+    struct Open: Identifiable { var handle: String; var me: Bool; var id: String { handle } }
+    static func find(_ name: String) async -> Open? {
+        let q = name.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty, let enc = q.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+              let d = try? await API.json("/v1/search?type=users&q=" + enc), let users = d["users"] as? [[String: Any]] else { return nil }
+        let key = q.lowercased()
+        let same: ([String: Any]) -> Bool = { u in [u["artist"], u["name"], u["handle"]].contains { ($0 as? String)?.lowercased() == key } }
+        guard let u = users.first(where: same), let h = u["handle"] as? String, !h.isEmpty else { return nil }
+        return Open(handle: h, me: (u["me"] as? Bool) == true)
+    }
 }

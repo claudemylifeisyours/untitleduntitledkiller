@@ -218,6 +218,8 @@ struct QueueItem: Identifiable, Equatable {
         if len <= 0, at < rows.count, let tid = rows[at]["t"], let tr = lib.track(tid) { len = tr.dur }
         duration = max(0, len)
         time = len > 0 ? min(t, len) : t
+        // Control Center shows the paused song and its cover again after a relaunch, not just "Music Player" (owner, Dec 12)
+        nowPlaying(); loadArt(items[idx])
         let key = items[idx].waveKey, id = items[idx].id
         if Self.peakCache[key] == nil, let got = await Self.readStoredPeaks(key) {
             Self.peakCache[key] = got

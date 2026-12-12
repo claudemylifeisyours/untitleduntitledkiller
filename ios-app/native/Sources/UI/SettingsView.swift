@@ -23,7 +23,7 @@ struct SettingsView: View {
                     AppearanceSwitch()
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Project and album pages")
-                        ChoiceSwitch(choices: [(PageLayout.compass, "Compass"), (PageLayout.compact, "Compact")], value: $pageLayout)
+                        ChoiceSwitch(choices: [(PageLayout.compass, "Compass"), (PageLayout.compact, "Compact")], value: Binding(get: { pageLayout }, set: { PageLayout.set($0) }))
                     }
                     Toggle("Text and icons together", isOn: $sizeTogether)
                     VStack(alignment: .leading, spacing: 6) {
@@ -214,6 +214,14 @@ enum PageLayout {
     static let key = "page.layout"
     static let compass = "compass"
     static let compact = "compact"
+    /// The Library's list or grid, one choice for every shelf (LibraryView).
+    static let listKey = "lib.list"
+    /// Compact goes with the list and Compass with the grid (owner, Dec 12); the list or grid can still be changed on
+    /// its own after. Saved, so a new session opens the same way.
+    static func set(_ v: String) {
+        UserDefaults.standard.set(v, forKey: key)
+        UserDefaults.standard.set(v == compact, forKey: listKey)
+    }
 }
 
 /// One button look in Settings › Look › Buttons: its name, what it is, and a tick when it is the one in use.

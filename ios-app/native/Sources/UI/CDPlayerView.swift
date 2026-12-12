@@ -179,6 +179,7 @@ struct CDPlayerView: View {
         let s: Double = f * p.duration
         if scrub == nil { Haptic.hold() } else if let o = scrub, Int(o / 5) != Int(s / 5) { Haptic.tick() } // a tick every 5 s
         scrub = s
+        LiveSeek.drag(s) { p.seek($0) } // the song follows the turn
         turnAngle = (from.f0 - f) * span // the needle's angle: the disc turns exactly as far
     }
     private func endTurn() {

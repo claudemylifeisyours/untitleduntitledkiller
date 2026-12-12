@@ -299,13 +299,13 @@ import Combine
         target = nil
         guard let d else { await pullHere(); return }
         if let r = remote {
-            if r.device.id == d.id { return }
+            if r.device.id == d.id { target = d.id; return } // already playing there: it stays the one new songs go to
             let s = r.state
             var a: [String: Any] = ["trackIds": s.trackIds, "index": s.index, "position": position(s), "paused": false, "volume": s.volume, "muted": s.muted, "repeat": s.repeatMode]
             if let c = s.colId { a["colId"] = c }
             if !s.paused { a["at"] = s.updatedAt }
             a["xid"] = newXid()
-            if await send(d.id, "transfer", a) { say("Playing on " + d.name) }
+            if await send(d.id, "transfer", a) { target = d.id; say("Playing on " + d.name) }
             return
         }
         let p = Player.shared
@@ -315,7 +315,9 @@ import Combine
         if let c = st["colId"] { a["colId"] = c }
         if p.playing { a["at"] = nowServer() }
         if p.playing { beginHandoff(d, xid) }
-        if await send(d.id, "transfer", a) { say("Moving to " + d.name + "...") } else { endHandoff() }
+        // the picked device stays the one new songs and albums play on (owner, Dec 12: a new project went back to the
+        // phone); kept only in memory, so a new session plays here until a device is picked again
+        if await send(d.id, "transfer", a) { target = d.id; say("Moving to " + d.name + "...") } else { endHandoff() }
     }
 
     private func newXid() -> String { "x" + String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + String(Int.random(in: 1000...9999)) }
