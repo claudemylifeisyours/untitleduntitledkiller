@@ -1,0 +1,43 @@
+name: Deploy server
+
+# Deploys the worker (backend/token-server: server, web and phone app, admin panel) to Cloudflare.
+# Runs the worker tests first. Each migration listed is applied once: it is skipped if its marker column is already there.
+on:
+  workflow_dispatch:
+    inputs:
+      migrations:
+        description: "Migrations to apply first (file:marker_column, comma-separated)"
+        required: false
+        default: "migrations-048-tester.sql:tester,migrations-049-subscriptions.sql:founder"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/token-server
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Worker tests
+        run: npm test
+      - name: Migrations
+        env:
+          MIGS: ${{ inputs.migrations }}
+        run: |
+          cols=$(npx wrangler d1 execute compass-ledger --remote --json --command "PRAGMA table_info(cloud_users)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);console.log((r[0].results||[]).map(x=>x.name).join(" "))})')
+          echo "cloud_users columns: $cols"
+          IFS=',' read -ra list <<< "$MIGS"
+          for m in "${list[@]}"; do
+            f="${m%%:*}"; col="${m##*:}"; [ -z "$f" ] && continue
+            if [[ " $cols " == *" $col "* ]]; then echo "skip $f ($col already there)"; continue; fi
+            echo "apply $f"; npx wrangler d1 execute compass-ledger --remote --file="$f" --yes
+          done
+      - name: Deploy
+        run: npx wrangler deploy
