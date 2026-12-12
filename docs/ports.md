@@ -116,3 +116,17 @@ Lives in the **Convert** page (`renderConvert` / `cp*` in `backend/token-server/
 - **SoundCloud** (`soundcloud.com`): `POST /v1/soundcloud/peek {url}` → `{title, artist, cover, direct, tracks:[{n,pos,title,artist,page,audio?}], skipped:[…]}`. `audio`/`cover` are `/v1/soundcloud/file/<ticket>` paths (ticket-signed, 20 min, fetch directly — no auth header). **If `direct` and tracks have `audio`:** fetch each blob, make a new project (rename to `title`), set cover (fetch `cover` → `PUT /v1/cloud/file/art:<id>` → `addCover`+`setCover`), upload the songs (web uses `edAddFiles`). **Else guided:** show "download the free songs on SoundCloud, then choose them here", user picks files → same add path. `direct` depends on the worker having `SOUNDCLOUD_CLIENT_ID`+`SECRET`.
 - **Untitled** (`untitled.stream`): always guided — Untitled blocks server reads. Show "open on Untitled, download, then choose the files here"; user picks the `.zip` (or loose audio). Web unzips client-side via native `DecompressionStream('deflate-raw')` (`cpUnzip`); iOS can use its own unzip. Then add as a new project/album.
 - **iOS contract = the three routes above.** No server changes needed for this (routes already shipped). iOS builds the Convert-page link box + the same peek/add/file calls. Guided pickers use the iOS file picker; the SoundCloud `direct` path is fully automatic.
+
+## APM: Project designations + Finalize & Publish (owner, 2026-12-12) — all clients, iOS priority
+Additive on the existing project/album conventions. Data shapes (sync via the existing library/edits ops — no new server routes expected; flag if iOS needs one):
+- **Designation** = `project.type` ∈ `single | album | ep | mixtape` (existing `KINDS`), now **user-switchable with no track-count limit** (a `single` may hold many tracks). Add `single` to the designation picker. Keep the existing auto "Song project" helper; the new Songs tab keys off explicit `type`.
+- **Finalize & Publish** (separate from store Publish; NO store, NO token, NO verification logo):
+  - archives the source project (existing archive flag), and
+  - creates a NEW **Local album** copy: `mine:true`-style local album with NO `release`/token and NO verification seal; mark it local (proposed flag `local:true` / `fromProject:<srcId>`), editable + shareable file-to-file.
+  - Routing by source designation: `album|ep|mixtape` → Albums view; `single` → the Songs sub-tab.
+- **Local vs Digital albums:** Digital = store-obtained (has token/`release`) → keep verification seal + locked (no edit/redistribute). Local = uploads/imports + finalized copies → editable + shareable, no seal.
+- **Navigation:**
+  - Projects view: keep **Collaborations**, ADD **Songs** sub-tab filtering strictly to `type==='single'` projects (NOT tracks from multi-track projects, NOT album/ep/mixtape, NOT undesignated).
+  - Albums view: **Songs** sub-tab only; omit Collaborations; reset sub-tab if arriving from Collaborations.
+  - Rename the project overflow list label to **"Undesignated Songs"** (desktop done: index.html cutsHTML; playback unchanged).
+- Admin: if finalized local albums ever sync, they appear as local (no release) — no new admin control needed unless shared via link (then the existing share/takedown path covers it).
