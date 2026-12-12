@@ -132,3 +132,5 @@ Additive on the existing project/album conventions. Data shapes (sync via the ex
 - Admin: if finalized local albums ever sync, they appear as local (no release) — no new admin control needed unless shared via link (then the existing share/takedown path covers it).
 
 > Update (owner, 2026-12-12): the existing Local vs Digital album **display** is already correct — do NOT build new display for it. Finalized Local albums reuse the current local-album card/seal behavior as-is. Only the Finalize flow + routing + editable/shareable rules are new.
+
+> Update (owner, 2026-12-12): Designation picker already exists on desktop. Requirement for ALL clients: (a) **project creation asks the type** (Song/Single · Album · EP · Mixtape) up front, and (b) the type is **changeable later in project settings**. Single has no track limit. Mobile (web + iOS) is the gap for the create-time prompt. The Local-vs-Digital album DISPLAY is already correct on desktop AND iOS — leave it as-is on every client, no changes.
