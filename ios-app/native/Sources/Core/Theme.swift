@@ -430,7 +430,9 @@ private struct GlassSurface<S: Shape>: ViewModifier {
     var solidBase: Bool
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
+        // Apple's Liquid Glass only when Settings › Look › Buttons is Liquid Glass (owner, Dec 12: "even when disabled,
+        // liquid glass persists" on the Library's switch and search field). Otherwise Crystal draws its own colour and rim.
+        if #available(iOS 26.0, *), t.keys == .glass {
             content.glassEffect(Glass.clear.tint(t.clear ? nil : fill.opacity(0.86)).interactive(), in: shape)
                 .background { if solidBase { shape.fill(t.solid) } }
         } else { fallback(content) }
