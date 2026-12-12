@@ -165,7 +165,7 @@ struct CreatorEditor: View {
     @Environment(\.theme) private var t
     @ObservedObject private var store = CreatorStore.shared
 
-    enum Tool: String, Identifiable { case layouts, text, background; var id: String { rawValue } }
+    enum Tool: String, Identifiable { case text, background; var id: String { rawValue } }
 
     /// The whole design (the CD's panels, the vinyl under .vinyl), as saved.
     @State private var full: CJSON = [:]
@@ -306,7 +306,6 @@ struct CreatorEditor: View {
     private var toolBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                toolKey("Layouts", "square.grid.2x2") { tool = .layouts }
                 toolKey("Photo", "photo") { photo = nil; picking = true }
                 toolKey("Text", "textformat") { tool = .text }
                 toolKey("Background", "paintbrush") { tool = .background }
@@ -542,23 +541,9 @@ struct CreatorEditor: View {
 
     @ViewBuilder private func toolPanel(_ tl: Tool) -> some View {
         switch tl {
-        case .layouts: CreatorLayouts(vinyl: vinyl, src: src, imgs: imgs, apply: applyLayout)
         case .text: textPanel
         case .background: backgroundPanel
         }
-    }
-
-    private func applyLayout(_ id: String) {
-        guard let src else { return }
-        // a photo put on the front here stays (the layout is drawn with it)
-        let fk = vinyl ? CSheet.vFront : CSheet.front
-        let mine = ((doc[fk.rawValue] as? CJSON)?["layers"] as? [CJSON] ?? []).first { $0["sm"] as? String == "cover" && ($0["src"] as? String)?.hasPrefix("cdimg:") == true }
-        var s = src
-        if let k = mine?["src"] as? String { s.cover = k }
-        let nd = CreatorDoc.normalised(CreatorDoc.build(id, s, vinyl: vinyl), vinyl: vinyl)
-        if vinyl { setDoc(nd) }
-        else { var n = nd; if let m = full["$"] { n["$"] = m }; setDoc(n) }
-        selected = nil; Haptic.tick()
     }
 
     // MARK: Text
@@ -701,51 +686,3 @@ struct CreatorEditor: View {
     }
 }
 
-/// Layouts: the desktop's eight Simple layouts, each drawn on this project's front; a tap redraws the whole design.
-struct CreatorLayouts: View {
-    var vinyl: Bool
-    var src: CSource?
-    var imgs: [String: UIImage]
-    var apply: (String) -> Void
-    @Environment(\.theme) private var t
-    @State private var thumbs: [String: UIImage] = [:]
-    @State private var picked: String?
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Layouts").font(.compass(20, .heavy))
-                    Spacer()
-                    Text(vinyl ? "Vinyl" : "CD").font(.compass(14)).foregroundStyle(t.ink3)
-                }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 12) {
-                    ForEach(CreatorDoc.layouts) { l in
-                        Button { picked = l.id; apply(l.id) } label: {
-                            VStack(spacing: 5) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 6).fill(t.panel2)
-                                    if let i = thumbs[l.id] { Image(uiImage: i).resizable().clipShape(RoundedRectangle(cornerRadius: 6)) }
-                                }
-                                .aspectRatio(1, contentMode: .fit)
-                                .overlay(RoundedRectangle(cornerRadius: 7).stroke(t.accent, lineWidth: picked == l.id ? 3 : 0).padding(-2))
-                                Text(l.name).font(.compass(12, .bold)).foregroundStyle(picked == l.id ? t.accent : t.ink2).lineLimit(1)
-                            }
-                        }.buttonStyle(.plain)
-                    }
-                }
-                Text("A layout redraws every part from your project: its cover, name, artist and songs.").font(.compass(14)).foregroundStyle(t.ink3)
-            }.padding(18)
-        }
-        .foregroundStyle(t.ink)
-        .task { await draw() }
-    }
-    private func draw() async {
-        guard let src else { return }
-        let k: CSheet = vinyl ? .vFront : .front, im = imgs, v = vinyl
-        for l in CreatorDoc.layouts {
-            let id = l.id
-            let i = await Task.detached(priority: .userInitiated) { CreatorRender.sheet(k, design: CreatorDoc.build(id, src, vinyl: v), px: 180 / k.size.width, mode: .real, images: im) }.value
-            thumbs[id] = i
-        }
-    }
-}
