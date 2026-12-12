@@ -12,7 +12,7 @@ import UIKit
     /// Designs from the cloud library, by project id.
     @Published private(set) var cloud: [String: CJSON] = [:]
     /// Pictures kept for designs, by key (art:…, cdimg:…).
-    private var images: [String: UIImage] = [:]
+    private var pics: [String: UIImage] = [:]
 
     private let dir = KeptDir.url("creator")
     private var file: URL { dir.appendingPathComponent("designs.json") }
@@ -98,16 +98,16 @@ import UIKit
     func images(for d: CJSON) async -> [String: UIImage] {
         var out: [String: UIImage] = [:], want: [String] = []
         for k in Self.imageKeys(d) {
-            if let i = images[k] { out[k] = i; continue }
-            if let i = UIImage(contentsOfFile: imgFile(k).path) { images[k] = i; out[k] = i; continue }
-            if k.hasPrefix("art:"), let i = CoverCache.shared.memory(k) { images[k] = i; out[k] = i; continue }
+            if let i = pics[k] { out[k] = i; continue }
+            if let i = UIImage(contentsOfFile: imgFile(k).path) { pics[k] = i; out[k] = i; continue }
+            if k.hasPrefix("art:"), let i = CoverCache.shared.memory(k) { pics[k] = i; out[k] = i; continue }
             want.append(k)
         }
         if !want.isEmpty {
             let links = await Library.shared.links(want)
             for k in want {
                 guard let u = links[k], let i = await CoverCache.shared.fetch(u, key: k, size: 1600) else { continue }
-                images[k] = i; out[k] = i
+                pics[k] = i; out[k] = i
             }
         }
         return out
@@ -121,7 +121,7 @@ import UIKit
         let f = UIGraphicsImageRendererFormat(); f.scale = 1
         let im = UIGraphicsImageRenderer(size: size, format: f).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
         guard let j = im.jpegData(compressionQuality: 0.9), (try? j.write(to: imgFile(k), options: .atomic)) != nil else { return nil }
-        images[k] = im
+        pics[k] = im
         return (k, Double(size.width / max(1, size.height)))
     }
 
@@ -132,9 +132,9 @@ import UIKit
         let lib = Library.shared, songs = lib.tracks(of: c).map { (title: $0.title, dur: $0.dur) }
         let year = c.targetDate.map { String($0.prefix(4)) } ?? String(Calendar.current.component(.year, from: Date()))
         let key = c.cover.map { "art:" + $0 }
-        var img: UIImage? = key.flatMap { images[$0] ?? CoverCache.shared.memory($0) }
+        var img: UIImage? = key.flatMap { pics[$0] ?? CoverCache.shared.memory($0) }
         if img == nil, let key, let u = await lib.coverURL(c) { img = await CoverCache.shared.fetch(u, key: key) }
-        if let key, let img { images[key] = img }
+        if let key, let img { pics[key] = img }
         return CSource(name: c.name, artist: c.artistLine, songs: songs, year: year, cover: key, palette: CreatorDoc.palette(img))
     }
 }
