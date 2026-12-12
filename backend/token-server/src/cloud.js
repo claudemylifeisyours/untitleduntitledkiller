@@ -32,6 +32,25 @@ export async function testerMode(env) {
   if (!r || r.value == null) return false; // off until the owner switches it on
   return /^(1|true|on|yes)$/i.test(String(r.value));
 }
+/* free tracks until launch (owner, 2026-12-12): every non-founder account gets unlimited song storage (audio files and their
+   streaming copies: keys with no prefix, or s:) until the app ships. Song files still count in `bytes` (so the meters stay
+   honest), they just never hit the limit, and an ended trial still uploads songs. Settings key 'freetracks', ON unless the
+   owner switches it off in the admin panel (Testers) at release; then accounts are plain Free again. Covers, drawer, DAW and
+   design files keep the account's own limit. */
+export async function freeTracks(env) {
+  if (!env || !env.DB) return false;
+  const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'freetracks'").first().catch(() => null);
+  if (!r || r.value == null) return true; // on until the owner switches it off
+  return /^(1|true|on|yes)$/i.test(String(r.value));
+}
+export const isTrackKey = k => typeof k === 'string' && /^(?:s:)?[A-Za-z0-9_-]{1,120}$/.test(k);
+/* what free tracks leaves unmetered: songs and everything that goes with them (covers, logos, CD designs and models, the
+   library list). Only APM storage stays metered: Content Drawer (dr:) and DAW project (daw:) files. Song bytes still count
+   in `bytes`, so drawer uploads are measured against the total. PLACEHOLDER before 1.0: storage v2 meters the drawer alone. */
+const freeKey = k => typeof k === 'string' && !/^(?:dr|daw):/.test(k);
+export const freeOn = (a, ft) => !!ft && !!a && !a.founder;
+/* the limit a file is measured against (founders keep their own plan) */
+export const limitFor = (a, k, ft) => freeOn(a, ft) && freeKey(k) ? 2 ** 50 : limitOf(a);
 const keysOf = v => Array.isArray(v) ? v.filter(keyOk) : []; // a list of file names from a request body; anything else is no names
 const GIF_COVER_MAX = 15 * 1048576; // a GIF cover is kept as the file it is, up to this size
 const keyOk = k => typeof k === 'string' && /^(?:s:)?[A-Za-z0-9:_.-]{1,120}$/.test(k);
@@ -311,11 +330,12 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
   if (!p.startsWith('/v1/cloud')) return null;
   if (!env.FILES) return fail(503, 'Cloud storage is not enabled');
   const a = await account(env, user.uid), base = `users/${user.uid}/`;
+  const ft = await freeTracks(env), canUp = k => canUpload(a, env) || (freeOn(a, ft) && freeKey(k));
   const fresh = async () => { const r = await env.DB.prepare('SELECT bytes FROM cloud_users WHERE uid = ?').bind(user.uid).first(); if (r) a.bytes = r.bytes; };
   /* the one entitlement blob every client reads (web, desktop, iOS): both storage pools, plan, cut, seats, sub source. */
   const info = () => { const def = planDef(a), key = planKeyOf(a), apmGb = apmGbOf(a), cap = trackCapOf(a);
     const base = { tier: tierOf(a), plan: a.plan, planKey: key, planLabel: def.label, drawerSync: drawerSync(a, env), pro: hasPro(a), enforced: enforced(env),
-      bytes: a.bytes, limit: limitOf(a), seats: seatsOf(a), cut: cutOf(a), founder: !!a.founder,
+      bytes: a.bytes, limit: limitOf(a), freeTracks: freeOn(a, ft), seats: seatsOf(a), cut: cutOf(a), founder: !!a.founder,
       apm: { enabled: apmEnabled(a), quotaGb: apmGb, quotaBytes: apmGb * GB },
       tracks: { cap, maxMb: CLOUD_TRACK_MAX_MB, compress: compressOn(a) },
       sub: a.sub_id ? { id: a.sub_id, source: a.sub_source || 'stripe', status: a.sub_status || 'active', until: a.plan_until || null } : (a.sub_source ? { id: null, source: a.sub_source, status: a.sub_status || 'active', until: a.plan_until || null } : null),
@@ -326,7 +346,7 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
   if (p === '/v1/cloud/library' && m === 'GET') { const o = await env.FILES.get(base + 'library.json'); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } }) : json({ empty: true }); }
   if (p === '/v1/cloud/library' && m === 'PUT') {
     const text = await req.text(); if (text.length > 60e6) return fail(413, 'The library list is too large'); try { JSON.parse(text); } catch (e) { return fail(400, 'Invalid library list'); }
-    const size = new TextEncoder().encode(text).length; if (!(await countList(env, user.uid, 'lib_bytes', size, limitOf(a) + LIST_GRACE))) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.');
+    const size = new TextEncoder().encode(text).length; if (!(await countList(env, user.uid, 'lib_bytes', size, limitFor(a, 'library', ft) + LIST_GRACE))) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.');
     const now = Date.now(); await env.FILES.put(base + 'library.json', text, { httpMetadata: { contentType: 'application/json' } }); await env.DB.prepare('UPDATE cloud_users SET library_at = ? WHERE uid = ?').bind(now, user.uid).run(); a.library_at = now; await fresh(); return json({ ok: true, ...info() });
   }
   /* bh-cloudset: the account's cloud library setting (users/<uid>/settings.json), so any client can switch it. on: true/false
@@ -355,7 +375,7 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
     const r = await editsRW(env, base + 'edits.json', d => { const now = Date.now(), acked = liveAcked(d, now); // skip ops still waiting AND ones the desktop acked within the guard window (offline outbox resends)
       const have = new Set(d.ops.map(o => o.id)), add = clean.filter(o => !have.has(o.id) && !(acked && acked[o.id] > 0));
       if (d.ops.length + add.length > EDITS_MAX || JSON.stringify(d.ops).length + JSON.stringify(add).length > 2e6) return { error: [409, 'Too many changes are waiting for Compass Music Player on your computer. Open it to sync, then try again.'] };
-      add.forEach(o => { o.at = now; d.ops.push(o); }); return { added: add.length, waiting: d.ops.length }; }, user.uid);
+      add.forEach(o => { o.at = now; if (o.op === 'setDesign') d.ops = d.ops.filter(x => !(x.op === 'setDesign' && x.colId === o.colId)); d.ops.push(o); }); return { added: add.length, waiting: d.ops.length }; }, user.uid); /* a design replaces the one still waiting for the same project (the web and iPhone Creators save the whole design after each pause) */
     return r.error ? fail(...r.error) : json({ ok: true, ...r });
   }
   if (p === '/v1/cloud/edits/ack' && m === 'POST') {
@@ -389,11 +409,11 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
   // big files go up in parts: start, send each part, finish
   if (p === '/v1/cloud/mpu' && m === 'POST') {
     const body = await readObj(req), k = body.key; if (!keyOk(k)) return fail(400, 'Invalid file name');
-    if (!canUpload(a, env)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
+    if (!canUp(k)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
     if (isDrawerKey(k) && !drawerSync(a, env)) return fail(403, drawerNo(a));
     const size = +body.size; if (!(size > 0) || !Number.isSafeInteger(size)) return fail(400, 'Specify the file size'); const old = await env.FILES.head(base + 'files/' + k);
     if ((await env.DB.prepare('SELECT COUNT(*) n FROM cloud_mpu WHERE uid = ?').bind(user.uid).first()).n >= 20) return fail(429, 'Too many large uploads in progress. Wait for them to finish.');
-    if (a.bytes + size - (old ? old.size : 0) > limitOf(a) || !(await take(env, user.uid, size, limitOf(a) + (old ? old.size : 0)))) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); // the space is held until it finishes
+    if (a.bytes + size - (old ? old.size : 0) > limitFor(a, k, ft) || !(await take(env, user.uid, size, limitFor(a, k, ft) + (old ? old.size : 0)))) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); // the space is held until it finishes
     let up; try { up = await env.FILES.createMultipartUpload(base + 'files/' + k, { httpMetadata: { contentType: String(body.type || 'application/octet-stream').slice(0, 100) } }); } catch (e) { await giveBack(env, user.uid, size); throw e; }
     try { await env.DB.prepare('INSERT INTO cloud_mpu (upload_id, uid, key, size, created) VALUES (?, ?, ?, ?, ?)').bind(up.uploadId, user.uid, k, size, Date.now()).run(); } catch (e) { try { await up.abort(); } catch (e2) { } await giveBack(env, user.uid, size); throw e; } /* not recorded: nothing is left held */ return json({ id: up.uploadId });
   }
@@ -411,7 +431,7 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
     // file is then counted in full, so a wrong size at the start, or parallel finishes, can't get past the limit
     const freed = await removeOnce(env, [key]); if (freed) await giveBack(env, user.uid, freed);
     let obj; try { obj = await env.FILES.resumeMultipartUpload(key, body.id).complete(body.parts.filter(x => x && typeof x === 'object').map(x => ({ partNumber: +x.n, etag: String(x.etag) }))); } catch (e) { return fail(400, "This upload did not finish. Upload it again."); }
-    if (!(await take(env, user.uid, obj.size, limitOf(a)))) { await env.FILES.delete(key); return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); }
+    if (!(await take(env, user.uid, obj.size, limitFor(a, k, ft)))) { await env.FILES.delete(key); return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); }
     await fresh(); return json({ ok: true, ...info() });
   }
   if (p === '/v1/cloud/mpu/abort' && m === 'POST') { const body = await readObj(req); if (keyOk(body.key) && body.id) { try { await env.FILES.resumeMultipartUpload(base + 'files/' + body.key, body.id).abort(); } catch (e) { } await mpuRelease(env, user.uid, String(body.id)); await fresh(); } return json({ ok: true }); }
@@ -422,11 +442,11 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
       return new Response(o.body, { headers: { 'content-type': ctype, 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } }); }
     if (m === 'PUT') {
       if (isDrawerKey(k) && !drawerSync(a, env)) return fail(403, drawerNo(a));
-      if (!canUpload(a, env)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
+      if (!canUp(k)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
       const len = +req.headers.get('content-length'), old = await env.FILES.head(key);
       const body = len > 0 && req.body ? req.body : await req.arrayBuffer(), size = len > 0 ? len : body.byteLength, grow = size - (old ? old.size : 0);
       if (/^art:/.test(k) && /^image\/gif/i.test(req.headers.get('content-type') || '') && size > GIF_COVER_MAX) return fail(413, 'GIF covers can be up to 15 MB.');
-      if (!(await take(env, user.uid, grow, limitOf(a)))) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); // room is taken before the upload, in one step
+      if (!(await take(env, user.uid, grow, limitFor(a, k, ft)))) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); // room is taken before the upload, in one step
       // replacing a file only works if it is still the one measured above, so parallel replacements can't each give its space back
       let w = null; try { w = await env.FILES.put(key, body, { httpMetadata: { contentType: req.headers.get('content-type') || 'application/octet-stream' }, ...(old ? { onlyIf: { etagMatches: old.etag } } : {}) }); } finally { if (!w) await giveBack(env, user.uid, grow); }
       if (!w) return fail(409, 'This file changed while it was uploading. Try again.');

@@ -24,7 +24,7 @@ import { artistsSite } from './artists-site.js'; // Music Store for Artists: /ar
 import { removalsRoute, holdsOf } from './removals.js'; // hide / remove digital albums (042, src/removals.js)
 import { versionsRoute, servedVersions, versionFor, hasVersions, dropSong } from './versions.js'; // song versions (041, src/versions.js)
 import { partnerRoute, ownsRelease } from './partner.js'; // Partners: publish without artist verification, edit your own releases, vinyl (src/partner.js)
-import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, hasPro, enforced, drawerUsage, removeOnce, giveBack, isTester, apmOk, testerMode, TESTER_APM_GB } from './cloud.js';
+import { account as cloudAccount, limitOf, canUpload, TRIAL_MS, TIER_GB, tierOf, drawerSync, hasPro, enforced, drawerUsage, removeOnce, giveBack, isTester, apmOk, testerMode, freeTracks, TESTER_APM_GB } from './cloud.js';
 import { PLANS, planLimitBytes, planKeyOf, apmGbOf, trackCapOf, cutOf, seatsOf, CLOUD_TRACK_MAX_MB } from './cloud.js'; // six-plan model: the admin plan editor + plan-orders ledger read it
 import { mobilePage } from './mobile.js';
 import * as APPICON from './appicon.js';
@@ -396,13 +396,18 @@ async function route(req, env, ctx) {
       let list = rows.map(r => ({ uid: r.uid, handle: r.handle || '', name: r.name || '', approved: !!r.apm_ok, bytes: r.bytes || 0, at: r.apm_at || null, by: r.apm_by || '', since: r.trial_start || null }));
       if (status === 'pending') list = list.filter(x => !x.approved); else if (status === 'approved') list = list.filter(x => x.approved);
       if (q) list = list.filter(x => x.uid.toLowerCase().includes(q) || x.handle.toLowerCase().includes(q) || x.name.toLowerCase().includes(q));
-      return json({ testers: list.slice(0, 500), shown: list.length, mode: await testerMode(env), apmGb: TESTER_APM_GB, counts: { total: rows.length, pending: rows.filter(r => !r.apm_ok).length, approved: rows.filter(r => r.apm_ok).length } });
+      return json({ testers: list.slice(0, 500), shown: list.length, mode: await testerMode(env), freeTracks: await freeTracks(env), apmGb: TESTER_APM_GB, counts: { total: rows.length, pending: rows.filter(r => !r.apm_ok).length, approved: rows.filter(r => r.apm_ok).length } });
     }
     if (p === '/v1/admin/tester' && m === 'POST') { // approve or revoke a tester's APM storage
       if (!uidOk(body.uid)) return fail(400, 'That account ID looks wrong'); if (typeof body.ok !== 'boolean') return fail(400, 'Say ok: true or false');
       await cloudAccount(env, String(body.uid));
       await env.DB.prepare('UPDATE cloud_users SET apm_ok = ?, apm_at = ?, apm_by = ? WHERE uid = ?').bind(body.ok ? 1 : 0, Date.now(), user.email || null, String(body.uid)).run();
       return json({ ok: true, approved: body.ok });
+    }
+    if (p === '/v1/admin/free-tracks' && m === 'POST') { // free tracks until launch: switch off at release and accounts are plain Free again
+      if (typeof body.on !== 'boolean') return fail(400, 'Say on: true or false');
+      await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('freetracks', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(body.on ? '1' : '0').run();
+      return json({ ok: true, freeTracks: body.on });
     }
     if (p === '/v1/admin/tester-mode' && m === 'POST') { // turn the auto-grant of the Tester plan on or off (off at release)
       if (typeof body.on !== 'boolean') return fail(400, 'Say on: true or false');

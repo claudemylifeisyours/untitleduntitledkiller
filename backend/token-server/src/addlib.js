@@ -24,7 +24,7 @@
 // sharer later changes or deletes reaches the copy, and nothing the visitor does reaches the sharer. A live album (mode 'live') is
 // never copied: it is followed (src/follow.js).
 // The same add (share, songs, visitor, target) twice gives the first result back (share_adds); 20 adds an hour per account.
-import { account, limitOf, canUpload, take, giveBack, appendEdits, countList } from './cloud.js';
+import { account, limitOf, freeTracks, freeOn, canUpload, take, giveBack, appendEdits, countList } from './cloud.js';
 import { hit } from './limits.js';
 
 const hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -81,7 +81,7 @@ export async function addRoute(req, env, s, user, items, { json, fail }) {
   const k = await hex(['add', s.id, pick.map(i => items[i].id + ':' + items[i].key).join(','), user.uid, mode, target ? target.id : '', cuts ? 'cuts' : '', mode === 'album' && (body.as === 'album' || body.as === 'project') ? body.as : ''].join('|'));
   const done = await env.DB.prepare('SELECT result FROM share_adds WHERE k = ?').bind(k).first(); if (done) return json({ ...JSON.parse(done.result), already: true });
   if (await hit(env, user.uid + ':addlib', 20, 3600e3)) return json({ error: 'You’ve added a lot in the last hour. Try again later.', retryAfter: 600 }, 429);
-  const a = await account(env, user.uid); if (!canUpload(a, env)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to add songs.' : 'Your cloud plan has ended. Choose a plan to add songs.');
+  const a = await account(env, user.uid); if (!canUpload(a, env) && !freeOn(a, await freeTracks(env))) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to add songs.' : 'Your cloud plan has ended. Choose a plan to add songs.');
   if (mode === 'folder') return addFolder(req, env, s, user, items, V, a, k, { json, fail });
   /* the sharer's details for each song: their cloud library list */
   const OL = await readJson(env, `users/${s.uid}/library.json`) || {}, OT = new Map((Array.isArray(OL.tracks) ? OL.tracks : []).filter(t => t && t.id).map(t => [t.id, t]));
@@ -104,7 +104,7 @@ export async function addRoute(req, env, s, user, items, { json, fail }) {
   const heads = await Promise.all(copies.map(([f]) => env.FILES.head(src + f))), there = await Promise.all(copies.map(([, t]) => env.FILES.head(dst + t)));
   if (!heads[0] && tracks.length) return fail(404, 'This song is no longer in the cloud');
   const todo = copies.map((c, j) => ({ c, h: heads[j] })).filter((x, j) => x.h && !there[j]), need = todo.reduce((n, x) => n + x.h.size, 0);
-  const lim = limitOf(a); if (!(await take(env, user.uid, need, lim))) return fail(413, `Not enough room in your cloud: this needs ${mb(need)} and you have ${mb(Math.max(0, lim - a.bytes))} free.`);
+  const lim = freeOn(a, await freeTracks(env)) ? 2 ** 50 : limitOf(a); if (!(await take(env, user.uid, need, lim))) return fail(413, `Not enough room in your cloud: this needs ${mb(need)} and you have ${mb(Math.max(0, lim - a.bytes))} free.`);
   let moved = 0; try { for (const x of todo) { const o = await env.FILES.get(src + x.c[0]); if (!o) continue; await env.FILES.put(dst + x.c[1], o.body, { httpMetadata: o.httpMetadata }); moved += x.h.size; } }
   catch (e) { await giveBack(env, user.uid, need - moved); return fail(503, "Couldn't copy the files. Try again."); }
   if (need > moved) await giveBack(env, user.uid, need - moved); // a file that went missing while copying
@@ -165,7 +165,7 @@ async function addFolder(req, env, s, user, items, V, a, k, { json, fail }) {
   const heads = await Promise.all(copies.map(([f]) => env.FILES.head(src + f))), there = await Promise.all(copies.map(([, t]) => env.FILES.head(dst + t)));
   if (!heads.some((h, j) => h && !/^(s:|art:|daw:)/.test(copies[j][1]))) return fail(404, 'These songs are no longer in the cloud');
   const todo = copies.map((c, j) => ({ c, h: heads[j] })).filter((x, j) => x.h && !there[j]), need = todo.reduce((n, x) => n + x.h.size, 0);
-  const lim = limitOf(a); if (!(await take(env, user.uid, need, lim))) return fail(413, `Not enough room in your cloud: this needs ${mb(need)} and you have ${mb(Math.max(0, lim - a.bytes))} free.`);
+  const lim = freeOn(a, await freeTracks(env)) ? 2 ** 50 : limitOf(a); if (!(await take(env, user.uid, need, lim))) return fail(413, `Not enough room in your cloud: this needs ${mb(need)} and you have ${mb(Math.max(0, lim - a.bytes))} free.`);
   let moved = 0; try { for (const x of todo) { const o = await env.FILES.get(src + x.c[0]); if (!o) continue; await env.FILES.put(dst + x.c[1], o.body, { httpMetadata: o.httpMetadata }); moved += x.h.size; } }
   catch (e) { await giveBack(env, user.uid, need - moved); return fail(503, "Couldn't copy the files. Try again."); }
   if (need > moved) await giveBack(env, user.uid, need - moved);

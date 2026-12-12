@@ -9,6 +9,7 @@ const mf = new Miniflare({ modules: true, modulesRoot: new URL('../../..', impor
   d1Databases: ['DB'], r2Buckets: ['FILES'], bindings: { TOKEN_KEY, DEV_AUTH: '1', FIREBASE_PROJECT: 'compass-b7b11', ADMIN_EMAILS: 'admin@example.com' } });
 const db = await mf.getD1Database('DB');
 for (const st of readFileSync(new URL('../schema.sql', import.meta.url), 'utf8').replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(st).run();
+await db.prepare("INSERT INTO settings (key, value) VALUES ('freetracks', '0')").run(); // the plain limits; free tracks is tested on its own below
 await (await mf.getR2Bucket('FILES')).put('releases/movie/01 Movie Intro.wav', 'RIFFdata', { httpMetadata: { contentType: 'audio/wav' } });
 
 let fails = 0; const ok = (name, v) => { console.log((v ? 'PASS ' : 'FAIL ') + name); if (!v) fails++; };
@@ -117,6 +118,15 @@ ok('Store front is saved and public', (await call('/v1/store')).j.front.kicker =
     const dn = await go('/v1/cloud/mpu/done', { method: 'POST', body: JSON.stringify({ key: 'big1', id: st.id, parts: [p1, p2] }) }); ok('big upload finishes and counts (the library list counts too)', dn.status === 200 && (await dn.json()).bytes === 8 + 6 * 1024 * 1024 + 3 + JSON.stringify({ projects: [{ id: 'p1', name: 'Demo' }] }).length);
     const back = await go('/v1/cloud/file/big1'); ok('big file reads back whole', back.status === 200 && (await back.arrayBuffer()).byteLength === 6 * 1024 * 1024 + 3);
     ok('a big file over the limit is refused', (await go('/v1/cloud/mpu', { method: 'POST', body: JSON.stringify({ key: 'big2', size: 6 * 1024 ** 3 }) })).status === 413); }
+  { // free tracks until launch (owner, Dec 12): songs are unmetered for everyone but founders; the drawer is not
+    await db.prepare("UPDATE settings SET value = '1' WHERE key = 'freetracks'").run();
+    const st = await (await go('/v1/cloud/mpu', { method: 'POST', body: JSON.stringify({ key: 'big3', size: 6 * 1024 ** 3, type: 'audio/wav' }) })).json();
+    ok('free tracks: a song over the plan limit can go up', !!st.id);
+    if (st.id) await go('/v1/cloud/mpu/abort', { method: 'POST', body: JSON.stringify({ key: 'big3', id: st.id }) });
+    ok('free tracks: a Content Drawer file over the limit is still refused', [403, 413].includes((await go('/v1/cloud/mpu', { method: 'POST', body: JSON.stringify({ key: 'dr:big4', size: 6 * 1024 ** 3 }) })).status));
+    const me = await (await go('/v1/cloud')).json(); ok('free tracks: the account says so', me.freeTracks === true, me);
+    await db.prepare("UPDATE settings SET value = '0' WHERE key = 'freetracks'").run();
+    ok('free tracks off: the plain limit is back', (await go('/v1/cloud/mpu', { method: 'POST', body: JSON.stringify({ key: 'big5', size: 6 * 1024 ** 3 }) })).status === 413); }
   { const l = await (await go('/v1/cloud/files')).json(); ok('the cloud lists its files with sizes', Array.isArray(l.files) && l.files.some(f => f[1] > 0));
     const k = l.files[0][0], before = l.bytes; const r = await (await go('/v1/cloud/remove', { method: 'POST', body: JSON.stringify({ keys: [k] }) })).json();
     ok('removing files frees the space', r.ok && r.freed > 0 && r.bytes === before - r.freed && !(await (await go('/v1/cloud/files')).json()).files.some(f => f[0] === k)); }
@@ -432,6 +442,10 @@ ok('Store front is saved and public', (await call('/v1/store')).j.front.kicker =
   { const d = { front: { bg: '#112233', layers: [{ id: 'l1', type: 'img', src: 'cdimg:abc1234', x: 60, y: 60, w: 126, ar: 1, op: 1, rot: 0 }] }, vinyl: { vFront: { bg: '#000000', layers: [] }, inner2: 1 } };
     const r = await J(await go('/v1/cloud/edits', { ops: [{ id: 'opdsg0001', op: 'setDesign', colId: 'pw1', design: d }] })); const o = (await J(await go('/v1/cloud/edits'))).j.ops.find(x => x.id === 'opdsg0001');
     ok('a CD design made on the iPhone is kept (setDesign)', r.s === 200 && o && o.design.front.layers[0].src === 'cdimg:abc1234' && o.design.vinyl.inner2 === 1); }
+  { const d2 = { front: { bg: '#445566', layers: [] }, trayIn: { bg: '#f4f4f2', layers: [] } }, other = { front: { bg: '#000000', layers: [] } };
+    await J(await go('/v1/cloud/edits', { ops: [{ id: 'opdsg0002', op: 'setDesign', colId: 'pwX', design: other }] }));
+    const r = await J(await go('/v1/cloud/edits', { ops: [{ id: 'opdsg0003', op: 'setDesign', colId: 'pw1', design: d2 }] })), L = (await J(await go('/v1/cloud/edits'))).j.ops.filter(x => x.op === 'setDesign');
+    ok('a newer design replaces the one still waiting for the same project (the web Creator saves after each pause)', r.s === 200 && L.length === 2 && !L.some(x => x.id === 'opdsg0001') && L.find(x => x.id === 'opdsg0003').design.front.bg === '#445566' && L.some(x => x.id === 'opdsg0002'), L.map(x => x.id)); }
   await bad({ id: 'op000009', op: 'setDesign', colId: 'pw1', design: [1] }, 'a design that is not an object'); await bad({ id: 'op000009', op: 'setDesign', design: {} }, 'a design without a project');
   await bad({ id: 'op000009', op: 'setDesign', colId: 'pw1', design: { front: { bg: 'x'.repeat(400001), layers: [] } } }, 'a design that is too big');
   await bad({ id: 'op000009', op: 'setLogo', colId: 'pw1', logoId: 'a/b' }, 'bad logo id'); await bad({ id: 'op000009', op: 'setLogo', logoId: 'lg1' }, 'logo without a project');
@@ -439,7 +453,7 @@ ok('Store front is saved and public', (await call('/v1/store')).j.front.kicker =
   ok('refused: too many at once', (await go('/v1/cloud/edits', { ops: Array.from({ length: 201 }, (_, i) => ({ id: 'opbulk' + i, op: 'deleteProject', colId: 'x' })) })).status === 400);
   ok('refused: a huge request', (await go('/v1/cloud/edits', { ops: [{ id: 'op000010', op: 'setTrackMeta', trackId: 'tw1', fields: { lyrics: 'x'.repeat(600e3) } }] })).status === 413);
   ok('long text is cut to size', (await J(await go('/v1/cloud/edits', { ops: [{ id: 'op000011', op: 'setTrackMeta', trackId: 'tw1', fields: { lyrics: 'y'.repeat(30000), status: 'final' } }] }))).s === 200 && (await J(await go('/v1/cloud/edits'))).j.ops.find(o => o.id === 'op000011').fields.lyrics.length === 20000);
-  const ack = await J(await go('/v1/cloud/edits/ack', { ids: ['op000001', 'op000002', 'oppin0001', 'opdup0001', 'opmvd0001', 'oprmd0001', 'opsrc0001', 'opsrt0001', 'opdsg0001', 'nope!', 'op999999'] })); ok('the desktop acks what it applied', ack.s === 200 && ack.j.removed === 9 && ack.j.waiting === 9);
+  const ack = await J(await go('/v1/cloud/edits/ack', { ids: ['op000001', 'op000002', 'oppin0001', 'opdup0001', 'opmvd0001', 'oprmd0001', 'opsrc0001', 'opsrt0001', 'opdsg0002', 'opdsg0003', 'nope!', 'op999999'] })); ok('the desktop acks what it applied', ack.s === 200 && ack.j.removed === 10 && ack.j.waiting === 9);
   ok('acked edits are gone, the rest wait', (await J(await go('/v1/cloud/edits'))).j.ops.map(o => o.id).join() === 'op000003,op000004,op000005,op000006,op000007,op000008,op000012,op000013,op000011');
   ok('offline outbox: a resend of an acked op is dropped (not re-applied)', (await J(await go('/v1/cloud/edits', { ops: [ops[0]] }))).j.added === 0 && !(await J(await go('/v1/cloud/edits'))).j.ops.some(o => o.id === 'op000001'));
   ok("ack needs sign-in", (await go('/v1/cloud/edits/ack', { ids: ['op000003'] }, null)).status === 401);
@@ -500,6 +514,13 @@ ok('Store front is saved and public', (await call('/v1/store')).j.front.kicker =
   await go('/v1/cloud/edits/ack', { ids: (await J(await go('/v1/cloud/edits'))).j.ops.map(o => o.id) }); }
 ok('an app can report an error', (await call('/v1/log', { as: 'u1:fan@example.com', body: { app: 'web', what: 'profile', detail: 'test' } })).s === 200);
 ok('phone app page loads', (await (await mf.dispatchFetch('http://x/app')).text()).includes('Your albums and projects, anywhere'));
+{ const pg = await (await mf.dispatchFetch('http://x/app')).text();
+  ok('the web app has the Creator in the sidebar on computer-width windows', pg.includes("[['creator', CRI, 'Creator']]") && pg.includes('[data-go="creator"]) { display: none; }') && pg.includes('window.crRender = render'));
+  ok('the web app has the Simple Creator: CD and vinyl parts, the 8 layouts, the tools and the CD100 guides', ['Under tray', 'Spines', 'Inner back', 'Label A', 'Label B', 'Big title', 'Words only', 'Mixtape', 'Moody', 'Split', 'Badge', 'Replace the cover', 'Update song list', 'Background', 'paintGuides', 'ring(23, GR)', 'ring(15, BL)'].every(x => pg.includes(x)));
+  ok('the web Creator saves with setDesign and uploads pictures as cdimg', pg.includes("op: 'setDesign', colId: CR.colId") && pg.includes("'cdimg:' + uid()"));
+  ok('the web app has the phone notice for the Creator', pg.includes('The CD Creator is available in the iPhone app and on the web on a computer.'));
+  ok('the web Creator has no Stickers, Shapes, Case or AI tools', !/data-cr="tool" data-v="(stickers|shapes|case|ai)"/.test(pg) && !/\['(stickers|shapes|case|ai)', '/i.test(pg.slice(pg.indexOf('function creatorWeb'))));
+  { const re = /<script>([\s\S]*?)<\/script>/g; let m, bad = null; const vm = await import('node:vm'); while ((m = re.exec(pg))) { try { new vm.Script(m[1]); } catch (e) { bad = e.message; } } ok('the web app page scripts parse', !bad, bad); } }
 ok('admin page loads', (await (await mf.dispatchFetch('http://x/admin')).text()).includes('<title>Compass Admin</title>'));
 { // link sharing: a song or a project gets a link that plays in any browser
   const O = 'sh1:owner@example.com', X = 'sh2:other@example.com', H = as => ({ authorization: 'Bearer dev:' + as });
@@ -788,6 +809,7 @@ await mf.dispose();
     d1Databases: ['DB'], r2Buckets: ['FILES'], bindings: { TOKEN_KEY, DEV_AUTH: '1', FIREBASE_PROJECT: 'compass-b7b11', ADMIN_EMAILS: 'admin@example.com' } });
   const db = await mf.getD1Database('DB');
   for (const st of readFileSync(new URL('../schema.sql', import.meta.url), 'utf8').replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(st).run();
+  await db.prepare("INSERT INTO settings (key, value) VALUES ('freetracks', '0')").run(); // the plain limits
   const call = async (path, { as, body } = {}) => { const r = await mf.dispatchFetch('http://x' + path, { method: body ? 'POST' : 'GET', headers: { ...(as ? { authorization: 'Bearer dev:' + as } : {}), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); const t = await r.text(); let j; try { j = JSON.parse(t); } catch (e) { j = t; } return { s: r.status, j }; };
   const go = (as, path, opt = {}) => mf.dispatchFetch('http://x' + path, { ...opt, headers: { authorization: 'Bearer dev:' + as, ...(opt.headers || {}) } });
   const bytes = async uid => (await db.prepare('SELECT bytes FROM cloud_users WHERE uid = ?').bind(uid).first()).bytes;

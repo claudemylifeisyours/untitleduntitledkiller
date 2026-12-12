@@ -1,5 +1,6 @@
 // Compass on the phone (/app): the desktop Music Player, laid out for a phone. Nearly the full desktop feature set; the exceptions are the
-// Advanced Project Manager/Launcher, the CD Creator and the Soundboard (owner 2026-12-09). Create projects and upload/add tracks work here too.
+// Advanced Project Manager/Launcher and the Soundboard (owner 2026-12-09). Create projects and upload/add tracks work here too. The Simple CD/Vinyl
+// Creator is here on computer-width windows (src/creator-web.js); phones get a notice that it is in the iPhone app and on computers.
 // Library (digital albums, local albums, projects and folders from your cloud library), Search, the CD Player (viewer), Store and your account.
 // Themes follow the desktop (Crystal, Red Bitch, Green Dickhead, Unnamed Bitch or Classic), light or dark, read from your profile (you can change them here too).
 // Playing (bh-stream): songs play from their MP3 streaming copy (s:<key>) when the desktop has made one (plinks); downloads and
@@ -9,6 +10,7 @@ import { DSP_PAGE } from './dsp-page.js'; // the track editor's audio math: shar
 import { E2E_PAGE } from './e2e-page.js'; // bh-web-messages: shared/e2e.js as a page script (window.CompassE2E), made by scripts/e2e-page.mjs
 import { inkGuardJS } from './inkguard.js'; // bh-contrast: text checks the background it sits on
 import { callsWebJS } from './calls-web.js'; // voice and video calls in the browser and on the phone (src/calls-web.js)
+import { creatorWebCSS, creatorWebJS } from './creator-web.js'; // the Simple CD/Vinyl Creator (computer-width windows)
 export const mobilePage = cfg => `<!doctype html><html lang="en" data-skin="crystal" data-tone="dark"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0c"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Compass Music Player</title>
@@ -1010,7 +1012,7 @@ html.wm-page #view { padding: 0 !important; overflow: hidden; }
 nav [data-go="messages"] .wm-badge { position: static; margin-left: auto; box-shadow: none; }
 /* The Stream is off (FEAT.stream): phones get Messages in the bar (Library, Messages, Store) and no Messages button in the top bar; Stream chips are hidden */
 @media (max-width: 899.98px) { html.no-stream nav > [data-go="messages"] { display: flex; } html.no-stream .wm-hb { display: none !important; } html.no-stream nav [data-go="messages"] .wm-badge { position: absolute; top: 7px; left: calc(50% + 6px); margin: 0; } html.no-stream nav [data-go="messages"] { position: relative; } }
-html.no-stream .stm-cb { display: none !important; } @media (max-width: 899.98px) { nav > :is([data-go="messages"], [data-go="settings"], [data-go="cd"], [data-go="convert"]) { display: none; } } /* phones: the bar is Library, The Stream (waterfall) and Store; Messages is a part of The Stream, and the CD Player opens from an album; Convert is reached from its own address or Settings */ /* below the sidebar breakpoint the bottom bar is a 3-column grid (Library, the disc, Store); Messages and Settings live in the header there, not as a wrapped 4th item */
+html.no-stream .stm-cb { display: none !important; } @media (max-width: 899.98px) { nav > :is([data-go="messages"], [data-go="settings"], [data-go="cd"], [data-go="convert"], [data-go="creator"]) { display: none; } } /* phones: the bar is Library, The Stream (waterfall) and Store; Messages is a part of The Stream, and the CD Player opens from an album; Convert is reached from its own address or Settings */ /* below the sidebar breakpoint the bottom bar is a 3-column grid (Library, the disc, Store); Messages and Settings live in the header there, not as a wrapped 4th item */
 /* setup and unlock */
 .wm-setup { max-width: 460px; margin: 8px auto; display: flex; flex-direction: column; gap: 8px; } .wm-setup > svg { color: var(--acc); margin: 10px 0 0; } .wm-setup h2 { margin: 6px 0 0; font-size: 24px; }
 .wm-setup p { margin: 0; color: var(--ink2); line-height: 1.5; font-size: 16.5px; } .wm-setup .btn { height: 52px; font-size: 17px; } .wm-note2 { font-size: 14.5px !important; }
@@ -1331,6 +1333,7 @@ nav.pop-drop { box-shadow: inset 0 0 0 2px var(--pa); background: color-mix(in s
 .me-sw { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; color: var(--ink); font: inherit; cursor: pointer; } .me-sw i { flex: none; position: relative; width: 50px; height: 30px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); } .me-sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink2); transition: transform .25s; }
 .me-sw[aria-checked="true"] i { background: var(--acc); } .me-sw[aria-checked="true"] i::after { transform: translateX(20px); background: var(--onacc); } .me-sw b { display: block; font-size: 17px; } .me-sw small { display: block; color: var(--ink2); font-size: 14px; }
 .me-foot { display: flex; align-items: center; gap: 12px; min-height: 30px; } .me-status { flex: 1; margin: 0; color: var(--ink2); font-size: 15px; } .me-prog { display: block; width: 160px; height: 10px; border-radius: 5px; background: var(--panel2); overflow: hidden; } .me-prog > i { display: block; height: 100%; width: 0; background: var(--acc); }
+${creatorWebCSS}
 </style></head><body>
 <script>if (/[?&]pane=[a-z]/.test(location.search)) document.documentElement.classList.add('pane');</script>
 <main id="view"></main>
@@ -1678,7 +1681,8 @@ const APPS = { android: false, iphone: false }; /* which phone apps exist (the w
 (function () { const b = document.getElementById('getapp'); if (!b) return; b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Get desktop app</span>'; b.onclick = getAppSheet; b.hidden = !!window.CMPN; /* inside the native apps there is nothing to get */
   if (!window.CMPN) fetch('/download/available').then(r => r.ok ? r.json() : null).then(j => { if (!j) return; APPS.android = !!j.android; APPS.iphone = !!j.iphone;
     if (APPS.android && /Android/.test(navigator.userAgent || '')) { const sp = b.querySelector('span'); if (sp) sp.textContent = 'Download APK'; b.onclick = () => { location.href = '/download/android'; }; } }).catch(() => {}); })();
-function navItems() { return [['search', I.search.replace('20', '22').replace('20', '22'), 'Search'], ['library', I.lib, 'Library'], ...(FEAT.stream ? [['stream', SI.stream, '<i class="nl-w">The Stream</i><i class="nl-n">Stream</i>']] : [['messages', I.chat || '', 'Messages']]), ['cd', I.mp, ''], ['store', I.store, 'Store'], ['convert', I.dl, 'Convert'], ...(FEAT.stream ? [['messages', I.chat || '', 'Messages']] : []) /* bh-web-messages */, ['account', I.user, 'You'], ...(document.documentElement.classList.contains('is-phone') ? [] : [['settings', I.gear, 'Settings']])]; } /* computer screens: Settings in the sidebar (owner) */
+const CRI = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="12" r="8"/><circle cx="11" cy="12" r="2.2"/><path d="M15.5 20.5l5-5 1.5 1.5-5 5h-1.5z"/></svg>';
+function navItems() { return [['search', I.search.replace('20', '22').replace('20', '22'), 'Search'], ['library', I.lib, 'Library'], ...(FEAT.stream ? [['stream', SI.stream, '<i class="nl-w">The Stream</i><i class="nl-n">Stream</i>']] : [['messages', I.chat || '', 'Messages']]), ['cd', I.mp, ''], ...(document.documentElement.classList.contains('is-phone') ? [] : [['creator', CRI, 'Creator']]) /* the CD Creator: computer-width windows only (src/creator-web.js) */, ['store', I.store, 'Store'], ['convert', I.dl, 'Convert'], ...(FEAT.stream ? [['messages', I.chat || '', 'Messages']] : []) /* bh-web-messages */, ['account', I.user, 'You'], ...(document.documentElement.classList.contains('is-phone') ? [] : [['settings', I.gear, 'Settings']])]; } /* computer screens: Settings in the sidebar (owner) */
 /* the sidebar's order (wide screens, like the desktop's S.navOrder): drag an item up or down the sidebar; right-click › Reset menu. Saved per browser (localStorage navOrder);
    the phone's bottom bar keeps its own order. Popped-out pages keep their place in the order while they are out. */
 const NAVO_KEY = 'navOrder';
@@ -1901,6 +1905,7 @@ function render() { wmPage(false); /* bh-web-messages: leaves the Messages page'
   if (st.tab === 'messages') return wmRender(); /* bh-web-messages */
   if (st.tab === 'store') return renderStore();
   if (st.tab === 'search') return renderSearch();
+  if (st.tab === 'creator') { if (window.crRender) window.crRender(); return; } /* the Simple CD/Vinyl Creator (src/creator-web.js); phones get a notice */
   if (st.tab === 'convert') return renderConvert(); /* the converter is its own page and works signed out (owner 2026-12-09) */
   if (!auth.currentUser) { V.innerHTML = header('Music Player') + '<div class="signin"><h1>Compass Music Player</h1><p>Your albums and projects, anywhere.</p><button class="btn" id="si">Sign in with Google</button></div>'; $('#si').onclick = signIn; return; }
   if (!st.mine || !st.cloud) { V.innerHTML = header('Music Player') + '<div class="empty">Loading…</div>'; Promise.all([st.mine ? 0 : loadMine(), st.cloud ? 0 : loadCloud().catch(e => { report('cloud-read', e); st.cloud = { cols: [], tracks: [] }; })]).then(render).catch(e => { V.innerHTML = header('Music Player') + '<div class="empty">' + esc(e.message) + '</div>'; }); return; }
@@ -4792,7 +4797,7 @@ async function shareLink(url, title) { try { if (navigator.share) { await naviga
 let rLast = null;
 function routeParse() { const p = (location.hash || '').replace(/^#\\/?/, '').split('/'), k = p[0] || ''; let v = ''; try { v = decodeURIComponent(p[1] || ''); } catch (e) { }
   const hd = v.trim().replace(/^@+/, '').toLowerCase();
-  st.artist = k === 'artist' && /^[a-z0-9_.]{2,20}$/.test(hd) ? hd : null; st.uview = k === 'u' && /^[a-z0-9_.]{2,20}$/.test(hd) ? hd : null; st.bmk = k === 'bookmarks'; /* bh-social-x */ if (k === 'stream' || k === 'social' || k === 'feed') st.tab = FEAT.stream ? 'stream' : 'messages'; /* old links to Social and Feed land on The Stream */
+  st.artist = k === 'artist' && /^[a-z0-9_.]{2,20}$/.test(hd) ? hd : null; st.uview = k === 'u' && /^[a-z0-9_.]{2,20}$/.test(hd) ? hd : null; st.bmk = k === 'bookmarks'; /* bh-social-x */ if (k === 'stream' || k === 'social' || k === 'feed') st.tab = FEAT.stream ? 'stream' : 'messages'; if (k === 'creator') { st.tab = 'creator'; st.acct = false; } /* #/creator: the Creator (phones: its notice) */ /* old links to Social and Feed land on The Stream */
   if (k === 'album' && v) { st.open = v; st.openRouted = true; } else if (st.openRouted) { st.open = null; st.openRouted = false; }
   rLast = location.hash || ''; }
 function route() { routeParse(); render(); V.scrollTop = (st.scrolls || {})[rLast] || 0; apBarPaint(); }
@@ -6545,4 +6550,6 @@ render();
   document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('.stm-cb'); el ? show(el) : hide(); });
   document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('.stm-cb'); el ? show(el) : hide(); });
   document.addEventListener('scroll', hide, true); })();
+/* the Simple CD/Vinyl Creator (src/creator-web.js) */
+${creatorWebJS}
 </script></body></html>`;
