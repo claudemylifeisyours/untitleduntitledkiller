@@ -226,6 +226,12 @@ struct ProfileAvatar: View {
         if hidden { await refreshMe(); return }
         var body: [String: Any] = ["kind": "library", "dev": Self.dev]
         if Player.shared.playing { body["playing"] = true }
+        // a song from the iPhone's music library shows what it is, and where it plays from (owner, Dec 12:
+        // "Thriller - Michael Jackson via iTunes"); the account's own songs keep the project privacy of the desktop
+        if Player.shared.playing, let it = Player.shared.current, let c = it.colId, ITunesMarks.isITunes(c) {
+            body["song"] = it.title
+            body["artist"] = (it.artist.isEmpty ? "" : it.artist + " ") + "via iTunes"
+        }
         guard let j = try? await API.json("/v1/me/presence", body: body) else { await refreshMe(); return }
         if j["stored"] as? Bool == false {
             hidden = (j["hidden"] as? Bool ?? false) || (j["adminHidden"] as? Bool ?? false)

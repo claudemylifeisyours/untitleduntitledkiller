@@ -142,7 +142,7 @@ import SwiftUI
         if guest { cloud = LocalLibrary.shared.library(); owned = []; unread = 0; newNotes = 0; error = nil; return }
         guard let uid = Auth.shared.user?.uid else { cloud = CloudLibrary(); owned = []; return }
         // the library as it was last time shows at once, while the fresh copy loads (owner: nothing loaded at first)
-        if cloud.cols.isEmpty && owned.isEmpty, let (l, t) = await LibraryDiskCache.read(uid) { cloud = l; owned = t.tokens.filter { $0.hold != "removed" } }
+        if cloud.cols.isEmpty && owned.isEmpty, let (l, t) = await LibraryDiskCache.read(uid) { cloud = withDevice(l); owned = t.tokens.filter { $0.hold != "removed" } }
         loading = true; defer { loading = false }
         // offline: the library kept on the phone, as it was left (with the changes made offline), and no error
         // (the kept copy already has those changes: each is written to it as it is made)
@@ -177,8 +177,9 @@ import SwiftUI
             }
             LibraryDiskCache.write(uid, library: kept, tokens: td)
             rawLib = ld
-            withAnimation(Self.motion) { cloud = l; owned = t.tokens.filter { $0.hold != "removed" } }
+            withAnimation(Self.motion) { cloud = withDevice(l); owned = t.tokens.filter { $0.hold != "removed" } }
             error = nil
+            await keepImportsOnPhone(ld)
             Offline.shared.remember(self)
             // someone who already has music in the account is not a new user: skip the setup question (owner).
             // Projects stay on if the account has any; a library of only owned albums means a listener.
@@ -279,6 +280,17 @@ import SwiftUI
     /// unless Settings keeps empty folders (owner: "emptying a folder should delete it by default").
     func apply(_ ops: [[String: Any]]) async {
         guard !ops.isEmpty else { return }
+        if !guest {
+            // the iPhone-library albums' changes stay on this iPhone; only the rest goes to the account
+            let dev = ops.filter(isDevice)
+            if !dev.isEmpty {
+                LocalLibrary.device.apply(dev)
+                withAnimation(Self.motion) { cloud = withDevice(cloud) }
+                let rest = ops.filter { !isDevice($0) }
+                if !rest.isEmpty { await apply(rest) }
+                return
+            }
+        }
         let full = Set(folders.filter { members(of: $0) > 0 }.map(\.id))
         await applyHere(ops)
         var sent = ops
@@ -318,9 +330,67 @@ import SwiftUI
                 guard let l = try? JSONDecoder().decode(CloudLibrary.self, from: d) else { return nil }
                 return (l, d)
             }.value
-            if let (l, d) = out { rawLib = d; withAnimation(Self.motion) { cloud = l } }
+            if let (l, d) = out { rawLib = d; withAnimation(Self.motion) { cloud = withDevice(l) } }
         }
         withAnimation(Self.motion) { for o in ops { applyLocally(o) } }
+    }
+
+    // MARK: iPhone-library albums (owner, Dec 12: "never ever sync imported albums… these should be LOCAL only")
+
+    /// The account's library with this iPhone's own albums laid over it (they replace any copy the account still has).
+    func withDevice(_ l: CloudLibrary) -> CloudLibrary {
+        if guest { return l }
+        let d = LocalLibrary.device.library()
+        guard !d.cols.isEmpty || !l.cols.isEmpty else { return l }
+        let dc = Set(d.cols.map(\.id)), dt = Set(d.tracks.map(\.id))
+        var out = l
+        out.cols = l.cols.filter { !dc.contains($0.id) } + d.cols
+        out.tracks = l.tracks.filter { !dt.contains($0.id) } + d.tracks
+        return out
+    }
+    /// Whether a change is to one of this iPhone's own albums or their songs.
+    private func isDevice(_ op: [String: Any]) -> Bool {
+        let d = LocalLibrary.device.raw
+        guard !d.isEmpty else { return false }
+        let cols = Set(d.cols.compactMap { $0["id"] as? String }), tracks = Set(d.tracks.compactMap { $0["id"] as? String })
+        if let c = op["colId"] as? String, cols.contains(c) { return true }
+        if let t = op["trackId"] as? String, tracks.contains(t) { return true }
+        if let c = (op["col"] as? [String: Any])?["id"] as? String, cols.contains(c) { return true }
+        return false
+    }
+    /// A new album kept on this iPhone only (Import from the music library).
+    func newDeviceAlbum(name: String, artists: [String]) -> String {
+        let id = Edits.newId()
+        let col: [String: Any] = ["id": id, "name": name, "type": "album", "artists": artists, "mine": true, "h1": Int.random(in: 0..<360), "h2": Int.random(in: 0..<360), "created": Int(Date().timeIntervalSince1970 * 1000)]
+        LocalLibrary.device.adopt(cols: [col], tracks: [])
+        withAnimation(Self.motion) { cloud = withDevice(cloud) }
+        return id
+    }
+    /// Albums imported before they were kept on the phone: moved here (with their covers) and taken off the account.
+    private func keepImportsOnPhone(_ raw: Data) async {
+        guard let j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] else { return }
+        let cols = ((j["cols"] as? [[String: Any]]) ?? []).filter { ITunesMarks.isITunes($0["id"] as? String ?? "") }
+        guard !cols.isEmpty else { return }
+        var ids = Set<String>()
+        for c in cols { for k in ["tracks", "cuts", "inst"] { for t in (c[k] as? [String]) ?? [] { ids.insert(t) } } }
+        let tracks = ((j["tracks"] as? [[String: Any]]) ?? []).filter { ids.contains($0["id"] as? String ?? "") }
+        // the covers come down first: once off the account they are only on this iPhone
+        let arts: [String] = cols.flatMap { c -> [String] in
+            var a = ((c["covers"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String }
+            if let x = c["cover"] as? String { a.append(x) }
+            return a.map { "art:" + $0 }
+        }
+        let L = await links(Array(Set(arts)))
+        for (k, u) in L where LocalFiles.file(k) == nil {
+            guard let (f, r) = try? await URLSession.shared.download(from: u), (r as? HTTPURLResponse)?.statusCode == 200 else { return } // try again next load
+            try? LocalFiles.put(key: k, file: f)
+        }
+        LocalLibrary.device.adopt(cols: cols, tracks: tracks)
+        withAnimation(Self.motion) { cloud = withDevice(cloud) }
+        // its songs leave Undesignated too, so no loose copy is left on the account (the server keeps no audio of them)
+        let gone: [[String: Any]] = cols.compactMap { $0["id"] as? String }.map { ["op": "deleteProject", "colId": $0] }
+            + ids.sorted().map { ["op": "undesRemove", "trackId": $0] }
+        try? await Edits.send(gone)
     }
 
     /// A guest's edits: applied to the library on this iPhone and saved there (see Edits.send).

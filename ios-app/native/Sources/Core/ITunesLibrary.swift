@@ -47,12 +47,16 @@ import UIKit
 
     /// Brings one album in as a local album. Returns the new album's id.
     static func importAlbum(_ a: Album, lib: Library, listed: @escaping @MainActor (String) async -> Void) async throws -> String {
-        let colId = try await lib.newProject(name: a.title, artists: a.artist.isEmpty ? [] : [a.artist], localAlbum: true)
+        // kept on this iPhone only, never on the account (owner, Dec 12); a guest's whole library is on the phone already
+        let artists = a.artist.isEmpty ? [] : [a.artist]
+        let colId: String
+        if lib.guest { colId = try await lib.newProject(name: a.title, artists: artists, localAlbum: true) }
+        else { colId = lib.newDeviceAlbum(name: a.title, artists: artists) }
         ITunesMarks.mark(colId, album: a.id)
         if let img = a.art, let jpg = img.jpegData(compressionQuality: 0.9) {
             let coverId = Edits.newId(), f = FileManager.default.temporaryDirectory.appendingPathComponent(coverId + ".jpg")
             try jpg.write(to: f)
-            try await API.upload(key: "art:" + coverId, file: f, type: "image/jpeg")
+            try LocalFiles.put(key: "art:" + coverId, file: f) // the cover stays on the phone too
             await lib.apply(["op": "setCover", "colId": colId, "coverId": coverId])
             try? FileManager.default.removeItem(at: f)
         }

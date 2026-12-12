@@ -329,8 +329,14 @@ struct RawLibrary {
 /// The guest library list on this iPhone (see LocalFiles), saved after every change.
 @MainActor final class LocalLibrary {
     static let shared = LocalLibrary()
+    /// Albums imported from the iPhone's music library while signed in: kept on this iPhone only, never sent to the
+    /// account (owner, Dec 12: "never ever sync imported albums").
+    static let device = LocalLibrary(file: "device-albums.json")
 
-    private let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("local-library.json")
+    private let url: URL
+    private init(file: String = "local-library.json") {
+        url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(file)
+    }
     private var store = RawLibrary()
     private var loaded = false
 
@@ -357,6 +363,15 @@ struct RawLibrary {
         store = RawLibrary(); loaded = true
         try? FileManager.default.removeItem(at: url)
         if files { LocalFiles.removeAll() }
+    }
+
+    /// Takes in albums as they are (JSON objects), replacing any with the same id.
+    func adopt(cols: [[String: Any]], tracks: [[String: Any]]) {
+        read()
+        let ci = Set(cols.compactMap { $0["id"] as? String }), ti = Set(tracks.compactMap { $0["id"] as? String })
+        store.cols = store.cols.filter { !ci.contains($0["id"] as? String ?? "") } + cols
+        store.tracks = store.tracks.filter { !ti.contains($0["id"] as? String ?? "") } + tracks
+        save()
     }
 
     private func read() {
