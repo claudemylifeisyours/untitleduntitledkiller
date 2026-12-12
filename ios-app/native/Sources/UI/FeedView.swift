@@ -213,9 +213,10 @@ struct FeedAvatar: View {
 /// A song post's progress while it plays: the only part of the card that follows the player's clock.
 private struct PostSongScrubber: View {
     @ObservedObject private var player = Player.shared
+    @ObservedObject private var c = Player.shared.clock
     var body: some View {
         let d: Double = player.duration
-        let progress: Double = d > 0 ? player.time / d : 0
+        let progress: Double = d > 0 ? c.time / d : 0
         Scrubber(progress: progress, height: 3, knob: 10) { player.seek($0 * player.duration) }
     }
 }

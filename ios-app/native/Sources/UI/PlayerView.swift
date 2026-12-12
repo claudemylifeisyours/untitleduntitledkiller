@@ -126,7 +126,7 @@ struct PlayerView: View {
                     }
                 } else {
                     DialWave(peaks: p.peaks, time: { p.playing ? p.liveTime : p.time }, duration: p.duration, seek: { p.seek($0) }, playing: p.playing, place: p.time).frame(height: 44)
-                    LCD(text: clock(p.time) + " / " + clock(p.duration), size: 14)
+                    PlayTimeLCD(duration: p.duration)
                 }
             }.padding(.top, 20)
 
@@ -649,4 +649,12 @@ struct DevicesSheet: View {
         .buttonStyle(.plain).compassSurface(RoundedRectangle(cornerRadius: 18, style: .continuous), theme: t, fill: t.panel)
         .accessibilityLabel(name + (on ? ", playing here" : ""))
     }
+}
+
+/// The full player's "0:41 / 3:02": the only part of it that follows the clock, so the 3D case and the rest are not
+/// redrawn 4 times a second.
+private struct PlayTimeLCD: View {
+    @ObservedObject private var c = Player.shared.clock
+    let duration: Double
+    var body: some View { LCD(text: clock(c.time) + " / " + clock(duration), size: 14) }
 }

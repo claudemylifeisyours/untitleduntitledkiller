@@ -438,7 +438,6 @@ struct ComputerBadge: View {
 
 struct ColCard: View {
     @ObservedObject private var prefs = CoverPrefs.shared // a cover choice shows at once
-    @ObservedObject private var up = Uploads.shared // the ring while it is brought in
     var c: Col
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var offline: Offline

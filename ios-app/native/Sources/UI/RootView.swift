@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -8,9 +9,10 @@ import UniformTypeIdentifiers
 struct RootView: View {
     // Player is not observed here: its time ticks four times a second and would rebuild the Library each time. Only
     // whether a song is loaded matters for the layout (hasSong); MiniPlayer and PlayerView observe Player themselves.
-    @EnvironmentObject private var library: Library
+    // Library, Hub and Uploads are not observed here either: each publishes often (a sync, presence, an import's progress
+    // several times a second) and every publish rebuilt the whole app under it (owner, Dec 12: "wayyyyyy too glitchy").
+    private var library: Library { Library.shared }
     @ObservedObject private var migration = LocalMigration.shared
-    @ObservedObject private var hub = Hub.shared // Compass Connect: where a song plays while another device plays
     @Environment(\.theme) private var t
     @State private var messages = false
     @State private var launcher = false
@@ -28,7 +30,9 @@ struct RootView: View {
     @State private var blades = false
     @ObservedObject private var openPage = OpenPage.shared
     /// Uploads behind the Library: "Move the song to" rises when they are in (owner, Dec 8)
-    @ObservedObject private var uploads = Uploads.shared
+    private var uploads: Uploads { Uploads.shared }
+    /// The songs waiting for "Move the song to": the only part of Uploads this view needs.
+    @State private var moving: [String] = []
     /// Add track on a project page: the Files picker.
     @State private var addingFiles = false
     @State private var side = false
@@ -131,6 +135,7 @@ struct RootView: View {
             if case .success(let urls) = r, let c = openPage.project { openPage.add(urls, to: c) }
         }
         .onChange(of: openPage.ref) { _, _ in blades = false }
+        .onReceive(Uploads.shared.$moving.removeDuplicates()) { m in withAnimation(.spring(duration: 0.3)) { moving = m } }
         .fullScreenCover(isPresented: $messages) { MessagesIsland(close: { messages = false }).presentationBackground(.clear) } // clear: the Library shows around the island and behind it while it is pulled away
         .fullScreenCover(isPresented: $social) { SocialView(close: { social = false }, openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }) }
         .fullScreenCover(isPresented: $creator) { CreatorView(close: { creator = false }, openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }) }
@@ -141,12 +146,12 @@ struct RootView: View {
         // songs uploaded behind the Library: where they go. The Library stays dimmed under it; a double tap there (or a
         // swipe down) leaves them in Undesignated (owner, Dec 8).
         .overlay {
-            if !uploads.moving.isEmpty {
+            if !moving.isEmpty {
                 Backdrop().contentShape(Rectangle()).onTapGesture(count: 2) { uploads.leave(lib: library) }.transition(.opacity)
             }
         }
-        .sheet(isPresented: Binding(get: { !uploads.moving.isEmpty }, set: { if !$0 { uploads.leave(lib: library) } })) {
-            ProjectPicker(title: uploads.moving.count == 1 ? "Move the song to" : "Move the songs to", exclude: nil,
+        .sheet(isPresented: Binding(get: { !moving.isEmpty }, set: { if !$0 { uploads.leave(lib: library) } })) {
+            ProjectPicker(title: moving.count == 1 ? "Move the song to" : "Move the songs to", exclude: nil,
                           onNew: { uploads.moveToNew(lib: library) }) { c in uploads.move(to: c.id, name: c.name, lib: library) }
                 .compassSheet()
                 .presentationBackgroundInteraction(.enabled(upThrough: .island))
