@@ -2,6 +2,13 @@
 
 Every Compass release, newest first. The app shows the same list under Settings › Changelog.
 
+## 0.3.0 · 2026-12-09
+
+- The Advanced Project Manager has a new look. In the Launcher, switch between Launcher and APM; open a project to drill into its songs, and use Open In Advanced Project Manager to jump straight to it.
+- APM: a project's songs show as a tracklist you can read as a Grid or a List, with disc and section headers and numbered rows, laid out in two columns for multi-disc projects.
+- APM now captures FL Studio projects you open directly in FL Studio, not only ones you launch from Compass. Your saves are picked up either way.
+- Fixed: reordering your own local album from the web or phone app no longer snaps back.
+
 ## 0.2.0 · 2026-12-08
 
 - Calls: voice and video calls in one-to-one chats. Call from a chat's header; an incoming call pops up in the corner with Accept and Decline and its own ringtone (Settings › Notifications › Call ringtone turns it off).
