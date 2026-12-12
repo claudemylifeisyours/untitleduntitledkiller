@@ -12,13 +12,10 @@ struct CreatorView: View {
     @Environment(\.theme) private var t
     @ObservedObject private var lib = Library.shared
     @ObservedObject private var store = CreatorStore.shared
-    /// New CD / New vinyl: which project (true: vinyl).
-    @State private var choosing: Choice?
     @State private var editing: Edit?
-    /// A project with both a CD and a vinyl: which to open.
-    @State private var both: Col?
+    /// The editor's CD / VINYL switch, as last left (owner, Dec 12: the switch persists)
+    @AppStorage("creator.vinyl") private var lastVinyl = false
 
-    struct Choice: Identifiable { var vinyl: Bool; var id: String { vinyl ? "v" : "c" } }
     struct Edit: Identifiable { var col: Col; var vinyl: Bool; var id: String { col.id + (vinyl ? "|v" : "|c") } }
 
     private var projects: [Col] {
@@ -41,10 +38,6 @@ struct CreatorView: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 10) {
-                        newKey("New CD", "opticaldisc") { choosing = Choice(vinyl: false) }
-                        newKey("New vinyl", "record.circle") { choosing = Choice(vinyl: true) }
-                    }
                     Text("YOUR PROJECTS").font(.compass(13, .heavy)).tracking(1).foregroundStyle(t.ink3)
                     if projects.isEmpty {
                         Text("No projects yet. Make one on the Library page, then give it a CD or a vinyl here.")
@@ -62,32 +55,11 @@ struct CreatorView: View {
         .foregroundStyle(t.ink)
         .background(t.ground.ignoresSafeArea())
         .task { await store.refresh() }
-        .sheet(item: $choosing) { ch in
-            CreatorPick(vinyl: ch.vinyl, projects: projects) { c in choosing = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { editing = Edit(col: c, vinyl: ch.vinyl) } }
-                .compassSheet()
-        }
-        .confirmationDialog(both?.name ?? "", isPresented: Binding(get: { both != nil }, set: { if !$0 { both = nil } }), titleVisibility: .visible, presenting: both) { c in
-            Button("CD") { editing = Edit(col: c, vinyl: false) }
-            Button("Vinyl") { editing = Edit(col: c, vinyl: true) }
-            Button("Cancel", role: .cancel) {}
-        }
         .fullScreenCover(item: $editing) { e in CreatorEditor(col: e.col, vinyl: e.vinyl, close: { editing = nil }) }
     }
 
-    private func newKey(_ title: String, _ icon: String, _ tap: @escaping () -> Void) -> some View {
-        Button(action: tap) {
-            VStack(spacing: 8) {
-                Image(systemName: icon).font(.system(size: 22, weight: .semibold))
-                Text(title).font(.compass(15, .bold))
-            }.frame(maxWidth: .infinity, minHeight: 84)
-        }.buttonStyle(.key)
-    }
-
-    /// A project with a CD and a vinyl asks which; one with only a vinyl opens it; else its CD (made now if none).
-    private func open(_ c: Col) {
-        let cd = store.hasCD(c.id), v = store.hasVinyl(c.id)
-        if cd && v { both = c } else { editing = Edit(col: c, vinyl: v && !cd) }
-    }
+    /// A project opens at once, on the CD or the vinyl as the switch was last left (owner, Dec 12: no question first).
+    private func open(_ c: Col) { editing = Edit(col: c, vinyl: lastVinyl) }
 }
 
 /// A project on the Creator page: its design's front, or "No design yet".
@@ -183,43 +155,12 @@ struct CreatorTile: View {
     }
 }
 
-/// New CD / New vinyl: which project it is for.
-struct CreatorPick: View {
-    var vinyl: Bool
-    var projects: [Col]
-    var pick: (Col) -> Void
-    @Environment(\.theme) private var t
-    @ObservedObject private var store = CreatorStore.shared
-    var body: some View {
-        CompassSheet {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(vinyl ? "New vinyl" : "New CD").font(.compass(24, .heavy)).padding(.horizontal, 6)
-                Text("Which project is it for?").font(.compass(15)).foregroundStyle(t.ink3).padding(.horizontal, 6)
-                VStack(spacing: 0) {
-                    ForEach(projects) { c in
-                        let has = vinyl ? store.hasVinyl(c.id) : store.hasCD(c.id)
-                        Button { pick(c) } label: {
-                            HStack {
-                                Text(c.name).font(.compass(17, .bold)).lineLimit(1)
-                                Spacer()
-                                if has { Text(vinyl ? "Has a vinyl" : "Has a CD").font(.compass(13)).foregroundStyle(t.ink3) }
-                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(t.ink3)
-                            }.padding(.horizontal, 14).frame(minHeight: 52).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                        .overlay(Rectangle().fill(t.line).frame(height: 1), alignment: .bottom)
-                    }
-                }.island(16)
-            }
-        }
-    }
-}
-
-// MARK: Editor
-
 /// One project's CD or vinyl: the 3D case or a Flat part with the printer's guides, part chips, and the Simple tools.
 struct CreatorEditor: View {
     let col: Col
-    let vinyl: Bool
+    /// CD or VINYL: the switch at the top, as on the desktop's Creator; the other one is made from the cover the first time
+    @State private var vinyl: Bool
+    @AppStorage("creator.vinyl") private var lastVinyl = false
     var close: () -> Void
     @Environment(\.theme) private var t
     @ObservedObject private var store = CreatorStore.shared
@@ -248,7 +189,8 @@ struct CreatorEditor: View {
     @State private var pinchFrom: (id: String, w: Double, size: Double)?
 
     init(col: Col, vinyl: Bool, close: @escaping () -> Void) {
-        self.col = col; self.vinyl = vinyl; self.close = close
+        self.col = col; self.close = close
+        _vinyl = State(initialValue: vinyl)
         _part = State(initialValue: vinyl ? .vFront : .front)
     }
 
@@ -287,7 +229,9 @@ struct CreatorEditor: View {
     var body: some View {
         VStack(spacing: 10) {
             header
-            Segmented(items: [(false, "3D"), (true, "Flat")], value: $flat).frame(maxWidth: 200)
+            Text(col.name + (col.artistLine.isEmpty ? "" : " · " + col.artistLine) + " · " + part.name)
+                .font(.compass(14, .bold)).foregroundStyle(t.ink2).lineLimit(1)
+            Segmented(items: [(false, "3D"), (true, "Print View")], value: $flat).frame(maxWidth: 240)
             ZStack {
                 if !loaded { ProgressView() }
                 else if flat { flatView } else { threeD }
@@ -303,6 +247,14 @@ struct CreatorEditor: View {
         .task { await load() }
         .onChange(of: part) { _, _ in selected = nil; renderFlat() }
         .onChange(of: flat) { _, _ in renderFlat() }
+        .onChange(of: vinyl) { _, v in
+            // the side left is saved if it changed; the other opens (made from the cover if it has none yet)
+            saveNow()
+            lastVinyl = v; selected = nil; tool = nil
+            part = v ? .vFront : .front
+            loaded = false; scene = nil; flatImg = nil
+            Task { await load() }
+        }
         .sheet(item: $tool) { tl in
             toolPanel(tl)
                 .compassSheet([.height(340), .large])
@@ -319,11 +271,7 @@ struct CreatorEditor: View {
             Button { saveNow(); close() } label: { Image(systemName: "xmark").font(.system(size: 16, weight: .bold)) }
                 .buttonStyle(.key(40)).accessibilityLabel("Close")
             Spacer(minLength: 4)
-            VStack(spacing: 1) {
-                Text(col.name).font(.compass(17, .bold)).lineLimit(1)
-                Text((vinyl ? "Vinyl" : "Printer (CD100)") + (col.artistLine.isEmpty ? "" : " · " + col.artistLine) + " · " + part.name)
-                    .font(.compass(13)).foregroundStyle(t.ink3).lineLimit(1)
-            }
+            Segmented(items: [(false, "CD"), (true, "VINYL")], value: $vinyl).frame(maxWidth: 200)
             Spacer(minLength: 4)
             Button("Done") { saveNow(); close() }.buttonStyle(.silver)
         }
