@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>iOS Social preview</title>
+<style>
+  :root{
+    --page:#e4e6ea; --ground:#eef0f3; --side:linear-gradient(180deg,#f5f6f8,#e8eaed);
+    --panel:rgba(255,255,255,.74); --solid:#ffffff; --line:rgba(10,14,20,.09); --ink:#0b0d10; --faint:#626b78;
+    --accent:#2f7fd8; --sel:rgba(10,14,20,.08); --btn:#0b0d10; --btnink:#ffffff; --glass:rgba(255,255,255,.6);
+    --ok:#1f9d5c; --chip:rgba(10,14,20,.06); --shadow:0 12px 30px rgba(0,0,0,.18);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --page:#030407; --ground:#06080c; --side:linear-gradient(180deg,#11151c,#0b0e13);
+      --panel:rgba(22,27,35,.78); --solid:#0f131a; --line:rgba(255,255,255,.09); --ink:#eef3fa; --faint:#93a0b2;
+      --accent:#78bcff; --sel:rgba(255,255,255,.09); --btn:#eef3fa; --btnink:#06080c; --glass:rgba(30,36,46,.6);
+      --ok:#36c17a; --chip:rgba(255,255,255,.07); --shadow:0 12px 30px rgba(0,0,0,.6);
+    }
+  }
+  :root[data-theme="dark"]{
+    --page:#030407; --ground:#06080c; --side:linear-gradient(180deg,#11151c,#0b0e13);
+    --panel:rgba(22,27,35,.78); --solid:#0f131a; --line:rgba(255,255,255,.09); --ink:#eef3fa; --faint:#93a0b2;
+    --accent:#78bcff; --sel:rgba(255,255,255,.09); --btn:#eef3fa; --btnink:#06080c; --glass:rgba(30,36,46,.6);
+    --ok:#36c17a; --chip:rgba(255,255,255,.07); --shadow:0 12px 30px rgba(0,0,0,.6);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--page);color:var(--ink);font-family:Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1640px;margin:0 auto;padding:22px 16px 48px}
+  .top{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  .top .t{flex:1;min-width:260px}
+  h1{font-size:20px;margin:0 0 6px}
+  .note{color:var(--faint);font-size:14px;margin:0;line-height:1.55;max-width:920px}
+  .note b{color:var(--ink)}
+  .theme{display:inline-flex;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:3px}
+  .theme button{border:0;background:transparent;color:var(--faint);font:700 13px Arial;padding:8px 13px;border-radius:9px;cursor:pointer}
+  .theme button.on{background:var(--btn);color:var(--btnink)}
+  .flow{display:grid;grid-template-columns:repeat(auto-fill,minmax(292px,1fr));gap:22px;align-items:start}
+  .step h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 9px;font-weight:700}
+  .step .cap{color:var(--faint);font-size:13px;margin:10px 4px 0;line-height:1.5}
+  .step .cap b{color:var(--ink)}
+  /* phone */
+  .phone{background:#000;border-radius:40px;padding:9px;box-shadow:var(--shadow);max-width:300px}
+  .scr{background:var(--ground);border-radius:32px;overflow:hidden;height:610px;display:flex;flex-direction:column;position:relative}
+  .stat{display:flex;justify-content:space-between;align-items:center;padding:12px 22px 6px;font-size:12px;font-weight:700}
+  .stat .isl{width:86px;height:24px;background:#000;border-radius:14px}
+  .hdr{display:flex;align-items:center;gap:10px;padding:8px 16px 6px}
+  .hdr h3{font-size:24px;margin:0;flex:1;letter-spacing:-.01em}
+  .round{width:36px;height:36px;border-radius:50%;background:var(--glass);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--ink)}
+  .round svg{width:17px;height:17px}
+  .seg{display:flex;margin:4px 14px 10px;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:3px;backdrop-filter:blur(14px)}
+  .seg span{flex:1;text-align:center;font-size:13.5px;font-weight:700;padding:8px 0;border-radius:11px;color:var(--faint)}
+  .seg span.on{background:var(--solid);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+  .bd{flex:1;overflow:hidden;padding:0 14px 14px}
+  .search{display:flex;align-items:center;gap:8px;background:var(--chip);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--faint);margin-bottom:12px}
+  .search svg{width:16px;height:16px;flex:none}
+  .search.typed{color:var(--ink)}
+  .search .cur{display:inline-block;width:1.5px;height:15px;background:var(--accent);margin-left:1px;vertical-align:-2px}
+  .sect{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:12px 2px 6px}
+  .sect a{color:var(--accent);text-decoration:none;letter-spacing:0;text-transform:none;font-size:13px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px}
+  .row:last-child{border-bottom:0}
+  .av{width:38px;height:38px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#fff}
+  .who{flex:1;min-width:0}
+  .who b{display:flex;align-items:center;gap:4px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .who small{display:block;color:var(--faint);font-size:12px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .badge{width:13px;height:13px;color:var(--ok);flex:none}
+  .lock{width:12px;height:12px;color:var(--faint);flex:none}
+  .dm{width:34px;height:34px;border-radius:50%;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--ink);flex:none}
+  .dm svg{width:16px;height:16px}
+  .more{color:var(--faint);font-weight:700;letter-spacing:1px;padding:0 2px}
+  .fb{border:0;border-radius:999px;padding:7px 12px;font:700 12.5px Arial;flex:none;cursor:pointer;white-space:nowrap}
+  .fb.p{background:var(--btn);color:var(--btnink)}
+  .fb.s{background:var(--chip);color:var(--ink)}
+  .fb.ok{background:transparent;color:var(--ok);border:1px solid var(--ok)}
+  .bk{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:8px 14px 6px;font-size:16px}
+  .bkb{color:var(--accent);font-size:15px;font-weight:700}
+  .ut{display:flex;margin:4px 14px 10px;border-bottom:1px solid var(--line)}
+  .ut span{flex:1;text-align:center;padding:9px 0;font-size:14px;color:var(--faint);border-bottom:2.5px solid transparent;margin-bottom:-1px}
+  .ut span b{color:var(--ink)}
+  .ut span.on{color:var(--ink);font-weight:700;border-color:var(--accent)}
+  .dim{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+  .sheet{position:absolute;left:8px;right:8px;bottom:10px;background:var(--solid);border-radius:20px;overflow:hidden;box-shadow:var(--shadow)}
+  .shh{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 14px 12px;border-bottom:1px solid var(--line);text-align:center}
+  .shh b{font-size:15px}
+  .shh small{color:var(--faint);font-size:12.5px}
+  .sho{text-align:center;padding:13px;font-size:15.5px;border-bottom:1px solid var(--line);color:var(--accent)}
+  .sho.red{color:#e5484d;font-weight:700}
+  .sho.cn{font-weight:700;color:var(--ink);border-bottom:0}
+  .pw{display:flex;gap:6px;margin:0 0 10px}
+  .pw span{font-size:12.5px;font-weight:700;padding:6px 11px;border-radius:999px;background:var(--chip);color:var(--faint)}
+  .pw span.on{background:var(--btn);color:var(--btnink)}
+  .prof{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .bn{height:70px;position:relative}
+  .bn.ed{border-radius:14px;height:78px}
+  .pr1{display:flex;align-items:flex-end;justify-content:space-between;padding:0 12px;margin-top:-26px}
+  .pav{width:60px;height:60px;font-size:22px;border:3px solid var(--solid);position:relative}
+  .pr2{padding:6px 12px 12px}
+  .pr2 b{font-size:17px;display:block}
+  .pr2 small{color:var(--faint);font-size:12.5px}
+  .pr2 p{margin:7px 0;font-size:13.5px;line-height:1.4}
+  .meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--faint)}
+  .meta .lk{color:var(--accent)}
+  .cnt{display:flex;gap:12px;font-size:12.5px;color:var(--faint);margin-top:8px}
+  .cnt b{display:inline;font-size:12.5px;color:var(--ink)}
+  .cam{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center}
+  .cam svg{width:17px;height:17px}
+  .cam.sm{width:26px;height:26px;margin:-13px}
+  .cam.sm svg{width:13px;height:13px}
+  .form{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:10px}
+  .fr{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
+  .fr:last-child{border-bottom:0}
+  .fr>span{color:var(--faint);width:92px;flex:none}
+  .fr>b{flex:1;font-weight:400;display:flex;flex-direction:column;align-items:flex-end;text-align:right;min-width:0}
+  .fr.tall>b{align-items:stretch;text-align:left}
+  .fr .ph0{color:var(--faint)}
+  .okc{font-style:normal;color:var(--ok);font-size:11px}
+  .ctr{font-style:normal;color:var(--faint);font-size:10.5px;text-align:right;margin-top:2px}
+  .tg{width:40px;height:24px;border-radius:999px;background:var(--line);position:relative;display:inline-block}
+  .tg::after{content:"";position:absolute;left:2px;top:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .tg.on{background:#34c759}
+  .tg.on::after{left:18px}
+  .hero{height:170px;border-radius:16px;position:relative;overflow:hidden}
+  .hero .hx{position:absolute;left:14px;bottom:14px;color:#fff}
+  .hero small{font-size:9.5px;letter-spacing:.2em;opacity:.85}
+  .hero b{display:block;font-size:26px;letter-spacing:.04em}
+  .hero span{font-size:12px;opacity:.9}
+  .hp{position:absolute;right:12px;bottom:14px;background:#fff;color:#111}
+  .pics{display:flex;gap:10px;margin:0 2px}
+  .pics>div{flex:1;text-align:center;font-size:11px;color:var(--faint);font-weight:700}
+  .pp{display:block;width:44px;height:44px;margin:0 auto 5px;border-radius:9px}
+  .swc{width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 1px var(--line)}
+  .swc.on{box-shadow:0 0 0 2px var(--ground),0 0 0 4px var(--accent)}
+  .g8{background:linear-gradient(135deg,#0ca678,#f59f00)}
+  .qrow{display:flex;gap:8px;margin:-4px 0 4px}
+  .qc{flex:1;height:36px;border-radius:11px;background:var(--chip);display:flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);position:relative}
+  .qc svg{width:17px;height:17px}
+  .qc b{font-size:13.5px}
+  .qc:first-child{flex:none;width:64px}
+  .qc.t{gap:3px;font-size:13.5px;color:var(--faint);min-width:0;white-space:nowrap}
+  .qc.t b{color:var(--ink)}
+  .qc .sepdot{font-style:normal;color:var(--faint);margin:0 3px}
+
+  .qc .rd{font-style:normal;background:#e5484d;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 6px}
+  .navrow{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--line);font-size:14px;font-weight:700}
+  .navrow:last-child{border-bottom:0}
+  .navrow .n{margin-left:auto;color:var(--faint);font-weight:700;font-size:13px}
+  .navrow .dot{background:#e5484d;color:#fff;font-size:11px;border-radius:999px;padding:2px 7px;margin-left:auto}
+  .navrow .ch{color:var(--faint)}
+  .navrow .ico{width:30px;height:30px;border-radius:9px;background:var(--chip);display:flex;align-items:center;justify-content:center}
+  .navrow .ico svg{width:16px;height:16px}
+  /* sidebar */
+  .side{flex:1;background:var(--side);padding:30px 14px 18px;display:flex;flex-direction:column}
+  .side .brand{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:700;margin:14px 8px 22px}
+  .side .brand svg{width:26px;height:26px}
+  .si{display:flex;align-items:center;gap:15px;padding:11px 12px;border-radius:14px;font-size:17px;font-weight:700;margin-bottom:3px;position:relative}
+  .si svg{width:21px;height:21px;flex:none}
+  .si small{display:block;font-size:12.5px;color:var(--faint);font-weight:400;margin-top:2px}
+  .si.on{background:var(--sel)}
+  .si.new{outline:2px solid var(--accent);outline-offset:-2px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+  .si .tag{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:2px 7px}
+  .side .sp{flex:1}
+  /* feed */
+  .post{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:11px 12px;margin-bottom:10px}
+  .ph{display:flex;align-items:center;gap:9px}
+  .ph .av{width:34px;height:34px;font-size:13px}
+  .ph .who b{font-size:13.5px}
+  .post p{margin:8px 0 0;font-size:14px;line-height:1.42}
+  .song{display:flex;align-items:center;gap:10px;margin-top:9px;background:var(--chip);border-radius:12px;padding:8px}
+  .song .cv{width:44px;height:44px;border-radius:8px;flex:none}
+  .song .tt{flex:1;min-width:0}
+  .song .tt b{display:block;font-size:13px}
+  .song .tt small{color:var(--faint);font-size:11.5px}
+  .song .bar{height:3px;background:var(--line);border-radius:2px;margin-top:6px;overflow:hidden}
+  .song .bar i{display:block;height:100%;width:34%;background:var(--accent)}
+  .pl{width:32px;height:32px;border-radius:50%;background:var(--btn);color:var(--btnink);display:flex;align-items:center;justify-content:center;flex:none}
+  .pl svg{width:13px;height:13px}
+  .rel{display:flex;gap:10px;margin-top:9px;background:var(--chip);border-radius:12px;padding:8px;align-items:center}
+  .rel .cv{width:62px;height:62px;border-radius:9px;flex:none}
+  .rel b{font-size:13.5px;display:block}
+  .rel small{color:var(--faint);font-size:12px}
+  .acts{display:flex;justify-content:space-between;margin-top:9px;color:var(--faint);font-size:12px}
+  .acts span{display:flex;align-items:center;gap:4px}
+  .acts svg{width:14px;height:14px}
+  .acts .liked{color:#e5484d}
+  .feedsub{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--faint);margin:0 2px 9px}
+  .feedsub b{color:var(--ink)}
+  .fab{position:absolute;right:18px;bottom:22px;width:52px;height:52px;border-radius:50%;background:var(--btn);color:var(--btnink);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+  .fab svg{width:20px;height:20px}
+  /* sessions */
+  .ghost{filter:blur(2.5px);opacity:.45;pointer-events:none}
+  .sess{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:11px;margin-bottom:9px;display:flex;gap:10px;align-items:center}
+  .sess .cv{width:48px;height:48px;border-radius:10px;flex:none}
+  .sess b{font-size:13.5px;display:block}
+  .sess small{color:var(--faint);font-size:12px}
+  .soon{position:absolute;left:14px;right:14px;top:150px;background:var(--solid);border:1px solid var(--line);border-radius:22px;padding:22px 18px;text-align:center;box-shadow:var(--shadow)}
+  .soon .big{width:58px;height:58px;border-radius:18px;background:var(--chip);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;color:var(--accent)}
+  .soon .big svg{width:28px;height:28px}
+  .soon h4{margin:0 0 6px;font-size:19px}
+  .soon p{margin:0;color:var(--faint);font-size:13.5px;line-height:1.5}
+  .soon .pill{display:inline-block;margin-top:13px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:5px 12px}
+  .qs{margin-top:24px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  .qs h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:0 0 10px}
+  .qs ul{margin:0;padding-left:18px;font-size:14px;line-height:1.7}
+  .qs b{color:var(--accent)}
+  /* covers */
+  .g1{background:linear-gradient(135deg,#3b5bdb,#0b1a3a)} .g2{background:linear-gradient(135deg,#f08c00,#5c1a00)}
+  .g3{background:linear-gradient(135deg,#12b886,#063b2c)} .g4{background:linear-gradient(135deg,#ae3ec9,#2b0a3d)}
+  .g5{background:linear-gradient(135deg,#495057,#101317)} .g6{background:linear-gradient(135deg,#e03131,#3d0808)}
+  .g7{background:linear-gradient(135deg,#1c7ed6,#74c0fc)} .me{display:inline-flex;align-items:center;gap:6px} .me .av{width:22px;height:22px;font-size:10px} .me i{font-style:normal;color:var(--faint)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="t">
+      <h1>iOS Social &mdash; Friends / Feed / Profile (preview)</h1>
+      <p class="note">Mockups only, not the app. A new <b>Social</b> page in the sidebar with three tabs. <b>Friends</b>: search people, friend them, manage your lists, message a friend in one tap. <b>Feed</b>: following only, newest first, no algorithm. <b>Profile</b>: see and edit your Social profile and your Artist profile. Everything here runs on server routes that already exist; nothing new on the server.</p>
+    </div>
+    <div class="theme" role="group" aria-label="Theme"><button data-t="light">Light</button><button data-t="auto" class="on">Auto</button><button data-t="dark">Dark</button></div>
+  </div>
+
+  <div class="flow">
+
+    <!-- 1 sidebar -->
+    <div class="step">
+      <h2>1 &middot; Sidebar</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="side">
+          <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.6"/><path d="M8 8.5l2 2"/></svg>Music Player</div>
+          <div class="si on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4v16M9 4v16M13.5 4.5l5 15"/></svg>Library</div>
+          <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></svg>CD Player</div>
+          <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><div>Launcher<small>Your projects on your computer</small></div></div>
+          <div class="si new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14c2.4.1 4 1.6 4.5 4"/></svg>Social<span class="tag">NEW</span></div>
+          <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Messages</div>
+          <div class="si new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M21 12h-3"/></svg>Creator<span class="tag">NEW</span></div>
+          <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 9h10a4 4 0 014 4v1a3 3 0 01-5.2 2l-1.3-1.5h-5l-1.3 1.5A3 3 0 013 14v-1a4 4 0 014-4z"/><path d="M8 11.5v3M6.5 13h3M16 12.5h.01M17.5 14h.01"/></svg><div>Compass Station<small>Games</small></div></div>
+          <div class="sp"></div>
+          <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Settings</div>
+        </div>
+      </div></div>
+      <p class="cap"><b>Social</b> goes under Launcher, the same order as the desktop sidebar. <b>Creator</b> (separate preview) sits under Messages.</p>
+    </div>
+
+    <!-- 2 friends -->
+    <div class="step">
+      <h2>2 &middot; Friends</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="hdr"><h3>Social</h3><span class="round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span></div>
+        <div class="seg"><span class="on">Friends</span><span>Feed</span><span>Profile</span></div>
+        <div class="bd">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search people or @handle</div>
+          <div class="qrow">
+            <span class="qc" title="Friend requests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.7-3.6 3.3-5.5 6.5-5.5"/><path d="M17 14v6M14 17h6"/></svg><i class="rd">2</i></span>
+            <span class="qc t"><b>51</b>Followers<i class="sepdot">&middot;</i><b>48</b>Following</span>
+          </div>
+          <div class="sect"><span>Friends &middot; 12</span><a>Sort: Recent</a></div>
+          <div class="card">
+            <div class="row"><span class="av g1">S</span><div class="who"><b>Sable <svg class="badge" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.2 3.2-.4.9 3.1 2.9 1.5-1 3.1 1 3.1-2.9 1.5-.9 3.1-3.2-.4L12 22l-2.4-2.2-3.2.4-.9-3.1-2.9-1.5 1-3.1-1-3.1 2.9-1.5.9-3.1 3.2.4z"/></svg></b><small>@sable &middot; online</small></div><span class="dm" title="Message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 01-11.7 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg></span><span class="more">&middot;&middot;&middot;</span></div>
+            <div class="row"><span class="av g3">A</span><div class="who"><b>Ari Vale</b><small>@arivale</small></div><span class="dm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 01-11.7 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg></span><span class="more">&middot;&middot;&middot;</span></div>
+            <div class="row"><span class="av g2">N</span><div class="who"><b>NOVA</b><small>@nova</small></div><span class="dm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 01-11.7 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg></span><span class="more">&middot;&middot;&middot;</span></div>
+            <div class="row"><span class="av g4">J</span><div class="who"><b>Juno Reyes</b><small>@juno</small></div><span class="dm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 01-11.7 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg></span><span class="more">&middot;&middot;&middot;</span></div>
+          </div>
+        </div>
+      </div></div>
+      <p class="cap">The <b>chat bubble</b> opens Messages with that friend. <b>&middot;&middot;&middot;</b> = View profile, Unfriend, Mute, Block. One line under search: the <b>Friend requests</b> icon, and one <b>51 Followers &middot; 48 Following</b> button that opens both lists (tabs at the top). Requests are people asking to follow a private profile.</p>
+    </div>
+
+    <!-- 3 followers -->
+    <div class="step">
+      <h2>3 &middot; Tap Followers &middot; Following</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="bk"><span class="bkb">&lsaquo; Friends</span><b class="me"><span class="av g8">Y</span>@you<i>&rsaquo;</i></b><span></span></div>
+        <div class="ut"><span class="on"><b>51</b> Followers</span><span><b>48</b> Following</span></div>
+        <div class="bd">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search followers</div>
+          <div class="card">
+            <div class="row"><span class="av g5">S</span><div class="who"><b>Sam Ortiz</b><small>@samo &middot; follows you</small></div><button class="fb p">Follow back</button></div>
+            <div class="row"><span class="av g1">S</span><div class="who"><b>Sable <svg class="badge" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.2 3.2-.4.9 3.1 2.9 1.5-1 3.1 1 3.1-2.9 1.5-.9 3.1-3.2-.4L12 22l-2.4-2.2-3.2.4-.9-3.1-2.9-1.5 1-3.1-1-3.1 2.9-1.5.9-3.1 3.2.4z"/></svg></b><small>@sable</small></div><button class="fb ok">Friends</button></div>
+            <div class="row"><span class="av g3">A</span><div class="who"><b>Ari Vale</b><small>@arivale</small></div><button class="fb ok">Friends</button></div>
+            <div class="row"><span class="av g7">K</span><div class="who"><b>Kai Moreno</b><small>@kaim &middot; follows you</small></div><button class="fb p">Follow back</button></div>
+            <div class="row"><span class="av g2">N</span><div class="who"><b>NOVA</b><small>@nova</small></div><button class="fb ok">Friends</button></div>
+            <div class="row"><span class="av g6">L</span><div class="who"><b>Lena Park</b><small>@lenap &middot; follows you</small></div><button class="fb p">Follow back</button></div>
+          </div>
+        </div>
+      </div></div>
+      <p class="cap">Opens the list on its own screen (back to Friends). Everyone who follows you, newest first. <b>Follow back</b> makes you friends right away; people you already follow back show <b>Friends</b>. Tap a person for their profile. Tap <b>@you</b> at the top to close the list and go to your Profile. Swipe between Followers and Following.</p>
+    </div>
+
+    <!-- 4 following -->
+    <div class="step">
+      <h2>4 &middot; Following tab</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="bk"><span class="bkb">&lsaquo; Friends</span><b class="me"><span class="av g8">Y</span>@you<i>&rsaquo;</i></b><span></span></div>
+        <div class="ut"><span><b>51</b> Followers</span><span class="on"><b>48</b> Following</span></div>
+        <div class="bd">
+          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search following</div>
+          <div class="card">
+            <div class="row"><span class="av g1">S</span><div class="who"><b>Sable <svg class="badge" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.2 3.2-.4.9 3.1 2.9 1.5-1 3.1 1 3.1-2.9 1.5-.9 3.1-3.2-.4L12 22l-2.4-2.2-3.2.4-.9-3.1-2.9-1.5 1-3.1-1-3.1 2.9-1.5.9-3.1 3.2.4z"/></svg></b><small>@sable</small></div><button class="fb ok">Friends</button></div>
+            <div class="row"><span class="av g6">S</span><div class="who"><b>Sasha K <svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></b><small>@sashak &middot; private</small></div><button class="fb s">Requested</button></div>
+            <div class="row"><span class="av g4">J</span><div class="who"><b>Juno Reyes</b><small>@juno</small></div><button class="fb ok">Friends</button></div>
+            <div class="row"><span class="av g7">M</span><div class="who"><b>Milo Grant</b><small>@milo &middot; artist</small></div><button class="fb s">Following</button></div>
+          </div>
+        </div>
+        <div class="dim"></div>
+        <div class="sheet">
+          <div class="shh"><span class="av g4" style="width:44px;height:44px">J</span><b>Juno Reyes</b><small>You&rsquo;re friends. Unfollowing ends the friendship.</small></div>
+          <div class="sho red">Unfollow @juno</div>
+          <div class="sho">Mute</div>
+          <div class="sho">View profile</div>
+          <div class="sho cn">Cancel</div>
+        </div>
+      </div></div>
+      <p class="cap">Everyone you follow. Tapping <b>Friends</b> or <b>Following</b> asks first (sheet shown): <b>Unfollow</b>, Mute or View profile. Unfollowing a friend ends the friendship. <b>Requested</b> = waiting on a private account; tap to cancel.</p>
+    </div>
+
+    <!-- 5 friend requests -->
+    <div class="step">
+      <h2>5 &middot; Tap the requests icon</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="bk"><span class="bkb">&lsaquo; Friends</span><b>Friend requests</b><span></span></div>
+        <div class="bd" style="padding-top:8px">
+          <div class="card">
+            <div class="row"><span class="av g2">T</span><div class="who"><b>Tre Banks</b><small>@trebanks &middot; 3 mutual friends</small></div><button class="fb p">Accept</button><button class="fb s" style="padding:7px 9px">&times;</button></div>
+            <div class="row"><span class="av g3">M</span><div class="who"><b>Mira Lin</b><small>@miralin &middot; 1 mutual</small></div><button class="fb p">Accept</button><button class="fb s" style="padding:7px 9px">&times;</button></div>
+          </div>
+          <p style="color:var(--faint);font-size:12.5px;line-height:1.5;margin:10px 4px 0">Only shows when your profile is private. Accept lets them follow you; follow them back and you&rsquo;re friends.</p>
+        </div>
+      </div></div>
+      <p class="cap"><b>Accept</b> or <b>&times;</b> (decline). The red count on the icon goes away when there are none.</p>
+    </div>
+
+    <!-- 6 friends search -->
+    <div class="step">
+      <h2>6 &middot; Friends &middot; search</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="hdr"><h3>Social</h3><span class="round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span></div>
+        <div class="seg"><span class="on">Friends</span><span>Feed</span><span>Profile</span></div>
+        <div class="bd">
+          <div class="search typed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>sa<span class="cur"></span></span><span style="margin-left:auto;color:var(--faint)">Cancel</span></div>
+          <div class="sect"><span>People</span></div>
+          <div class="card">
+            <div class="row"><span class="av g1">S</span><div class="who"><b>Sable <svg class="badge" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.2 3.2-.4.9 3.1 2.9 1.5-1 3.1 1 3.1-2.9 1.5-.9 3.1-3.2-.4L12 22l-2.4-2.2-3.2.4-.9-3.1-2.9-1.5 1-3.1-1-3.1 2.9-1.5.9-3.1 3.2.4z"/></svg></b><small>@sable &middot; 2.1k followers</small></div><button class="fb ok">Friends</button></div>
+            <div class="row"><span class="av g5">S</span><div class="who"><b>Sam Ortiz</b><small>@samo &middot; follows you</small></div><button class="fb p">Follow back</button></div>
+            <div class="row"><span class="av g6">S</span><div class="who"><b>Sasha K <svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></b><small>@sashak &middot; private</small></div><button class="fb s">Requested</button></div>
+            <div class="row"><span class="av g7">S</span><div class="who"><b>Saint Lux</b><small>@saintlux &middot; 340 followers</small></div><button class="fb p">Add friend</button></div>
+            <div class="row"><span class="av g3">S</span><div class="who"><b>Sade Mori</b><small>@sademori</small></div><button class="fb p">Add friend</button></div>
+          </div>
+          <p style="color:var(--faint);font-size:12px;line-height:1.5;margin:10px 4px 0">Ranked like the computer: exact @handle first, then friends, people you follow, everyone else.</p>
+        </div>
+      </div></div>
+      <p class="cap">A friend is a <b>mutual follow</b> (same rule as the server). <b>Add friend</b> follows them and they become a friend when they follow back. <b>Follow back</b> makes you friends at once. A private account shows <b>Requested</b> until they approve.</p>
+    </div>
+
+    <!-- 4 feed -->
+    <div class="step">
+      <h2>7 &middot; Feed</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="hdr"><h3>Social</h3><span class="round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span></div>
+        <div class="seg"><span>Friends</span><span class="on">Feed</span><span>Profile</span></div>
+        <div class="bd">
+          <div class="feedsub"><span><b>Following</b> &middot; newest first</span><span>No algorithm</span></div>
+          <div class="post">
+            <div class="ph"><span class="av g1">S</span><div class="who"><b>Sable <svg class="badge" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.2 3.2-.4.9 3.1 2.9 1.5-1 3.1 1 3.1-2.9 1.5-.9 3.1-3.2-.4L12 22l-2.4-2.2-3.2.4-.9-3.1-2.9-1.5 1-3.1-1-3.1 2.9-1.5.9-3.1 3.2.4z"/></svg></b><small>@sable &middot; 2h</small></div><span class="more">&middot;&middot;&middot;</span></div>
+            <p>finally got the mix right on this one. headphones on</p>
+            <div class="song"><span class="cv g1"></span><div class="tt"><b>night drive</b><small>Sable &middot; 3:12 &middot; 1.4k plays</small><div class="bar"><i></i></div></div><span class="pl"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></span></div>
+            <div class="acts"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 01-11.7 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg>18</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3"/></svg>6</span><span class="liked"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.3-9.2C1.4 8.4 3.6 5 7 5c2 0 3.3 1 5 3 1.7-2 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8C19.5 16.4 12 21 12 21z"/></svg>142</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4z"/></svg></span></div>
+          </div>
+          <div class="post">
+            <div class="ph"><span class="av g3">A</span><div class="who"><b>Ari Vale</b><small>@arivale &middot; 5h</small></div><span class="more">&middot;&middot;&middot;</span></div>
+            <div class="rel"><span class="cv g7"></span><div><small>New release</small><b>Blue Hour</b><small>Ari Vale &middot; EP &middot; 6 songs</small></div></div>
+            <div class="acts"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 01-11.7 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg>9</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3"/></svg>21</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-9.3-9.2C1.4 8.4 3.6 5 7 5c2 0 3.3 1 5 3 1.7-2 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8C19.5 16.4 12 21 12 21z"/></svg>88</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4z"/></svg></span></div>
+          </div>
+          <div class="post">
+            <div class="ph"><span class="av g2">N</span><div class="who"><b>NOVA</b><small>@nova &middot; 1d</small></div><span class="more">&middot;&middot;&middot;</span></div>
+            <p>who&rsquo;s in the studio tonight</p>
+          </div>
+        </div>
+        <span class="fab" title="New post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></span>
+      </div></div>
+      <p class="cap">Only you and the people you follow, newest first: the same posts as the existing personal feed (text, songs, releases). Like, reply, repost, save work as now. No For you, no ranking.</p>
+    </div>
+
+    <!-- 8 profile (social) -->
+    <div class="step">
+      <h2>8 &middot; Profile &middot; Social</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="hdr"><h3>Social</h3><span class="round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span></div>
+        <div class="seg"><span>Friends</span><span>Feed</span><span class="on">Profile</span></div>
+        <div class="bd">
+          <div class="pw"><span class="on">Social profile</span><span>Artist profile</span></div>
+          <div class="prof">
+            <div class="bn g1"></div>
+            <div class="pr1"><span class="av g8 pav">Y</span><button class="fb s">Edit profile</button></div>
+            <div class="pr2"><b>Yusuf</b><small>@you</small><p>making music at 3am. brooklyn &rarr; everywhere</p>
+              <div class="meta"><span>Brooklyn, NY</span><span class="lk">you.studio</span><span>Joined Nov 2026</span></div>
+              <div class="cnt"><span><b>51</b> Followers</span><span><b>48</b> Following</span><span><b>12</b> Friends</span></div></div>
+          </div>
+          <div class="sect"><span>Your posts</span></div>
+          <div class="post" style="margin:0">
+            <div class="ph"><span class="av g8">Y</span><div class="who"><b>Yusuf</b><small>@you &middot; 1d</small></div></div>
+            <p>new one soon. this album has been 2 years in the making</p>
+          </div>
+        </div>
+      </div></div>
+      <p class="cap">Your page (the <b>@you</b> link on the lists brings you here). Switch between your <b>Social profile</b> and <b>Artist profile</b> at the top. Your posts below.</p>
+    </div>
+
+    <!-- 9 edit social -->
+    <div class="step">
+      <h2>9 &middot; Edit social profile</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="bk"><span class="bkb">Cancel</span><b>Edit profile</b><span class="bkb" style="text-align:right">Save</span></div>
+        <div class="bd" style="padding-top:4px">
+          <div class="bn g1 ed"><span class="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></div>
+          <div class="pr1" style="margin-top:-24px"><span class="av g8 pav ed">Y<span class="cam sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></span></div>
+          <div class="form">
+            <div class="fr"><span>Name</span><b>Yusuf</b></div>
+            <div class="fr"><span>Username</span><b>@you <i class="okc">&#10003; yours</i></b></div>
+            <div class="fr tall"><span>Bio</span><b>making music at 3am. brooklyn &rarr; everywhere<i class="ctr">47/160</i></b></div>
+            <div class="fr"><span>Location</span><b>Brooklyn, NY</b></div>
+            <div class="fr"><span>Website</span><b>you.studio</b></div>
+            <div class="fr"><span>Instagram</span><b class="ph0">@handle</b></div>
+            <div class="fr"><span>TikTok</span><b class="ph0">@handle</b></div>
+            <div class="fr"><span>Birthday</span><b>Only me &rsaquo;</b></div>
+            <div class="fr"><span>Private account</span><b><span class="tg"></span></b></div>
+          </div>
+        </div>
+      </div></div>
+      <p class="cap">Banner and picture (tap the camera), name, @username (checks it's free), bio up to 160, location, website, Instagram, TikTok, birthday and who sees it, and <b>Private account</b> (new followers need your OK). These are the fields the server already keeps.</p>
+    </div>
+
+    <!-- 10 artist profile -->
+    <div class="step">
+      <h2>10 &middot; Profile &middot; Artist</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="hdr"><h3>Social</h3><span class="round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span></div>
+        <div class="seg"><span>Friends</span><span>Feed</span><span class="on">Profile</span></div>
+        <div class="bd">
+          <div class="pw"><span>Social profile</span><span class="on">Artist profile</span></div>
+          <div class="hero g4"><div class="hx"><small>ARTIST</small><b>YUSUF</b><span>new album soon</span></div><button class="fb p hp">&#9654; Play</button></div>
+          <div style="display:flex;gap:8px;margin:10px 0"><button class="fb s" style="flex:1;padding:9px">Edit artist page</button><button class="fb s" style="padding:9px 12px">View as fan</button></div>
+          <div class="sect"><span>Latest release</span></div>
+          <div class="rel" style="margin:0 0 8px;background:var(--panel);border:1px solid var(--line)"><span class="cv g1"></span><div><b>the dark knight</b><small>Album &middot; 10 songs</small></div></div>
+          <div class="sect"><span>Top songs</span></div>
+          <div class="card"><div class="row" style="padding:8px 12px"><span style="color:var(--faint);width:12px">1</span><div class="who"><b>harvey</b></div><small style="color:var(--faint)">3:41</small></div><div class="row" style="padding:8px 12px"><span style="color:var(--faint);width:12px">2</span><div class="who"><b>why so serious</b></div><small style="color:var(--faint)">2:58</small></div></div>
+        </div>
+      </div></div>
+      <p class="cap">Your artist page as fans see it: hero picture, artist name, tagline, Play, latest release, top songs. If the Artist profile is off, this shows one <b>Turn on Artist profile</b> button instead.</p>
+    </div>
+
+    <!-- 11 edit artist -->
+    <div class="step">
+      <h2>11 &middot; Edit artist page</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="bk"><span class="bkb">Cancel</span><b>Artist page</b><span class="bkb" style="text-align:right">Save</span></div>
+        <div class="bd" style="padding-top:4px">
+          <div class="form">
+            <div class="fr"><span>Artist profile</span><b><span class="tg on"></span></b></div>
+            <div class="fr tall"><span>Artist name</span><b>YUSUF<i class="ctr" style="text-align:left">Can change once a year. Next change: Dec 2027</i></b></div>
+            <div class="fr"><span>Tagline</span><b>new album soon</b></div>
+          </div>
+          <div class="sect"><span>Pictures</span></div>
+          <div class="pics"><div><span class="pp g8" style="border-radius:50%"></span>Round</div><div><span class="pp g4" style="height:58px;width:36px"></span>Hero (phone)</div><div><span class="pp" style="background:linear-gradient(135deg,#0d1220,#5a7cff)"></span>CD Player bg</div></div>
+          <div class="sect"><span>Accent</span></div>
+          <div style="display:flex;gap:9px;margin:0 2px 4px"><span class="swc" style="background:#78bcff"></span><span class="swc on" style="background:#ae3ec9"></span><span class="swc" style="background:#e03131"></span><span class="swc" style="background:#12b886"></span><span class="swc" style="background:#f08c00"></span><span class="swc" style="background:#eef3fa"></span></div>
+          <div class="sect"><span>On your page</span></div>
+          <div class="form">
+            <div class="fr"><span>Latest release</span><b><span class="tg on"></span></b></div>
+            <div class="fr"><span>Top songs</span><b><span class="tg on"></span></b></div>
+            <div class="fr"><span>Albums, singles &amp; EPs</span><b><span class="tg on"></span></b></div>
+            <div class="fr"><span>CDs</span><b><span class="tg on"></span></b></div>
+            <div class="fr"><span>About</span><b><span class="tg"></span></b></div>
+            <div class="fr"><span>Bio &amp; links</span><b>Own, not social &rsaquo;</b></div>
+          </div>
+        </div>
+      </div></div>
+      <p class="cap">On or off, artist name (once a year, the first change is free), tagline, the round picture, the phone hero, the CD Player background, accent colour, which sections show, and the artist page's <b>own</b> bio and links (kept separate from your social profile).</p>
+    </div>
+
+  </div>
+
+  <div class="qs">
+    <h2>For you to decide</h2>
+    <ul>
+      <li><b>Post button</b> in Feed (bottom right): keep it, using the composer iOS already has, or leave posting out of iOS Social for now?</li>
+      <li><b>&ldquo;Add friend&rdquo;</b> vs <b>&ldquo;Follow&rdquo;</b>: since a friend is a mutual follow, the button can say either. I went with Add friend / Follow back / Friends.</li>
+    </ul>
+  </div>
+</div>
+<script>
+  (function(){
+    var root = document.documentElement, btns = document.querySelectorAll('.theme button');
+    btns.forEach(function(b){ b.addEventListener('click', function(){
+      var t = b.dataset.t; if (t === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t);
+      btns.forEach(function(x){ x.classList.toggle('on', x === b); });
+    }); });
+  })();
+</script>
+</body>
+</html>

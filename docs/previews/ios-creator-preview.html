@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>iOS Creator preview</title>
+<style>
+  :root{
+    --page:#e4e6ea; --ground:#eef0f3; --panel:rgba(255,255,255,.78); --solid:#ffffff; --line:rgba(10,14,20,.09);
+    --ink:#0b0d10; --faint:#626b78; --accent:#2f7fd8; --btn:#0b0d10; --btnink:#ffffff; --glass:rgba(255,255,255,.62);
+    --chip:rgba(10,14,20,.06); --stage:radial-gradient(120% 90% at 50% 35%,#ffffff,#dfe3e9); --shadow:0 12px 30px rgba(0,0,0,.18); --ai:#8a5cf6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --page:#030407; --ground:#06080c; --panel:rgba(22,27,35,.8); --solid:#0f131a; --line:rgba(255,255,255,.09);
+      --ink:#eef3fa; --faint:#93a0b2; --accent:#78bcff; --btn:#eef3fa; --btnink:#06080c; --glass:rgba(30,36,46,.62);
+      --chip:rgba(255,255,255,.07); --stage:radial-gradient(120% 90% at 50% 35%,#1b212b,#07090d); --shadow:0 12px 30px rgba(0,0,0,.6); --ai:#b49bff;
+    }
+  }
+  :root[data-theme="dark"]{
+    --page:#030407; --ground:#06080c; --panel:rgba(22,27,35,.8); --solid:#0f131a; --line:rgba(255,255,255,.09);
+    --ink:#eef3fa; --faint:#93a0b2; --accent:#78bcff; --btn:#eef3fa; --btnink:#06080c; --glass:rgba(30,36,46,.62);
+    --chip:rgba(255,255,255,.07); --stage:radial-gradient(120% 90% at 50% 35%,#1b212b,#07090d); --shadow:0 12px 30px rgba(0,0,0,.6); --ai:#b49bff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--page);color:var(--ink);font-family:Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1640px;margin:0 auto;padding:22px 16px 48px}
+  .top{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  .top .t{flex:1;min-width:260px}
+  h1{font-size:20px;margin:0 0 6px}
+  .note{color:var(--faint);font-size:14px;margin:0;line-height:1.55;max-width:960px}
+  .note b{color:var(--ink)}
+  .theme{display:inline-flex;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:3px}
+  .theme button{border:0;background:transparent;color:var(--faint);font:700 13px Arial;padding:8px 13px;border-radius:9px;cursor:pointer}
+  .theme button.on{background:var(--btn);color:var(--btnink)}
+  .flow{display:grid;grid-template-columns:repeat(auto-fill,minmax(292px,1fr));gap:22px;align-items:start}
+  .step h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 9px;font-weight:700}
+  .step .cap{color:var(--faint);font-size:13px;margin:10px 4px 0;line-height:1.5}
+  .step .cap b{color:var(--ink)}
+  .phone{background:#000;border-radius:40px;padding:9px;box-shadow:var(--shadow);max-width:300px}
+  .scr{background:var(--ground);border-radius:32px;overflow:hidden;height:610px;display:flex;flex-direction:column;position:relative}
+  .stat{display:flex;justify-content:space-between;align-items:center;padding:12px 22px 6px;font-size:12px;font-weight:700}
+  .stat .isl{width:86px;height:24px;background:#000;border-radius:14px}
+  /* page header */
+  .hdr{display:flex;align-items:center;gap:10px;padding:8px 16px 4px}
+  .hdr h3{font-size:24px;margin:0;flex:1}
+  .round{width:36px;height:36px;border-radius:50%;background:var(--glass);border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+  .round svg{width:17px;height:17px}
+  .sub{color:var(--faint);font-size:12.5px;padding:0 16px 10px}
+  .bd{flex:1;overflow:hidden;padding:0 14px 14px}
+  .newrow{display:flex;gap:8px;margin-bottom:10px}
+  .nb{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;font-size:12.5px;font-weight:700}
+  .nb .i{width:34px;height:34px;margin:0 auto 6px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--chip)}
+  .nb .i svg{width:18px;height:18px}
+  .aicard{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--ai);border-radius:14px;padding:10px 12px;margin-bottom:12px}
+  .aicard .i{width:36px;height:36px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,#8a5cf6,#2f7fd8)}
+  .aicard .i svg{width:18px;height:18px}
+  .aicard b{font-size:13.5px;display:block}
+  .aicard small{color:var(--faint);font-size:11.5px}
+  .soon{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--ai);border:1px solid var(--ai);border-radius:999px;padding:3px 7px;white-space:nowrap;flex:none}
+  .sect{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:4px 2px 8px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .pc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px}
+  .pc .th{height:96px;border-radius:9px;background:var(--stage);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+  .pc b{display:block;font-size:13px;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pc small{color:var(--faint);font-size:11.5px}
+  .mcase{width:62px;height:55px;border-radius:3px;box-shadow:0 4px 10px rgba(0,0,0,.35);position:relative;transform:rotate(-6deg)}
+  .mcase::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:rgba(255,255,255,.25)}
+  .mvin{width:58px;height:58px;border-radius:3px;box-shadow:0 4px 10px rgba(0,0,0,.35);position:absolute;left:18px}
+  .mrec{width:54px;height:54px;border-radius:50%;background:repeating-radial-gradient(circle,#111 0 2px,#1d1d1d 2px 3px);position:absolute;left:46px;display:flex;align-items:center;justify-content:center}
+  .mrec i{width:18px;height:18px;border-radius:50%}
+  .empty{color:var(--faint);font-size:11.5px;text-align:center;line-height:1.3;padding:0 8px}
+  /* editor */
+  .ebar{display:flex;align-items:center;gap:8px;padding:6px 12px 6px}
+  .ebar .x{width:32px;height:32px;border-radius:50%;background:var(--chip);display:flex;align-items:center;justify-content:center;flex:none}
+  .ebar .x svg{width:15px;height:15px}
+  .ebar .tt{flex:1;min-width:0;text-align:center}
+  .ebar .tt b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ebar .tt small{color:var(--faint);font-size:11px}
+  .done{background:var(--btn);color:var(--btnink);border:0;border-radius:999px;font:700 13px Arial;padding:8px 13px;flex:none}
+  .modes{display:flex;justify-content:center;gap:6px;margin:0 0 6px}
+  .modes span{font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;color:var(--faint);background:var(--chip)}
+  .modes span.on{background:var(--btn);color:var(--btnink)}
+  .stage{height:250px;margin:0 10px;border-radius:18px;background:var(--stage);perspective:900px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;position:relative;overflow:hidden}
+  .stage:active{cursor:grabbing}
+  .hint{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:10.5px;color:var(--faint)}
+  .parts{display:flex;gap:6px;overflow:hidden;padding:9px 12px 4px}
+  .parts span{flex:none;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;background:var(--chip);color:var(--faint);white-space:nowrap}
+  .parts span.on{background:var(--accent);color:#fff}
+  .acts{display:flex;justify-content:center;gap:8px;padding:6px 12px 0}
+  .acts button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;font:700 12px Arial;padding:7px 12px;cursor:pointer}
+  .tools{position:absolute;left:0;right:0;bottom:0;display:flex;gap:2px;overflow:hidden;padding:8px 8px 16px;background:var(--panel);border-top:1px solid var(--line);backdrop-filter:blur(16px)}
+  .tl{flex:none;width:52px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;font-weight:700;color:var(--faint)}
+  .tl i{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:var(--chip);color:var(--ink)}
+  .tl i svg{width:18px;height:18px}
+  .tl.on{color:var(--accent)} .tl.on i{background:var(--accent);color:#fff}
+  .tl.ai i{background:linear-gradient(135deg,#8a5cf6,#2f7fd8);color:#fff}
+  /* sheets */
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--solid);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);padding:8px 14px 18px}
+  .grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+  .sheet h4{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
+  .sheet h4 .on{margin-left:auto;font-size:12px;color:var(--faint);font-weight:400}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .tile{text-align:center;font-size:10.5px;font-weight:700;color:var(--faint)}
+  .tile .tb{aspect-ratio:1;border-radius:9px;margin-bottom:4px;position:relative;overflow:hidden;border:2px solid transparent}
+  .tile.on{color:var(--accent)} .tile.on .tb{border-color:var(--accent)}
+  .flat{display:flex;align-items:center;justify-content:center;height:236px;margin:0 10px;border-radius:18px;background:var(--stage);position:relative}
+  .sel{position:absolute;border:1.5px solid var(--accent)}
+  .sel::before,.sel::after{content:"";position:absolute;width:7px;height:7px;background:#fff;border:1.5px solid var(--accent);border-radius:2px}
+  .sel::before{left:-5px;top:-5px} .sel::after{right:-5px;bottom:-5px}
+  .field{background:var(--chip);border-radius:10px;padding:9px 11px;font-size:14px;margin-bottom:9px}
+  .field .cur{display:inline-block;width:1.5px;height:15px;background:var(--accent);margin-left:1px;vertical-align:-2px}
+  .row{display:flex;gap:6px;margin-bottom:9px;align-items:center}
+  .pill{font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;background:var(--chip);color:var(--faint)}
+  .pill.on{background:var(--btn);color:var(--btnink)}
+  .sq{width:32px;height:32px;border-radius:9px;background:var(--chip);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+  .sw{width:26px;height:26px;border-radius:50%;border:2px solid var(--solid);box-shadow:0 0 0 1px var(--line)}
+  .sw.on{box-shadow:0 0 0 2px var(--accent)}
+  .big{display:block;width:100%;border:0;border-radius:13px;padding:12px;font:700 14px Arial;margin-top:6px}
+  .big.p{background:var(--btn);color:var(--btnink)}
+  .big.ai{background:linear-gradient(135deg,#8a5cf6,#2f7fd8);color:#fff;opacity:.55}
+  .opt{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:var(--chip);margin-bottom:7px;font-size:13px}
+  .opt.on{outline:2px solid var(--ai)}
+  .opt .r{width:18px;height:18px;border-radius:50%;border:2px solid var(--faint);flex:none}
+  .opt.on .r{border:5px solid var(--ai)}
+  .opt small{display:block;color:var(--faint);font-size:11.5px}
+  .disc-ai{position:absolute;left:0;right:0;font-size:10.5px;color:var(--faint);text-align:center;display:flex;align-items:center;justify-content:center;gap:4px}
+  .disc-ai svg{width:11px;height:11px}
+  .toast{position:absolute;left:14px;right:14px;bottom:18px;background:var(--solid);border-radius:14px;box-shadow:var(--shadow);padding:10px 12px;font-size:12.5px;display:flex;gap:8px;align-items:center}
+  .toast .ok{width:22px;height:22px;border-radius:50%;background:#1f9d5c;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+  .toast .ok svg{width:13px;height:13px}
+  .g100{position:relative;padding:0;background:transparent}
+  .g100 .art{box-shadow:0 8px 20px rgba(0,0,0,.35)}
+  .g100 i{position:absolute;pointer-events:none}
+  .g100 .bleed{inset:0;border:1.5px solid #1c7ed6}
+  .g100 .trim{inset:6px;border:1.5px solid #e64980}
+  .g100 .safe{inset:12px;border:1.5px dashed #2f9e44}
+  .legend{position:absolute;bottom:6px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:5px;font-size:10px;color:var(--faint);font-weight:700}
+  .legend i{width:9px;height:9px;border-radius:2px;margin-left:6px}
+  .d100{position:relative;width:200px;height:200px;display:flex;align-items:center;justify-content:center;outline:1.5px solid #1c7ed6;outline-offset:0}
+  .d100 i{position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none}
+  .d100 .dtrim{width:196px;height:196px;margin:-98px;border:1.5px solid #e64980}
+  .d100 .dout{width:193px;height:193px;margin:-96.5px;border:1.5px dashed #2f9e44}
+  .d100 .din{width:38px;height:38px;margin:-19px;border:1.5px dashed #2f9e44}
+  .d100 .dhole{width:25px;height:25px;margin:-12.5px;border:1.5px solid #1c7ed6}
+  .flat{height:250px}
+  /* the 3D jewel case */
+  .case{position:relative;width:184px;height:162px;transform-style:preserve-3d;transform:rotateX(var(--rx,-14deg)) rotateY(var(--ry,-30deg))}
+  .f{position:absolute;backface-visibility:hidden}
+  .tray{inset:0;transform:translateZ(-3px);background:#14171c;border-radius:2px;display:flex;align-items:center;justify-content:center}
+  .back{inset:0;transform:translateZ(-7px) rotateY(180deg);border-radius:2px;padding:12px 14px;color:#e9edf3;font-size:7px;line-height:1.55}
+  .back b{display:block;font-size:9px;letter-spacing:.12em;margin-bottom:5px}
+  .lid{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:0 50%;transform:translateZ(7px) rotateY(0deg);transition:transform .7s cubic-bezier(.3,.7,.2,1)}
+  .case.open .lid{transform:translateZ(7px) rotateY(-155deg)}
+  .lidf{inset:0;border-radius:2px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+  .lidf .bk{position:absolute;left:24px;top:8px;width:150px;height:146px;border-radius:1px}
+  .lidf::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.35),rgba(255,255,255,0) 38%,rgba(255,255,255,0) 70%,rgba(255,255,255,.12));pointer-events:none}
+  .lidb{inset:0;transform:rotateY(180deg);border-radius:2px;background:#20242b;display:flex;align-items:center;justify-content:center}
+  .lidb .ins{width:150px;height:146px;margin-left:-14px;padding:16px;color:#dfe5ee;font-size:8px;line-height:1.6}
+  .sp{position:absolute;top:0;height:162px;width:14px;left:-7px;transform:rotateY(-90deg);background:#1a1d23;display:flex;align-items:center;justify-content:center}
+  .sp span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:7px;letter-spacing:.14em;color:#cfd6df;font-weight:700}
+  .spr{left:177px;transform:rotateY(90deg)}
+  .tb3{position:absolute;left:0;width:184px;height:14px;top:-7px;transform:rotateX(90deg);background:#2a2f37}
+  .bt3{top:155px;transform:rotateX(-90deg)}
+  .disc{width:142px;height:142px;border-radius:50%;position:relative;animation:spin 7s linear infinite;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+  .disc::after{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:#14171c;box-shadow:0 0 0 7px rgba(255,255,255,.35)}
+  .disc .dt{position:absolute;top:20px;left:0;right:0;text-align:center;font-size:8px;letter-spacing:.2em;color:#fff;font-weight:700}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  /* art */
+  .art{background:radial-gradient(70% 60% at 30% 25%,#5a7cff 0,transparent 60%),radial-gradient(60% 60% at 80% 85%,#c0392b 0,transparent 55%),linear-gradient(160deg,#0d1220,#05070c);position:relative;overflow:hidden}
+  .art .ttl{position:absolute;left:10px;right:10px;bottom:10px;color:#fff;font-weight:700;letter-spacing:.06em;font-size:15px;line-height:1.05}
+  .art .ttl small{display:block;font-size:8px;letter-spacing:.3em;opacity:.8;margin-top:3px}
+  .discart{background:conic-gradient(from 30deg,#1b2a6b,#5a7cff,#0d1220,#c0392b,#1b2a6b)}
+  .aiart{background:radial-gradient(65% 55% at 70% 30%,#a78bfa 0,transparent 60%),radial-gradient(70% 60% at 20% 85%,#22d3ee 0,transparent 55%),linear-gradient(200deg,#120a26,#03040a)}
+  .aidisc{background:conic-gradient(from 90deg,#3b1d7a,#a78bfa,#22d3ee,#120a26,#3b1d7a)}
+  .g2{background:linear-gradient(135deg,#f08c00,#5c1a00)} .g3{background:linear-gradient(135deg,#12b886,#063b2c)} .g7{background:linear-gradient(135deg,#1c7ed6,#74c0fc)}
+  /* sticker on case */
+  .stk{position:absolute;right:16px;top:14px;width:46px;height:46px;border-radius:50%;background:#ffd43b;color:#111;font-size:6.5px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;padding:5px;transform:rotate(12deg);box-shadow:0 2px 4px rgba(0,0,0,.35)}
+  /* vinyl */
+  .vstage{perspective:900px}
+  .vin{position:relative;width:170px;height:170px;transform-style:preserve-3d;transform:rotateX(var(--rx,-10deg)) rotateY(var(--ry,-22deg))}
+  .jk{position:absolute;inset:0;border-radius:2px;box-shadow:0 10px 24px rgba(0,0,0,.45);transform:translateZ(2px)}
+  .rec{position:absolute;left:6px;top:6px;width:158px;height:158px;border-radius:50%;background:repeating-radial-gradient(circle,#0c0c0c 0 1.5px,#1c1c1c 1.5px 3px);transition:transform .8s cubic-bezier(.3,.7,.2,1);transform:translateZ(0) translateX(0);display:flex;align-items:center;justify-content:center}
+  .vin.out .rec{transform:translateX(82px)}
+  .rec .lb{width:54px;height:54px;border-radius:50%;animation:spin 5s linear infinite;position:relative;display:flex;align-items:center;justify-content:center;color:#fff;font-size:6px;font-weight:700;letter-spacing:.1em}
+  .rec .lb::after{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:#0c0c0c}
+  .rec::before{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(120deg,rgba(255,255,255,.12),transparent 40%,transparent 60%,rgba(255,255,255,.06))}
+  .qs{margin-top:24px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  .qs h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:0 0 10px}
+  .qs ul{margin:0;padding-left:18px;font-size:14px;line-height:1.7}
+  .qs b{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="t">
+      <h1>iOS Creator &mdash; Simple (preview)</h1>
+      <p class="note">Mockups only, not the app. The desktop app isn't public at launch, so the iPhone has to <b>make</b> CDs and vinyls itself. This is the desktop's <b>Simple</b> Creator on a phone: the same tools, the same part names and the same <b>Printer (CD100)</b> template, so the print kit is identical to desktop. A design made here shows in the CD Player on every device. The <b>AI print kit</b> (Gemini) is shown as <b>Coming soon</b>; generation gets wired up later. <b>Drag the 3D case and the vinyl to turn them</b>; the buttons under them work.</p>
+    </div>
+    <div class="theme" role="group" aria-label="Theme"><button data-t="light">Light</button><button data-t="auto" class="on">Auto</button><button data-t="dark">Dark</button></div>
+  </div>
+
+  <div class="flow">
+
+    <!-- 1 home -->
+    <div class="step">
+      <h2>1 &middot; Creator (sidebar page)</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="hdr"><h3>Creator</h3><span class="round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span></div>
+        <div class="sub">CDs, vinyls and covers for your projects</div>
+        <div class="bd">
+          <div class="newrow">
+            <div class="nb"><div class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg></div>New CD</div>
+            <div class="nb"><div class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg></div>New vinyl</div>
+            <div class="nb"><div class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 16l5-5 4 4 3-3 4 4"/></svg></div>New cover</div>
+          </div>
+          <div class="sect">Your projects</div>
+          <div class="grid">
+            <div class="pc"><div class="th"><div class="mcase art" style="position:absolute;left:14px"></div><div class="mvin art" style="left:60px;width:52px;height:52px;top:22px"></div></div><b>the dark knight</b><small>CD &middot; Vinyl</small></div>
+            <div class="pc"><div class="th"><div class="mcase g7"></div></div><b>Blue Hour</b><small>CD</small></div>
+            <div class="pc"><div class="th"><div class="mvin g2" style="left:22px;top:19px"></div><div class="mrec" style="left:48px"><i class="g2"></i></div></div><b>night drive</b><small>Vinyl</small></div>
+            <div class="pc"><div class="th"><span class="empty">No design yet<br><b style="display:inline;color:var(--accent);font-size:11.5px">Make a CD</b></span></div><b>untitled 14</b><small>Cover only</small></div>
+          </div>
+        </div>
+      </div></div>
+      <p class="cap">A sidebar page, so no back button. <b>New CD / New vinyl / New cover</b> ask which project. Tap a project to see its CD, vinyl and covers.</p>
+    </div>
+
+    <!-- 2 cd editor 3d -->
+    <div class="step">
+      <h2>2 &middot; CD editor &middot; 3D</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="ebar"><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></span><div class="tt"><b>the dark knight</b><small>Printer (CD100) &middot; NOVA</small></div><button class="done">Done</button></div>
+        <div class="modes"><span class="on">3D</span><span>Flat</span></div>
+        <div class="stage" data-drag>
+          <div class="case" id="c1">
+            <div class="f back art"><b>THE DARK KNIGHT</b>1 intro (gotham)<br>2 why so serious<br>3 harvey<br>4 the chase<br>5 two face<br>6 rooftops<br>7 the ferry<br>8 joker&rsquo;s card<br>9 rise<br>10 outro</div>
+            <div class="f tray"><div class="disc discart"><span class="dt">NOVA</span></div></div>
+            <div class="lid"><div class="f lidf"><div class="bk art"><div class="ttl">THE DARK<br>KNIGHT<small>NOVA</small></div></div></div><div class="f lidb"><div class="ins">Written and produced by NOVA.<br><br>Thank you to everyone who listened first.</div></div></div>
+            <div class="sp"><span>NOVA &middot; THE DARK KNIGHT</span></div>
+            <div class="sp spr"><span>NOVA &middot; THE DARK KNIGHT</span></div>
+            <div class="tb3"></div><div class="tb3 bt3"></div>
+          </div>
+          <span class="hint">Drag to turn</span>
+        </div>
+        <div class="acts"><button data-toggle="c1" data-cls="open">Open case</button><button data-flip="c1">Turn around</button></div>
+        <div class="parts"><span class="on">Front</span><span>Inside</span><span>Back</span><span>Under tray</span><span>Spines</span><span>Disc</span></div>
+        <div class="tools">
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg></i>Layouts</span>
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/></svg></i>Photo</span>
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg></i>Text</span>
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="4"/><rect x="12" y="12" width="8" height="8" rx="1"/></svg></i>Shapes</span>
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 14l16-6"/></svg></i>Backgr.</span>
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></i>Songs</span>
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 4v6c0 4-3 7-7 8-4-1-7-4-7-8V7z"/></svg></i>Stickers</span>
+          <span class="tl ai"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg></i>AI kit</span>
+        </div>
+      </div></div>
+      <p class="cap">The editor is a screen, so it has <b>&times;</b> to leave. <b>Drag the case</b>; <b>Open case</b> swings the lid and shows the disc. Part chips pick what you edit. The tool bar scrolls: Layouts, Photo, Text, Shapes, Background, Song list, Case, Cover art, Stickers, AI kit.</p>
+    </div>
+
+    <!-- 3 layouts on front -->
+    <div class="step">
+      <h2>3 &middot; Layouts on the Front</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="ebar"><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></span><div class="tt"><b>the dark knight</b><small>CD100 &middot; Front</small></div><button class="done">Done</button></div>
+        <div class="modes"><span>3D</span><span class="on">Flat</span></div>
+        <div class="flat"><div class="g100"><div class="art" style="width:212px;height:212px"><div style="position:absolute;left:20px;right:20px;top:62px;color:#fff;font-weight:700;font-size:28px;line-height:.95;letter-spacing:.02em">THE DARK<br>KNIGHT</div><div style="position:absolute;left:20px;bottom:20px;color:#fff;font-size:9px;letter-spacing:.35em">NOVA</div></div><i class="trim"></i><i class="safe"></i><i class="bleed"></i></div><span class="legend"><i style="background:#1c7ed6"></i>Bleed &#8539; in<i style="background:#e64980"></i>Trim<i style="background:#2f9e44"></i>Safe</span></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <h4>Layouts <span class="on">Front</span></h4>
+          <div class="tiles">
+            <div class="tile"><div class="tb art"><div class="ttl" style="font-size:7px;left:5px;bottom:5px">THE DARK KNIGHT</div></div>Classic</div>
+            <div class="tile on"><div class="tb art"><div style="position:absolute;left:5px;top:16px;color:#fff;font-weight:700;font-size:11px;line-height:.95">THE<br>DARK</div></div>Big title</div>
+            <div class="tile"><div class="tb art" style="box-shadow:inset 0 0 0 5px #f1f1f1"></div>Framed</div>
+            <div class="tile"><div class="tb" style="background:#0d1220;color:#fff;font-size:7px;font-weight:700;display:flex;align-items:center;justify-content:center">THE DARK<br>KNIGHT</div>Words only</div>
+            <div class="tile"><div class="tb" style="background:repeating-linear-gradient(0deg,#e8e1cf 0 6px,#ddd4bd 6px 7px)"><div style="position:absolute;left:6px;top:10px;font:700 7px 'Courier New';color:#222">side a</div></div>Mixtape</div>
+            <div class="tile"><div class="tb" style="background:linear-gradient(180deg,#05070c,#1b2a6b)"></div>Moody</div>
+            <div class="tile"><div class="tb" style="background:linear-gradient(90deg,#0d1220 50%,#5a7cff 50%)"></div>Split</div>
+            <div class="tile"><div class="tb art"><span style="position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;background:#fff"></span></div>Badge</div>
+          </div>
+        </div>
+      </div></div>
+      <p class="cap"><b>Flat</b> shows one part at a time on the <b>Printer (CD100)</b> template, with its guides: blue bleed (&#8539; in), pink trim, green safe area, the same as desktop and the printer&rsquo;s PDFs. Layouts are the eight from desktop: Classic, Big title, Framed, Words only, Mixtape, Moody, Split, Badge. Tap one and the part redraws; your photo and words carry over.</p>
+    </div>
+
+    <!-- 4 text on disc -->
+    <div class="step">
+      <h2>4 &middot; Text on the Disc</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="ebar"><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></span><div class="tt"><b>the dark knight</b><small>CD100 &middot; Disc</small></div><button class="done">Done</button></div>
+        <div class="modes"><span>3D</span><span class="on">Flat</span></div>
+        <div class="flat"><div class="d100"><div class="disc discart" style="width:196px;height:196px;animation:none"><span class="dt" style="top:30px;font-size:11px">NOVA</span><span class="sel" style="left:72px;top:24px;width:52px;height:22px"></span></div><i class="dtrim"></i><i class="dout"></i><i class="din"></i><i class="dhole"></i></div><span class="legend"><i style="background:#e64980"></i>Trim 120 mm<i style="background:#2f9e44"></i>Print 23&ndash;118 mm<i style="background:#1c7ed6"></i>Hole</span></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <h4>Text <span class="on">Disc</span></h4>
+          <div class="field">NOVA<span class="cur"></span></div>
+          <div class="row"><span class="pill on">Arial</span><span class="pill">Serif</span><span class="pill">Mono</span><span class="pill">Display</span></div>
+          <div class="row"><span class="sq">B</span><span class="sq" style="font-style:italic">I</span><span class="sq" style="font-size:11px">Aa</span><span class="sq">&#8801;</span><span style="flex:1"></span><span class="sw on" style="background:#fff"></span><span class="sw" style="background:#111"></span><span class="sw" style="background:#5a7cff"></span><span class="sw" style="background:#c0392b"></span><span class="sw" style="background:#ffd43b"></span></div>
+          <button class="big p">Done</button>
+        </div>
+      </div></div>
+      <p class="cap">Drag text with a finger, pinch to size, two-finger twist to turn. Font, bold, italic, case and colour in the sheet. CD100 disc guides: pink trim at 120 mm, green printable ring 23&ndash;118 mm, blue center hole, inside the 122 mm disc square.</p>
+    </div>
+
+    <!-- 5 vinyl -->
+    <div class="step">
+      <h2>5 &middot; Vinyl editor &middot; 3D</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="ebar"><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></span><div class="tt"><b>the dark knight</b><small>Vinyl &middot; NOVA</small></div><button class="done">Done</button></div>
+        <div class="modes"><span class="on">3D</span><span>Flat</span></div>
+        <div class="stage vstage" data-drag>
+          <div class="vin out" id="v1">
+            <div class="rec"><div class="lb discart">SIDE A</div></div>
+            <div class="jk art"><div class="ttl" style="font-size:18px">THE DARK<br>KNIGHT<small>NOVA</small></div></div>
+          </div>
+          <span class="hint">Drag to turn</span>
+        </div>
+        <div class="acts"><button data-toggle="v1" data-cls="out">Record in / out</button><button data-flip="v1">Turn around</button></div>
+        <div class="parts"><span class="on">Jacket front</span><span>Jacket back</span><span>Spine</span><span>Inner sleeve</span><span>Label A</span><span>Label B</span></div>
+        <div class="tools">
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg></i>Layouts</span>
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/></svg></i>Photo</span>
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg></i>Text</span>
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="4"/><rect x="12" y="12" width="8" height="8" rx="1"/></svg></i>Shapes</span>
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 14l16-6"/></svg></i>Backgr.</span>
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></i>Songs</span>
+          <span class="tl"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 4v6c0 4-3 7-7 8-4-1-7-4-7-8V7z"/></svg></i>Stickers</span>
+          <span class="tl ai"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg></i>AI kit</span>
+        </div>
+      </div></div>
+      <p class="cap">The same editor for a 12&Prime; LP. <b>Record in / out</b> slides the record out of the jacket; the label spins. Parts match desktop: Jacket front and back, Spine, Inner sleeve, Label A and B.</p>
+    </div>
+
+    <!-- 6 stickers -->
+    <div class="step">
+      <h2>6 &middot; Stickers</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="ebar"><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></span><div class="tt"><b>the dark knight</b><small>CD100 &middot; Stickers</small></div><button class="done">Done</button></div>
+        <div class="modes"><span class="on">3D</span><span>Flat</span></div>
+        <div class="stage" data-drag>
+          <div class="case" id="c2" style="--ry:-18deg">
+            <div class="f back art"></div>
+            <div class="f tray"><div class="disc discart"></div></div>
+            <div class="lid"><div class="f lidf"><div class="bk art"><div class="ttl">THE DARK<br>KNIGHT<small>NOVA</small></div><div class="stk">INCLUDES THE HIT &lsquo;HARVEY&rsquo;</div></div></div><div class="f lidb"></div></div>
+            <div class="sp"></div><div class="sp spr"></div><div class="tb3"></div><div class="tb3 bt3"></div>
+          </div>
+        </div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <h4>Stickers <span class="on">Drag on the case to move &middot; pinch to size</span></h4>
+          <div class="tiles">
+            <div class="tile"><div class="tb" style="background:#111;color:#fff;font-size:5.5px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.2">PARENTAL<br>ADVISORY<br>EXPLICIT</div>Advisory</div>
+            <div class="tile on"><div class="tb" style="background:var(--chip);display:flex;align-items:center;justify-content:center"><span style="width:30px;height:30px;border-radius:50%;background:#ffd43b"></span></div>Hype</div>
+            <div class="tile"><div class="tb" style="background:var(--chip);display:flex;align-items:center;justify-content:center"><span style="background:#fff;color:#111;font-size:8px;font-weight:700;padding:3px 4px;border-radius:2px">$12.99</span></div>Price</div>
+            <div class="tile"><div class="tb" style="background:var(--chip);display:flex;align-items:center;justify-content:center"><span style="width:12px;height:36px;background:#c0392b;border-radius:2px"></span></div>Seal</div>
+            <div class="tile"><div class="tb" style="background:var(--chip);display:flex;align-items:center;justify-content:center"><span style="width:38px;height:11px;background:rgba(255,230,150,.8);transform:rotate(-12deg)"></span></div>Tape</div>
+            <div class="tile"><div class="tb" style="background:var(--chip);display:flex;align-items:center;justify-content:center"><span style="width:32px;height:18px;background:repeating-linear-gradient(90deg,#111 0 1px,#fff 1px 2px,#111 2px 4px,#fff 4px 5px)"></span></div>Barcode</div>
+            <div class="tile"><div class="tb" style="background:var(--chip);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/></svg></div>Your picture</div>
+          </div>
+        </div>
+      </div></div>
+      <p class="cap">The same stickers as desktop, placed on the 3D case like real ones: Parental Advisory, hype, price, seal, tape, barcode, your own picture.</p>
+    </div>
+
+    <!-- 7 ai kit sheet -->
+    <div class="step">
+      <h2>7 &middot; AI print kit</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="ebar"><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></span><div class="tt"><b>the dark knight</b><small>Printer (CD100)</small></div><button class="done">Done</button></div>
+        <div style="display:flex;justify-content:center;padding:8px 0 0"><div class="art" style="width:120px;height:120px;border-radius:4px;box-shadow:0 8px 20px rgba(0,0,0,.35)"><div class="ttl" style="font-size:11px">THE DARK<br>KNIGHT<small>NOVA</small></div></div></div>
+        <p style="text-align:center;font-size:11.5px;color:var(--faint);margin:7px 0 0">Your cover art</p>
+        <div class="sheet">
+          <div class="grab"></div>
+          <h4><span style="width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,#8a5cf6,#2f7fd8);display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="2"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg></span>AI print kit <span class="soon" style="margin-left:auto">COMING SOON</span></h4>
+          <p style="margin:0 0 10px;font-size:12.5px;color:var(--faint);line-height:1.45">Makes every part from your cover: booklet front and inside, back card with your songs, spines and disc. Ready to print, and you can edit every part after.</p>
+          <div class="opt on"><span class="r"></span><div><b>Match my cover</b><small>Same colours and feel</small></div></div>
+          <div class="opt"><span class="r"></span><div><b>Minimal</b><small>Clean, lots of space</small></div></div>
+          <div class="opt"><span class="r"></span><div><b>Bold</b><small>Big type, strong colour</small></div></div>
+          <button class="big ai">Generate kit</button>
+          <p style="margin:8px 0 0;font-size:11px;color:var(--faint);text-align:center">Designs made this way are labelled as AI generated.</p>
+        </div>
+      </div></div>
+      <p class="cap">Under the <b>AI kit</b> tool. Pick CD or vinyl (from the editor you're in) and a style, then <b>Generate kit</b>. Greyed out and marked <b>Coming soon</b> until we add Gemini.</p>
+    </div>
+
+    <!-- 8 ai result with disclaimer -->
+    <div class="step">
+      <h2>8 &middot; AI kit result &middot; label</h2>
+      <div class="phone"><div class="scr">
+        <div class="stat"><span>3:21</span><span class="isl"></span><span>5G</span></div>
+        <div class="ebar"><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></span><div class="tt"><b>the dark knight</b><small>Printer (CD100) &middot; NOVA</small></div><button class="done">Done</button></div>
+        <div class="modes"><span class="on">3D</span><span>Flat</span></div>
+        <div class="stage" data-drag>
+          <div class="case" id="c3" style="--ry:-24deg">
+            <div class="f back aiart"></div>
+            <div class="f tray"><div class="disc aidisc"><span class="dt">NOVA</span></div></div>
+            <div class="lid"><div class="f lidf"><div class="bk aiart"><div class="ttl" style="position:absolute;left:10px;bottom:10px;color:#fff;font-weight:700;font-size:15px;line-height:1.05">THE DARK<br>KNIGHT</div></div></div><div class="f lidb"><div class="ins aiart" style="width:150px;height:146px"></div></div></div>
+            <div class="sp"></div><div class="sp spr"></div><div class="tb3"></div><div class="tb3 bt3"></div>
+          </div>
+          <span class="disc-ai" style="bottom:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg>AI image generation was used for this design</span>
+        </div>
+        <div class="acts"><button data-toggle="c3" data-cls="open">Open case</button><button data-flip="c3">Turn around</button></div>
+        <div class="toast"><span class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></span><span>Kit made. Every part can be edited.</span></div>
+        <div style="padding:12px 14px 0">
+          <div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center">
+            <div class="mcase aiart" style="transform:none;width:44px;height:39px;flex:none"></div>
+            <div style="flex:1;min-width:0"><b style="font-size:13px;display:block">In the CD Player</b><span class="disc-ai" style="position:static;justify-content:flex-start;margin-top:3px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg>AI image generation was used</span></div>
+          </div>
+        </div>
+      </div></div>
+      <p class="cap">The small line <b>&ldquo;AI image generation was used for this design&rdquo;</b> stays under the design wherever it shows: the Creator, the CD Player, share pages, on every device. It can't be turned off while AI parts remain.</p>
+    </div>
+
+  </div>
+
+  <div class="qs">
+    <h2>For you to decide</h2>
+    <ul>
+      <li><b>Launch scope</b>: CD and vinyl both by Dec 19, or CD first and vinyl right after?</li>
+      <li><b>Tools at launch</b>: all of Simple, or hold Shapes and Case for a follow-up to make the date?</li>
+      <li><b>Print export</b>: the desktop's 300 dpi print kit export on the phone at launch, or later?</li>
+      <li><b>AI label</b>: if someone edits an AI kit until nothing AI is left, does the label stay or go?</li>
+    </ul>
+  </div>
+</div>
+<script>
+  (function(){
+    var root = document.documentElement, btns = document.querySelectorAll('.theme button');
+    btns.forEach(function(b){ b.addEventListener('click', function(){
+      var t = b.dataset.t; if (t === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t);
+      btns.forEach(function(x){ x.classList.toggle('on', x === b); });
+    }); });
+    document.querySelectorAll('[data-drag]').forEach(function(st){
+      var obj = st.querySelector('.case,.vin'); if (!obj) return;
+      var cs = getComputedStyle(obj), ry = parseFloat(obj.style.getPropertyValue('--ry')) || (obj.classList.contains('vin') ? -22 : -30), rx = obj.classList.contains('vin') ? -10 : -14, down = null;
+      function set(){ obj.style.setProperty('--ry', ry + 'deg'); obj.style.setProperty('--rx', rx + 'deg'); }
+      set();
+      st.addEventListener('pointerdown', function(e){ down = { x: e.clientX, y: e.clientY, ry: ry, rx: rx }; st.setPointerCapture(e.pointerId); });
+      st.addEventListener('pointermove', function(e){ if (!down) return; ry = down.ry + (e.clientX - down.x) * 0.6; rx = Math.max(-60, Math.min(40, down.rx - (e.clientY - down.y) * 0.35)); set(); });
+      st.addEventListener('pointerup', function(){ down = null; }); st.addEventListener('pointercancel', function(){ down = null; });
+      obj._turn = function(){ ry += 180; obj.style.transition = 'transform .7s cubic-bezier(.3,.7,.2,1)'; set(); setTimeout(function(){ obj.style.transition = ''; }, 720); };
+    });
+    document.querySelectorAll('[data-toggle]').forEach(function(b){ b.addEventListener('click', function(){ document.getElementById(b.dataset.toggle).classList.toggle(b.dataset.cls); }); });
+    document.querySelectorAll('[data-flip]').forEach(function(b){ b.addEventListener('click', function(){ var o = document.getElementById(b.dataset.flip); if (o && o._turn) o._turn(); }); });
+  })();
+</script>
+</body>
+</html>

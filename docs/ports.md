@@ -134,3 +134,22 @@ Additive on the existing project/album conventions. Data shapes (sync via the ex
 > Update (owner, 2026-12-12): the existing Local vs Digital album **display** is already correct — do NOT build new display for it. Finalized Local albums reuse the current local-album card/seal behavior as-is. Only the Finalize flow + routing + editable/shareable rules are new.
 
 > Update (owner, 2026-12-12): Designation picker already exists on desktop. Requirement for ALL clients: (a) **project creation asks the type** (Song/Single · Album · EP · Mixtape) up front, and (b) the type is **changeable later in project settings**. Single has no track limit. Mobile (web + iOS) is the gap for the create-time prompt. The Local-vs-Digital album DISPLAY is already correct on desktop AND iOS — leave it as-is on every client, no changes.
+
+## iOS Social page: Friends / Feed / Profile (owner, 2026-12-12)
+
+Preview: `docs/previews/ios-social-preview.html` (owner-reviewed, iterated live). No new server routes: everything below exists today.
+
+- **Sidebar:** add **Social** under Launcher (desktop order). **Creator** goes under Messages (separate work, Cosmo).
+- **Tabs:** Friends | Feed | Profile. (Sessions was cut by the owner; do not build it.)
+- **Friends tab**
+  - Search: `GET /v1/search?type=users&q=`. Cards carry `friend, followsYou, following, private`. Ranked server-side (exact @handle, friends, following, everyone).
+  - Button states: not following → **Add friend** (`POST /v1/follow/:handle`); they follow you → **Follow back**; private + pending → **Requested** (tap to cancel: `DELETE /v1/follow/:handle`); mutual → **Friends**. A friend is exactly a mutual follow (src/friends.js).
+  - Under search, ONE compact row: a requests icon with a red count, then one button **"51 Followers · 48 Following"**. The owner wants this tight: no stacked rows.
+  - Requests: `GET /v1/me/requests`, `POST /v1/me/requests/:uid {action: approve|deny}` (Accept / ×).
+  - Followers / Following: one screen with two tabs: `GET /v1/u/:handle/followers|following`. Header shows **@you** (avatar + chevron); tapping it closes the list and opens the Profile tab.
+  - Tapping Friends / Following on a row opens a sheet: Unfollow (ends the friendship), Mute (`POST /v1/mute/:handle`), View profile.
+  - Friends list: `GET /v1/me/friends`. Each row has a chat bubble that opens Messages with that person, plus ··· (View profile, Unfriend, Mute, Block).
+- **Feed tab:** `GET /v1/feed?tab=following`. Following only, newest first, no For You, no ranking. Same post cards as the existing feed (text, song, release, like/reply/repost/bookmark).
+- **Profile tab:** a Social profile | Artist profile switch.
+  - Social: `GET/PUT /v1/me/profile` (name, bio ≤160, location, website, instagram, tiktok, birth + birth_vis, private), `POST /v1/me/handle` (+ `GET /v1/handles/:h` to check), `POST/DELETE /v1/me/avatar|banner`.
+  - Artist: `GET /v1/artist/:handle`, `PUT /v1/me/artist {artist_on, artist, bio, location, website, instagram, tiktok, page}`. The artist name changes once a year (the first is free); `artist_next` says when. Pictures: `PUT/DELETE /v1/me/artist/(avatar|hero|herom|cdbg)`; herom is the phone portrait hero. `page` = { tagline, accent, featured, sections {latest, top, albums, cds, about}, cdbg }. The artist profile keeps its own bio and links, separate from the social profile.
