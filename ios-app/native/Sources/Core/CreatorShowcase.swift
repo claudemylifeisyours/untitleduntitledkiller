@@ -37,6 +37,8 @@ import AVFoundation
     /// Desktop SHOW_Q. Small keeps the file under 18 MB; the others set bits per pixel.
     enum Quality: String, CaseIterable, Identifiable, Sendable {
         case small, standard, high, maximum
+        /// The phone's only one (owner, Dec 12: "Medium", every video under 20 MB whatever its size, length and music)
+        case medium
         var id: String { rawValue }
         var label: String {
             switch self {
@@ -44,13 +46,14 @@ import AVFoundation
             case .standard: return "Standard"
             case .high: return "High"
             case .maximum: return "Maximum"
+            case .medium: return "Medium"
             }
         }
         /// Shown under Small, as on the desktop.
-        var note: String? { self == .small ? "under 18 MB" : nil }
+        var note: String? { self == .small ? "under 18 MB" : self == .medium ? "under 20 MB" : nil }
         fileprivate var bitsPerPixel: Double? {
             switch self {
-            case .small: return nil
+            case .small, .medium: return nil
             case .standard: return 0.07
             case .high: return 0.14
             case .maximum: return 0.25
@@ -65,7 +68,7 @@ import AVFoundation
         var ratio: Ratio = .wide
         var short: Int = 1080
         var length: Double? = nil
-        var quality: Quality = .small
+        var quality: Quality = .medium
         /// A song file on the phone (any format AVFoundation reads), and where its part starts, in seconds.
         var song: URL? = nil
         var songStart: Double = 0
@@ -96,7 +99,13 @@ import AVFoundation
         return (Int((w / 2).rounded()) * 2, Int((h / 2).rounded()) * 2)
     }
     /// Bits per second (desktop showRate and vidRate).
-    static func bitrate(_ q: Quality, _ w: Int, _ h: Int, seconds sec: Double) -> Int {
+    static func bitrate(_ q: Quality, _ w: Int, _ h: Int, seconds sec: Double, music: Bool = false) -> Int {
+        if q == .medium {
+            // 20 MB less a little for the .mp4's own boxes, less the music (AAC 192 kbps), spread over the length; never
+            // more than the picture needs (Maximum's 0.25 bits per pixel)
+            let budget = 20e6 * 0.92 * 8 / max(1, sec) - (music ? 192e3 : 0)
+            return Int(max(4e5, min(budget, Double(w * h * fps) * 0.25)).rounded(.down))
+        }
         guard let b = q.bitsPerPixel else { return Int(max(4e5, min(8e6, (18e6 * 0.85 * 8 / max(1, sec)).rounded(.down)))) }
         return Int(max(1e6, min(80e6, (Double(w * h * fps) * b).rounded())))
     }
@@ -107,7 +116,7 @@ import AVFoundation
     }
     /// The line under the settings, as on the desktop: "1920 × 1080 · 18 s · about 13 MB (5.7 Mbps)".
     static func summary(_ o: Options, vinyl: Bool) -> String {
-        let (w, h) = dims(o.ratio, o.short), sec = seconds(o, vinyl: vinyl), rate = bitrate(o.quality, w, h, seconds: sec)
+        let (w, h) = dims(o.ratio, o.short), sec = seconds(o, vinyl: vinyl), rate = bitrate(o.quality, w, h, seconds: sec, music: o.song != nil)
         let mb = (Double(rate) * sec / 8 + (o.song != nil ? 192e3 * sec / 8 : 0)) / 1e6
         return "\(w) × \(h) · \(Int(sec.rounded())) s · about \(mb < 1 ? 1 : Int(mb.rounded())) MB (" + String(format: "%.1f", Double(rate) / 1e6) + " Mbps)"
     }
@@ -131,6 +140,17 @@ import AVFoundation
     /// `name` (or "Showcase.mp4"), ready for a share sheet. Cancel the task to stop.
     static func render(scene: SCNScene, vinyl: Bool, name: String? = nil, options o: Options = Options(),
                        progress: @escaping (Double) -> Void) async throws -> URL {
+        let url = try await renderOnce(scene: scene, vinyl: vinyl, name: name, options: o, scale: 1) { p in progress(o.quality == .medium ? p * 0.9 : p) }
+        // Medium is a promise (under 20 MB): an encoder that ran over makes it again, smaller (as the desktop does)
+        let bytes = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.doubleValue ?? 0
+        guard o.quality == .medium, bytes > 20e6 else { progress(1); return url }
+        let again = try await renderOnce(scene: scene, vinyl: vinyl, name: name, options: o, scale: 20e6 / bytes * 0.88) { p in progress(0.9 + p * 0.1) }
+        progress(1)
+        return again
+    }
+
+    private static func renderOnce(scene: SCNScene, vinyl: Bool, name: String?, options o: Options, scale: Double,
+                                   progress: @escaping (Double) -> Void) async throws -> URL {
         let (W, H) = dims(o.ratio, o.short)
         let T = take(vinyl: vinyl), dur = seconds(o, vinyl: vinyl), pace = paced(vinyl: vinyl, seconds: dur).pace
         let N = Int((Double(fps) * dur).rounded())
@@ -147,7 +167,7 @@ import AVFoundation
         try? FileManager.default.removeItem(at: silent)
 
         let writer = try AVAssetWriter(outputURL: silent, fileType: .mp4)
-        let rate = bitrate(o.quality, W, H, seconds: dur)
+        let rate = max(400_000, Int(Double(bitrate(o.quality, W, H, seconds: dur, music: o.song != nil)) * scale))
         var settings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: W, AVVideoHeightKey: H,
             AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: rate, AVVideoMaxKeyFrameIntervalKey: fps * 2,
