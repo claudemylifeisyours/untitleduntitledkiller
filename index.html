@@ -20472,7 +20472,7 @@ async function cloudSize(c) { // bytes this project's files take up
   let n = 0; for (const k of keys) { try { const b = await DB.get(k); if (b) n += b.size || 0; } catch (e) { } } return n;
 }
 const bytesTxt = n => n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
-const cloudIsFull = () => { const i = (typeof mtrInfo === 'function' && mtrInfo()) || (S.cloud && S.cloud.info) || {}; return (i.limit > 0 && i.bytes >= i.limit) || i.canUpload === false; }; /* free accounts: past 5 GB songs stay on the computer */
+const cloudIsFull = () => { const i = (typeof mtrInfo === 'function' && mtrInfo()) || (S.cloud && S.cloud.info) || {}; return !i.freeTracks && ((i.limit > 0 && i.bytes >= i.limit) || i.canUpload === false); }; /* free tracks until launch: songs are never full */ /* free accounts: past 5 GB songs stay on the computer */
 const onlyOnMsg = () => { const d = ((HUB.snap && HUB.snap.devices) || []).filter(x => x.kind === 'desktop' && !x.self && x.name).sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || (b.lastSeen || 0) - (a.lastSeen || 0))[0]; return 'Only on ' + (d ? d.name : 'your computer') + '. Not in your cloud. Get cloud storage in Settings.'; };
 async function cloudDownload(c, quiet) {
   const C = CLD(); if (!C) { toast('Sign in to download this project'); acctPop(); return; } if (!c || cloudDownload.busy) return; cloudDownload.busy = true;
@@ -21791,10 +21791,10 @@ const bytes = b => { b = +b || 0; return b >= 1024 ** 4 ? (b / 1024 ** 4).toFixe
    the cloud manager (removing your own files), which every plan has. The same contract for other clients: docs/ports.md › Storage meter. */
 const MTR = { info: null, at: 0, uid: null, busy: null };
 const MTR_NAMES = { free: 'Free', listener: 'Listener', artist: 'Artist', producer: 'Producer', collective: 'Collective', label: 'Label', supporter: 'Supporter' };
-const MTR_KEEP = ['tier', 'bytes', 'limit', 'plan', 'trialEnds', 'planUntil', 'canUpload', 'enforced', 'drawerSync', 'pro', 'libraryAt'];
+const MTR_KEEP = ['freeTracks', 'tier', 'bytes', 'limit', 'plan', 'trialEnds', 'planUntil', 'canUpload', 'enforced', 'drawerSync', 'pro', 'libraryAt'];
 function mtrInfo() { const u = UI.acct && UI.acct.uid; if (MTR.info && (!u || !MTR.uid || MTR.uid === u)) return MTR.info; const i = S.cloud && S.cloud.info; return i && i.limit > 0 ? i : null; }
 const mtrGB = b => { b = Math.max(0, +b || 0); if (b >= 1024 ** 4) return +(b / 1024 ** 4).toFixed(b >= 10 * 1024 ** 4 ? 0 : 1) + ' TB'; if (b >= .1 * 1024 ** 3 || !b) return +(b / 1024 ** 3).toFixed(b >= 10 * 1024 ** 3 ? 0 : 1) + ' GB'; return b >= 1048576 ? Math.round(b / 1048576) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; };
-function mtrPlan(i) { const d = t => new Date(t).toLocaleDateString(); if (i.plan === 'trial') return 'Free plan' + (i.trialEnds ? ' · free week ends ' + d(i.trialEnds) : '');
+function mtrPlan(i) { const d = t => new Date(t).toLocaleDateString(); if (i.freeTracks) return 'Unlimited songs · free until launch'; if (i.plan === 'trial') return 'Free plan' + (i.trialEnds ? ' · free week ends ' + d(i.trialEnds) : '');
   return (MTR_NAMES[i.plan] || MTR_NAMES[i.tier] || 'Free') + ' plan' + (i.planUntil ? ' · until ' + d(i.planUntil) : ''); }
 function mtrOf(i) { if (!i || !(i.limit > 0)) return null; const used = Math.max(0, +i.bytes || 0), lim = +i.limit, f = used / lim;
   return { used, lim, left: Math.max(0, lim - used), pct: Math.min(100, f * 100), lvl: f >= 1 ? 'full' : f >= .9 ? 'l90' : f >= .8 ? 'l80' : 'ok', plan: mtrPlan(i), ended: i.canUpload === false }; }
