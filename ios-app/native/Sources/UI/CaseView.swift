@@ -312,7 +312,15 @@ struct CaseView: UIViewRepresentable {
     }
 
     func updateUIView(_ v: SCNView, context: Context) {
-        if context.coordinator.source !== scene { v.scene = context.coordinator.stage(scene); v.pointOfView = context.coordinator.camera }
+        if context.coordinator.source !== scene {
+            // another album (owner, Dec 12: the CD Player still crashed on a switch while playing): stage() moves the turning
+            // and hovering nodes into the new scene, so the old scene leaves the view first and the swap is done under
+            // SceneKit's lock, never while the render thread is drawing or measuring the old one
+            SCNTransaction.lock()
+            v.scene = nil
+            v.scene = context.coordinator.stage(scene); v.pointOfView = context.coordinator.camera
+            SCNTransaction.unlock()
+        }
         context.coordinator.fit(v.bounds.size)
         context.coordinator.turn(turning)
         context.coordinator.record(in: recordIn, animated: true)
@@ -354,7 +362,8 @@ struct CaseView: UIViewRepresentable {
             let back: Bool = facing.z < 0
             if back != lastBack, let ob = onBack { lastBack = back; DispatchQueue.main.async { ob(back) } }
             var now: (CGPoint, CGFloat)?
-            if let rec = recNode {
+            // only a disc in the scene being drawn: mid-swap the render thread can still hold the last album's frame
+            if let rec = recNode, let root = r.scene?.rootNode, rec.hasAncestor(root) {
                 let p = rec.presentation
                 if !p.isHidden && p.opacity > 0.05 {
                     let (lo, hi) = rec.boundingBox
