@@ -136,12 +136,12 @@ struct MoreSettingsView: View {
     }
 }
 
-private extension View {
+extension View {
     /// Settings readable in every theme, as the desktop's (owner): the ink on the panels, large clear headings.
     func settingsLook() -> some View { modifier(SettingsLook()) }
 }
 
-private struct SettingsLook: ViewModifier {
+struct SettingsLook: ViewModifier {
     @Environment(\.theme) private var t
     func body(content: Content) -> some View {
         content
