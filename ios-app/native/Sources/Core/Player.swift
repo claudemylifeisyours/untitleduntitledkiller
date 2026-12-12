@@ -35,7 +35,11 @@ struct QueueItem: Identifiable, Equatable {
     @Published private(set) var queue: [QueueItem] = []
     @Published private(set) var index = -1
     @Published private(set) var playing = false
-    @Published private(set) var time: Double = 0
+    /// Where the song is. NOT published: the 4-a-second tick used to redraw every screen that watches the player (the
+    /// full player with its 3D case, the island, the CD Player), which made screens glitch. The tick feeds `clock`; only
+    /// the small readouts that show the time watch it. Any other change of place (seek, new song, stop) still publishes.
+    private(set) var time: Double = 0 { didSet { if clock.time != time { clock.time = time } } }
+    let clock = PlayClock()
     @Published private(set) var duration: Double = 0
     @Published private(set) var peaks: [Float] = []
     @Published var shuffle = false
@@ -97,7 +101,7 @@ struct QueueItem: Identifiable, Equatable {
         tick = av.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] t in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                if self.seekingTo == nil { self.time = t.seconds.isFinite ? t.seconds : 0 }
+                if self.seekingTo == nil { self.time = t.seconds.isFinite ? t.seconds : 0 } // only `clock` publishes this
                 // the lock screen and Control Center learn the length only from nowPlaying(): it wasn't known yet when
                 // the song started, so the panel showed "--:--" and an empty bar (owner)
                 var refresh = false
@@ -217,7 +221,7 @@ struct QueueItem: Identifiable, Equatable {
         var len: Double = d["d"] as? Double ?? 0
         if len <= 0, at < rows.count, let tid = rows[at]["t"], let tr = lib.track(tid) { len = tr.dur }
         duration = max(0, len)
-        time = len > 0 ? min(t, len) : t
+        objectWillChange.send(); time = len > 0 ? min(t, len) : t
         // Control Center shows the paused song and its cover again after a relaunch, not just "Music Player" (owner, Dec 12)
         nowPlaying(); loadArt(items[idx])
         let key = items[idx].waveKey, id = items[idx].id
@@ -329,7 +333,7 @@ struct QueueItem: Identifiable, Equatable {
     func pause() { if fetching { holdPlay = true }; av.pause(); playing = false; nowPlaying() }
     /// The song restored after a relaunch: where it was, once the item can take a seek (an item not yet ready can throw).
     private func seekWhenReady(_ pi: AVPlayerItem, to s: Double) {
-        seekingTo = s; time = s
+        objectWillChange.send(); seekingTo = s; time = s
         Task { @MainActor [weak self] in
             var n = 0
             while pi.status == .unknown, n < 100 { try? await Task.sleep(for: .milliseconds(100)); n += 1 }
@@ -373,14 +377,14 @@ struct QueueItem: Identifiable, Equatable {
     func seek(_ s: Double) {
         if Hub.shared.drive(.seek(s)) { return }
         // the restored song before play: the place it will start from
-        if av.currentItem == nil, resumeId != nil, resumeId == current?.id { resumeAt = s; time = s; return }
+        if av.currentItem == nil, resumeId != nil, resumeId == current?.id { objectWillChange.send(); resumeAt = s; time = s; return }
         seekGen += 1; let gen = seekGen; seekingTo = s
         // a few hundredths either way: an exact seek in a streamed file waits for a full decode and stutters
         let tol = CMTime(value: 1, timescale: 20)
         av.seek(to: CMTime(seconds: s, preferredTimescale: 600), toleranceBefore: tol, toleranceAfter: tol) { [weak self] _ in
             Task { @MainActor [weak self] in guard let self, self.seekGen == gen else { return }; self.seekingTo = nil }
         }
-        time = s; nowPlaying()
+        objectWillChange.send(); time = s; nowPlaying()
         Hub.shared.push(claim: false)
     }
 
@@ -741,4 +745,10 @@ enum Waveform {
         let m = out.max() ?? 1
         return m > 0 ? out.map { $0 / m } : out
     }
+}
+
+/// The player's place in the song, published on its own (4 times a second while playing): only the views that show the
+/// time watch it, so the tick never redraws a whole screen.
+@MainActor final class PlayClock: ObservableObject {
+    @Published var time: Double = 0
 }

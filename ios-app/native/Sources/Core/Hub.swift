@@ -189,7 +189,8 @@ import Combine
         libIn(j)
         if let n = (j["now"] as? NSNumber)?.doubleValue { skew = n - nowLocal() }
         let L = (j["devices"] as? [[String: Any]]) ?? []
-        devices = L.compactMap { d in
+        // assigned only when they changed: every hub message used to republish them and redraw the player and island
+        let nd: [Device] = L.compactMap { d in
             guard let id = d["id"] as? String, id != deviceId else { return nil }
             var x = Device(id: id, name: (d["name"] as? String) ?? "Computer", kind: (d["kind"] as? String) ?? "", canOpenDaw: (d["canOpenDaw"] as? Bool) ?? false)
             x.label = (d["label"] as? String) ?? ""
@@ -198,8 +199,10 @@ import Combine
             x.sync = (d["sync"] as? Bool) ?? true
             return x
         }
+        if nd != devices { devices = nd }
         let was = active
-        active = j["active"] as? String
+        let na = j["active"] as? String
+        if na != active { active = na }
         rawState = (j["state"] as? [String: Any]).map { RState($0) }
         refreshRemote()
         let moved = active != was && active != nil && active != deviceId

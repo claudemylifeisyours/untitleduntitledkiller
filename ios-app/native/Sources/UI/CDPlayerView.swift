@@ -379,8 +379,9 @@ private struct CDDial: View {
 private struct CDClock: View {
     var scrub: Double?
     @ObservedObject private var p = Player.shared
+    @ObservedObject private var c = Player.shared.clock
     var body: some View {
-        let now: Double = scrub ?? p.time
+        let now: Double = scrub ?? c.time
         LCD(text: clock(now) + " / " + clock(p.duration), size: 14)
     }
 }
