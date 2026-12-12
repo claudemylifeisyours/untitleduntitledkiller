@@ -82,10 +82,7 @@ struct StorageView: View {
         let top: Int64 = max(1, list.map { max($0.cloudBytes, $0.phoneBytes) }.max() ?? 1)
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                if !lib.guest {
-                    Meter(title: "Compass cloud", icon: "icloud", value: used, limit: limit,
-                          note: loading ? "Checking your cloud…" : err != nil ? "Not checked" : limit > 0 ? "\(Self.b(used)) of \(Self.b(limit)) used" : "\(Self.b(used)) used")
-                }
+                // no cloud meter: songs in the cloud are unlimited (owner, Dec 12)
                 Meter(title: "This iPhone", icon: "iphone", value: phoneTotal, limit: 0,
                       note: "\(Self.b(phoneTotal)) · songs \(Self.b(phone.values.reduce(0, +))), covers \(Self.b(covers))")
                 if let err { Text(err).font(.compass(15)).foregroundStyle(t.danger) }

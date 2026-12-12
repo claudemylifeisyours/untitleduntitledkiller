@@ -74,7 +74,8 @@ struct AccountSection: View {
                 if let e = auth.error { Text(e).font(.compass(14)).foregroundStyle(t.danger) }
             }
             // owner: manage storage, cloud or local: what takes the most room, what can go from this iPhone, what is backed up
-            NavigationLink { StorageView() } label: { Label("Project storage", systemImage: "internaldrive") }
+            // songs in the cloud are unlimited (owner, Dec 12): no cloud meter; this counts the music kept on this iPhone
+            NavigationLink { StorageView() } label: { DownloadsCard() }
             if auth.user != nil {
                 Button(role: .destructive, action: signOut) { Text("Sign out").font(.compass(17, .bold)).frame(maxWidth: .infinity) }
             }
@@ -128,4 +129,59 @@ struct MoveMusicSheet: View {
         .interactiveDismissDisabled(migration.busy != nil)
     }
     private func close() { migration.offer = false; dismiss() }
+}
+
+/// Settings › Account: the music downloaded to this iPhone (owner, Dec 12, from the desktop's account card): how much it
+/// takes, against the iPhone's room, with what is left. Opens Storage, where downloads can be removed.
+struct DownloadsCard: View {
+    @EnvironmentObject private var offline: Offline
+    @Environment(\.theme) private var t
+    @State private var music: Int64 = 0
+    @State private var total: Int64 = 0
+    @State private var free: Int64 = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Downloaded music").font(.compass(15)).foregroundStyle(t.ink2)
+                Spacer()
+                Text("Storage").font(.compass(15, .bold)).foregroundStyle(t.accent)
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(total > 0 ? "\(StorageView.b(music)) of \(StorageView.b(total))" : StorageView.b(music)).font(.compass(20, .heavy)).foregroundStyle(t.ink)
+                Spacer()
+                Text("This iPhone").font(.compass(14)).foregroundStyle(t.ink2)
+            }
+            GeometryReader { g in
+                Capsule().fill(t.field).overlay(alignment: .leading) {
+                    Capsule().fill(t.accent).frame(width: max(8, g.size.width * share))
+                }
+            }.frame(height: 10)
+            HStack {
+                Text(total > 0 ? "\(StorageView.b(free)) free on this iPhone" : " ").font(.compass(14)).foregroundStyle(t.ink2)
+                Spacer()
+                Text(percent).font(.compass(14)).foregroundStyle(t.ink2).monospacedDigit()
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+        .task { await load() }
+    }
+
+    private var share: Double { total > 0 ? min(1, Double(music) / Double(total)) : 0 }
+    private var percent: String {
+        guard total > 0, music > 0 else { return "0%" }
+        let p = share * 100
+        return p < 1 ? "<1%" : String(Int(p.rounded())) + "%"
+    }
+
+    private func load() async {
+        let o = offline
+        let (m, tot, fr): (Int64, Int64, Int64) = await Task.detached(priority: .utility) {
+            let home = URL(fileURLWithPath: NSHomeDirectory())
+            let v = try? home.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey])
+            return (await o.bytes, Int64(v?.volumeTotalCapacity ?? 0), v?.volumeAvailableCapacityForImportantUsage ?? 0)
+        }.value
+        music = m; total = tot; free = fr
+    }
 }
