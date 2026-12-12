@@ -200,6 +200,22 @@ import AVFoundation
         return final
     }
 
+    /// The owner's two videos from one export (owner, Dec 12): a square one (1:1) and an Instagram story (9:16), in
+    /// that order, with the same length, resolution, quality and music. `progress` runs 0 to 1 across both. The Shape
+    /// choice is not used.
+    static func renderBoth(scene: SCNScene, vinyl: Bool, project: String, options o: Options = Options(),
+                           progress: @escaping (Double) -> Void) async throws -> [URL] {
+        var out: [URL] = []
+        for (i, r) in [Ratio.square, .tall].enumerated() {
+            var oi = o; oi.ratio = r
+            let u = try await render(scene: scene, vinyl: vinyl, name: fileName(project: project, vinyl: vinyl, oi), options: oi) { p in
+                progress((Double(i) + p) / 2)
+            }
+            out.append(u)
+        }
+        return out
+    }
+
     /// A frame into the writer's pixel buffer.
     private static func pixels(_ img: UIImage, _ pool: CVPixelBufferPool, _ W: Int, _ H: Int) -> CVPixelBuffer? {
         var out: CVPixelBuffer?
@@ -314,7 +330,7 @@ import AVFoundation
     ]
 
     /// The copied model in the studio, posed for any moment of the take.
-    private final class Stage {
+    final class Stage {
         let scene = SCNScene()
         let camera = SCNNode()
         /// turns the model about the part in view

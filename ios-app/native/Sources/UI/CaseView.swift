@@ -749,6 +749,7 @@ struct CaseView: UIViewRepresentable {
             hover.childNodes.forEach { $0.removeFromParentNode() }
             spin.eulerAngles = SCNVector3(0, 0, 0); face = 0
             isoNode.position = SCNVector3Zero; lidIsOpen = false
+            if free { CreatorTurn.last = nil } // the Creator's case starts front on again
             // spin > isoNode > model: isoNode carries a part view's centring, so the turn stays around the part
             isoNode.addChildNode(m); spin.addChildNode(isoNode); hover.addChildNode(spin)
             stage.rootNode.addChildNode(hover)
@@ -845,6 +846,7 @@ struct CaseView: UIViewRepresentable {
             SCNTransaction.begin(); SCNTransaction.animationDuration = reduce ? 0 : 0.45
             spin.simdOrientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
             SCNTransaction.commit()
+            CreatorTurn.last = nil
         }
 
         /// The print keys a part view shows (desktop c3IsoParts: the tray card is one card, so its back, its inside and
@@ -1056,7 +1058,7 @@ struct CaseView: UIViewRepresentable {
                 spin.eulerAngles.y += Float(d.x) * 0.012
                 if free { spin.eulerAngles.x += Float(d.y) * 0.012 }
             default:
-                if free { return } // the Creator: it stays where it is let go
+                if free { CreatorTurn.last = spin.simdOrientation; return } // the Creator: it stays where it is let go (Showcase pictures' Current view)
                 // it settles on the face it is nearest, front or back (owner: "with snap")
                 face = Self.nearestFace(spin.eulerAngles.y)
                 if turningNow { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") } else { settle() }
