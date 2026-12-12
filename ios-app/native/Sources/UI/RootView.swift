@@ -14,6 +14,7 @@ struct RootView: View {
     @Environment(\.theme) private var t
     @State private var messages = false
     @State private var launcher = false
+    @State private var social = false
     @State private var station = false
     @State private var cdPlayer = false
     @State private var settings = false
@@ -113,6 +114,7 @@ struct RootView: View {
                 if side { SideMenu(close: { withAnimation(.spring(duration: 0.3)) { side = false } },
                                    openSettings: { withAnimation(.spring(duration: 0.3)) { side = false }; settings = true },
                                    openLauncher: { withAnimation(.spring(duration: 0.3)) { side = false }; launcher = true },
+                                   openSocial: { withAnimation(.spring(duration: 0.3)) { side = false }; social = true },
                                    openMessages: { withAnimation(.spring(duration: 0.3)) { side = false }; messages = true },
                                    openStation: { withAnimation(.spring(duration: 0.3)) { side = false }; station = true },
                                    openCDPlayer: { withAnimation(.spring(duration: 0.3)) { side = false }; cdPlayer = true })
@@ -134,6 +136,7 @@ struct RootView: View {
         }
         .onChange(of: openPage.ref) { _, _ in blades = false }
         .fullScreenCover(isPresented: $messages) { MessagesIsland(close: { messages = false }).presentationBackground(.clear) } // clear: the Library shows around the island and behind it while it is pulled away
+        .fullScreenCover(isPresented: $social) { SocialView(close: { social = false }, openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }) }
         .fullScreenCover(isPresented: $launcher) { LauncherView(close: { launcher = false }, openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }) }
         .fullScreenCover(isPresented: $station) { StationView(close: { station = false }) } // the games console, landscape
         .fullScreenCover(isPresented: $cdPlayer) { CDPlayerView(close: { cdPlayer = false }, openSide: { withAnimation(.spring(duration: 0.35)) { side = true } }) }
@@ -924,6 +927,7 @@ struct SideMenu: View {
     var close: () -> Void
     var openSettings: () -> Void
     var openLauncher: () -> Void
+    var openSocial: () -> Void
     var openMessages: () -> Void
     var openStation: () -> Void
     var openCDPlayer: () -> Void
@@ -944,6 +948,8 @@ struct SideMenu: View {
                 row("CD Player", "disc", tap: openCDPlayer) // the desktop's CD Player icon
                 // Launcher: projects on the computer, so not for a guest or a listener (owner, Dec 8)
                 if !auth.guest && mode.projects { row("Launcher", "cube", sub: "Your projects on your computer", tap: openLauncher) }
+                // Social under Launcher, the desktop's order (owner, Dec 12)
+                if !auth.guest { row("Social", symbol: "person.2", tap: openSocial) }
                 if !auth.guest { row("Messages", "mail", badge: lib.unread + lib.newNotes, tap: openMessages) }
                 // Feed, Music Store and Creator hidden until they work on the phone (owner, Dec 8: hide what does not work yet)
                 row("Compass Station", symbol: "gamecontroller", sub: "Games", tap: openStation)

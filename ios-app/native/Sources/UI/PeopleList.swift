@@ -39,6 +39,10 @@ struct PeopleList: View {
 
     var handle: String
     @State var kind: Kind
+    /// The lists offered as tabs (Social's Followers · Following shows only those two, owner Dec 12).
+    var kinds: [Kind] = Kind.allCases
+    /// Social: the @you header, which closes the list and opens your profile.
+    var onMe: (() -> Void)? = nil
     @Environment(\.theme) private var t
     @EnvironmentObject private var auth: Auth
     @State private var people: [Person] = []
@@ -55,9 +59,19 @@ struct PeopleList: View {
     var body: some View {
         CompassSheet {
             VStack(alignment: .leading, spacing: 12) {
-                Text(kind.title).font(.compass(24, .heavy)).foregroundStyle(t.ink).padding(.horizontal, 6)
+                if let onMe {
+                    Button(action: onMe) {
+                        HStack(spacing: 8) {
+                            ProfileAvatar(size: 30, status: false)
+                            Text("@" + handle).font(.compass(20, .heavy))
+                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .heavy)).foregroundStyle(t.ink3)
+                        }.foregroundStyle(t.ink)
+                    }.buttonStyle(.plain).padding(.horizontal, 6).accessibilityLabel("Your profile")
+                } else {
+                    Text(kind.title).font(.compass(24, .heavy)).foregroundStyle(t.ink).padding(.horizontal, 6)
+                }
                 Picker("List", selection: $kind) {
-                    ForEach(Kind.allCases) { k in Text(k.title).tag(k) }
+                    ForEach(kinds) { k in Text(k.title).tag(k) }
                 }.pickerStyle(.segmented)
                 if let error {
                     Text(error).font(.compass(15)).foregroundStyle(t.danger).frame(maxWidth: .infinity)
@@ -77,10 +91,13 @@ struct PeopleList: View {
         }
         .task(id: kind) { await load(more: false) }
         .sheet(item: $open) { o in ProfileView(handle: o.handle).compassSheet() }
-        .confirmationDialog("Unfollow @" + (unfollowing?.handle ?? "") + "?",
+        // Friends or Following asks first (owner, Dec 12): Unfollow (ends a friendship), Mute, View profile
+        .confirmationDialog(unfollowing.map { $0.followsYou ? "You're friends with @\($0.handle). Unfollowing ends the friendship." : "@" + $0.handle } ?? "",
                             isPresented: Binding(get: { unfollowing != nil }, set: { if !$0 { unfollowing = nil } }),
                             titleVisibility: .visible, presenting: unfollowing) { p in
-            Button("Unfollow", role: .destructive) { Task { await toggle(p) } }
+            Button("Unfollow @" + p.handle, role: .destructive) { Task { await toggle(p) } }
+            Button("Mute") { Task { await SocialAPI.mute(p.handle) } }
+            Button("View profile") { open = Open(handle: p.handle) }
             Button("Cancel", role: .cancel) {}
         }
     }
@@ -110,7 +127,8 @@ struct PeopleList: View {
     }
 
     private func followKey(_ p: Person) -> some View {
-        let label: String = p.following == "ok" ? "Following" : p.following == "pending" ? "Requested" : p.followsYou ? "Follow back" : "Follow"
+        // a friend is a mutual follow (the server's rule): Add friend, Follow back, Requested, Friends (owner, Dec 12)
+        let label: String = p.following == "ok" ? (p.followsYou ? "Friends" : "Following") : p.following == "pending" ? "Requested" : p.followsYou ? "Follow back" : "Add friend"
         return Button { if p.following == "ok" { unfollowing = p } else { Task { await toggle(p) } } } label: {
             Text(label).font(.compass(15, .bold)).padding(.horizontal, 12).frame(minHeight: 36)
         }
