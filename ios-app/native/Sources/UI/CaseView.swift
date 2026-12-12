@@ -92,6 +92,12 @@ struct AlbumArt3D: View {
     /// project loaded its cover again)
     /// A Creator design saved since: the case is drawn again from it.
     private var creatorStamp: String { if case .col(let id) = ref { return "|" + String(creator.stamp[id] ?? 0) }; return "" }
+    /// What the case is loaded for: a change loads it again (split out of `body`: one expression was too slow for the type checker).
+    private var loadKey: String {
+        let a: String = art?.absoluteString ?? ""
+        let f: String = flat && !ignoreFlat ? "|flat" : ""
+        return ref.id + shownFmt.rawValue + prefs.global.rawValue + a + creatorStamp + f
+    }
     private var coverKey: String? { if case .col(let id) = ref, let c = Library.shared.col(id)?.cover { return "art:" + c }; return nil }
     /// The kept picture of this card as it stands (its case, its record in or out, its size), if there is one.
     private func cardPicture(_ s: SCNScene) -> UIImage? {
@@ -149,7 +155,7 @@ struct AlbumArt3D: View {
         .animation(.easeOut(duration: 0.35), value: scene != nil && (ignoreFlat || !flat))
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
-        .task(id: ref.id + shownFmt.rawValue + prefs.global.rawValue + (art?.absoluteString ?? "") + creatorStamp + (flat && !ignoreFlat ? "|flat" : "")) {
+        .task(id: loadKey) {
             // Flat cover: no case is shown, so none is fetched, parsed or built (owner, Dec 10: opening an album lagged
             // with flat covers too; the page loaded and built the CD or vinyl it never showed)
             if flat && !ignoreFlat { return }
