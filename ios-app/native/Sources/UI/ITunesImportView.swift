@@ -77,11 +77,9 @@ struct ITunesImportView: View {
 struct AppleMusicBadge: View {
     var size: CGFloat = 18
     var body: some View {
-        Image(systemName: "music.note").font(.system(size: size * 0.6, weight: .bold)).foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0xfa5c70), Color(hex: 0xfa233b)], startPoint: .top, endPoint: .bottom)))
-            .accessibilityLabel("From iTunes")
+        // Apple's official Apple Music app icon (owner, Dec 12), from Assets.
+        Image("AppleMusic").resizable().interpolation(.high).frame(width: size, height: size)
+            .accessibilityLabel("From Apple Music")
     }
 }
 
