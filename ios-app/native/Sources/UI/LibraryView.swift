@@ -438,6 +438,7 @@ struct ComputerBadge: View {
 
 struct ColCard: View {
     @ObservedObject private var prefs = CoverPrefs.shared // a cover choice shows at once
+    @ObservedObject private var up = Uploads.shared // the ring while it is brought in
     var c: Col
     @EnvironmentObject private var lib: Library
     @EnvironmentObject private var offline: Offline
@@ -462,6 +463,7 @@ struct ColCard: View {
     }
     /// While the project downloads whole: the share of its songs on this iPhone.
     private func ring(_ tracks: [Track]) -> Double? {
+        if let p = Uploads.shared.arrivingAlbums[c.id] { return p } // being brought in from the music library
         guard offline.albums.contains(AlbumRef.col(c.id).id), !tracks.isEmpty else { return nil }
         let done: Int = tracks.filter { offline.has($0.fileKey) || LocalMigration.isOnThisPhone($0.fileKey) }.count
         return Double(done) / Double(tracks.count)

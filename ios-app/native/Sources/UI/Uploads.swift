@@ -12,6 +12,11 @@ import UniformTypeIdentifiers
     @Published var status: String?
     /// The island for a few seconds after
     @Published var notice: String?
+    /// Songs listed on their album's page before their audio is here (owner, Dec 12): track id → how much is copied (0...1).
+    /// They show dimmed with a ring and can't be played until they're gone from here.
+    @Published var arriving: [String: Double] = [:]
+    /// Albums being brought in: project id → the share of its songs here (the Library card's ring).
+    @Published var arrivingAlbums: [String: Double] = [:]
     /// Songs waiting for Move to (track ids), the album they sit in without an account, and the first one's title
     @Published var moving: [String] = []
     var from: String?
@@ -59,13 +64,17 @@ import UniformTypeIdentifiers
 
     // MARK: From your music library
 
+    /// No island while it comes in (owner, Dec 12): its page opens with every song listed, dimmed until each one's audio
+    /// is here.
     func importAlbum(_ a: ITunesLibrary.Album, lib: Library) {
-        status = "Getting " + a.title + " ready…"
         run {
             do {
-                let id = try await ITunesLibrary.importAlbum(a, lib: lib) { s in self.status = s }
+                let id = try await ITunesLibrary.importAlbum(a, lib: lib, listed: { colId in
+                    await lib.load()
+                    NotificationCenter.default.post(name: .compassOpenAlbum, object: AlbumRef.col(colId))
+                })
                 await lib.load()
-                self.ready(a.title)
+                if UIApplication.shared.applicationState != .active { self.ready(a.title) }
                 // its Compass Music Store counterpart, looked up now in the background, so Share answers at once (owner, Dec 12)
                 Task { await StoreMatch.remember(id, title: a.title, artist: a.artist) }
             } catch {

@@ -49,6 +49,7 @@ struct TrackList: View {
     var onGap: ((Int?) -> Void)? = nil
     @AppStorage(PageLayout.key) private var layout = PageLayout.compass
     @Environment(\.theme) private var t
+    @ObservedObject private var up = Uploads.shared
     @State private var listFrame: CGRect = .zero
 
     @State private var live: [String]?
@@ -82,7 +83,11 @@ struct TrackList: View {
                     let shut: Bool = (on && outside) || sent == id
                     let tall: CGFloat? = shut ? 0 : nil
                     let gap: CGFloat = incoming && gapAt == i ? gapH : 0
+                    let coming: Double? = up.arriving[id]
                     row(l, n: (live == nil || !canReorder) ? l.n : i + 1) // a held search hit keeps its own number
+                        // still being brought in: dimmed (not hollow; owner, Dec 12) with its ring, and it can't play yet
+                        .opacity(coming == nil ? 1 : 0.35)
+                        .overlay(alignment: .trailing) { if let c = coming { ArrivingRing(p: c).padding(.trailing, 100) } }
                         .background { if lit == id { LitRow() } }
                         .id(id) // the instrumental tag scrolls here
                         // each row's place, measured once when a song is lifted (as ReorderGrid), not on every scroll frame;
@@ -98,7 +103,7 @@ struct TrackList: View {
                         .offset(y: on && (canReorder || onCarry != nil) ? offset(id) : 0) // a list that cannot reorder never lets a song wander (owner: no moving songs in albums)
                         .zIndex(on ? 10 : 0)
                         .contentShape(Rectangle())
-                        .onTapGesture { if held == nil, let k = lines.firstIndex(where: { $0.id == id }) { onTap(k) } }
+                        .onTapGesture { if up.arriving[id] != nil { Haptic.tick(); return }; if held == nil, let k = lines.firstIndex(where: { $0.id == id }) { onTap(k) } }
                         // VoiceOver cannot hold and slide: the same reorder, one place at a time
                         .accessibilityActions {
                             if canReorder {
@@ -339,3 +344,18 @@ struct EqBars: View {
 }
 
 
+
+/// A small ring filling as a song's audio is copied in.
+struct ArrivingRing: View {
+    var p: Double
+    @Environment(\.theme) private var t
+    var body: some View {
+        ZStack {
+            Circle().stroke(t.ink.opacity(0.18), lineWidth: 2)
+            Circle().trim(from: 0, to: max(0.04, min(1, p))).stroke(t.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(.degrees(-90))
+        }
+        .frame(width: 18, height: 18)
+        .animation(.linear(duration: 0.15), value: p)
+        .accessibilityLabel("Coming in")
+    }
+}

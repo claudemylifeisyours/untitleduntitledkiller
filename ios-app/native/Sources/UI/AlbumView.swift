@@ -525,9 +525,11 @@ struct AlbumView: View {
 
     /// What plays when the project plays: every disc in order, except those set to play on their own (desktop playTracks).
     private var playRows: [Row] {
-        guard let c = col, c.hasDiscs else { return rows }
-        let r = (c.discs ?? []).filter { $0.solo != true }.flatMap { d in rows.filter { c.discId(of: $0.id) == d.id } }
-        return r.isEmpty ? rows : r // every disc plays on its own: Play still plays the album
+        // songs still being brought in are left out until their audio is here
+        let here = rows.filter { Uploads.shared.arriving[$0.id] == nil }
+        guard let c = col, c.hasDiscs else { return here }
+        let r = (c.discs ?? []).filter { $0.solo != true }.flatMap { d in here.filter { c.discId(of: $0.id) == d.id } }
+        return r.isEmpty ? here : r // every disc plays on its own: Play still plays the album
     }
     private var canEditDiscs: Bool { guard let c = col else { return false }; return canReorder && !lib.guest && (isProject(c) || c.isLocalAlbum) }
 

@@ -63,8 +63,8 @@ struct ITunesImportView: View {
         }.disabled(already)
     }
 
-    /// Brings one album in behind the Library and closes (owner, Dec 8): the island shows it coming in, then
-    /// "<Album> ready for listening" (a notification if the app was left).
+    /// Brings one album in and closes: its page opens with every song listed, each dimmed until its audio is here
+    /// (owner, Dec 12: no island); a notification says it's ready if the app was left.
     private func go(_ a: ITunesLibrary.Album) {
         Uploads.shared.importAlbum(a, lib: lib)
         done()

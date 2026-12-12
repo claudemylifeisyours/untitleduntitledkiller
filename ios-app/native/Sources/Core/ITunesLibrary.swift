@@ -46,7 +46,7 @@ import UIKit
     }
 
     /// Brings one album in as a local album. Returns the new album's id.
-    static func importAlbum(_ a: Album, lib: Library, progress: @escaping (String) -> Void) async throws -> String {
+    static func importAlbum(_ a: Album, lib: Library, listed: @escaping @MainActor (String) async -> Void) async throws -> String {
         let colId = try await lib.newProject(name: a.title, artists: a.artist.isEmpty ? [] : [a.artist], localAlbum: true)
         ITunesMarks.mark(colId, album: a.id)
         if let img = a.art, let jpg = img.jpegData(compressionQuality: 0.9) {
@@ -56,29 +56,40 @@ import UIKit
             await lib.apply(["op": "setCover", "colId": colId, "coverId": coverId])
             try? FileManager.default.removeItem(at: f)
         }
+        // every song's place and details first, so the page shows the whole album at once (owner, Dec 12); each is
+        // dimmed until its audio is copied in below
+        let up = await Uploads.shared
+        let ids: [String] = a.songs.map { _ in Edits.newId() }
+        await MainActor.run { for id in ids { up.arriving[id] = 0 }; up.arrivingAlbums[colId] = 0 }
         for (n, s) in a.songs.enumerated() {
-            progress("Copying \(n + 1) of \(a.songs.count): \(s.title ?? "")")
-            let f = try await copyOut(s)
-            // the audio stays on this iPhone: kept under the song's key, and only the song's details go to the account
-            let id = Edits.newId(), size = (try? FileManager.default.attributesOfItem(atPath: f.path)[.size] as? Int) ?? 0
+            let track: [String: Any] = ["id": ids[n], "title": s.title ?? "Untitled", "artist": s.artist ?? a.artist, "ext": "m4a", "dur": s.playbackDuration, "size": 0,
+                                        "added": Int(Date().timeIntervalSince1970 * 1000) + n]
+            await lib.apply(["op": "addTrack", "track": track, "colId": colId])
+        }
+        await listed(colId)
+        defer { Task { @MainActor in for id in ids { up.arriving[id] = nil }; up.arrivingAlbums[colId] = nil } }
+        for (n, s) in a.songs.enumerated() {
+            let id = ids[n]
+            // the audio stays on this iPhone, kept under the song's key
+            let f = try await copyOut(s) { p in Task { @MainActor in up.arriving[id] = p } }
             try LocalFiles.put(key: id, file: f)
             try? FileManager.default.removeItem(at: f)
-            let track: [String: Any] = ["id": id, "title": s.title ?? "Untitled", "artist": s.artist ?? a.artist, "ext": "m4a", "dur": s.playbackDuration, "size": size,
-                                        "added": Int(Date().timeIntervalSince1970 * 1000)]
-            await lib.apply(["op": "addTrack", "track": track, "colId": colId])
+            await MainActor.run { up.arriving[id] = nil; up.arrivingAlbums[colId] = Double(n + 1) / Double(a.songs.count) }
         }
         return colId
     }
 
     /// The song's audio as an .m4a file in temp (pass-through when it's already AAC, so no quality is lost).
-    static func copyOut(_ s: MPMediaItem) async throws -> URL {
+    static func copyOut(_ s: MPMediaItem, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> URL {
         guard let src = s.assetURL else { throw API.Failure(message: "“\(s.title ?? "This song")” is not on this iPhone.", status: 0) }
         let asset = AVURLAsset(url: src)
         let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
         let preset = AVAssetExportSession.exportPresets(compatibleWith: asset).contains(AVAssetExportPresetPassthrough) ? AVAssetExportPresetPassthrough : AVAssetExportPresetAppleM4A
         guard let x = AVAssetExportSession(asset: asset, presetName: preset) else { throw API.Failure(message: "Compass Music Player could not read “\(s.title ?? "this song")”.", status: 0) }
         x.outputURL = out; x.outputFileType = .m4a
+        let watch = Task { while !Task.isCancelled { progress(Double(x.progress)); try? await Task.sleep(for: .milliseconds(150)) } }
         await x.export()
+        watch.cancel()
         guard x.status == .completed else { throw x.error ?? API.Failure(message: "Compass Music Player could not copy “\(s.title ?? "this song")”.", status: 0) }
         return out
     }
