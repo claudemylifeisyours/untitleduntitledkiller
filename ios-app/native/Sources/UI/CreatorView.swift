@@ -1,6 +1,7 @@
 import SwiftUI
 import SceneKit
 import PhotosUI
+import CryptoKit
 
 /// The Creator (owner, Dec 12; preview docs/previews/ios-creator-preview.html): a sidebar page where a project gets its
 /// CD (Printer, CD100) or 12 in vinyl, made with the desktop's Simple tools. The design is the desktop's own JSON
@@ -94,7 +95,10 @@ struct CreatorTile: View {
     var col: Col
     @Environment(\.theme) private var t
     @ObservedObject private var store = CreatorStore.shared
+    /// The front as last drawn: kept in memory and on the phone, so the grid shows at once (owner, Dec 12: the tiles
+    /// sat blank; pictures are cached as the covers are)
     @State private var pic: UIImage?
+    @State private var cover: URL?
 
     private var sub: String {
         let cd = store.hasCD(col.id), v = store.hasVinyl(col.id)
@@ -105,13 +109,18 @@ struct CreatorTile: View {
         VStack(alignment: .leading, spacing: 8) {
             ZStack {
                 RoundedRectangle(cornerRadius: 12, style: .continuous).fill(t.panel2)
-                if let pic { Image(uiImage: pic).resizable().aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 4)).padding(14).shadow(color: .black.opacity(0.25), radius: 6, y: 3) }
-                else if store.design(col.id) == nil {
-                    VStack(spacing: 4) {
-                        Text("No design yet").font(.compass(13)).foregroundStyle(t.ink3)
-                        Text("Make a CD").font(.compass(14, .bold)).foregroundStyle(t.accent)
+                Group {
+                    if let pic = pic ?? CreatorTiles.memory(key) { Image(uiImage: pic).resizable().aspectRatio(1, contentMode: .fit) }
+                    // not drawn yet, or a picture of the design could not be had: the project's cover, never a blank card
+                    else if col.cover != nil { Cover(url: cover, key: col.cover.map { "art:" + $0 }, px: CoverCache.small) }
+                    else if store.design(col.id) == nil {
+                        VStack(spacing: 4) {
+                            Text("No design yet").font(.compass(13)).foregroundStyle(t.ink3)
+                            Text("Make a CD").font(.compass(14, .bold)).foregroundStyle(t.accent)
+                        }
                     }
                 }
+                .clipShape(RoundedRectangle(cornerRadius: 4)).padding(14)
             }.aspectRatio(1, contentMode: .fit)
             VStack(alignment: .leading, spacing: 1) {
                 Text(col.name).font(.compass(16, .bold)).lineLimit(1)
@@ -119,17 +128,58 @@ struct CreatorTile: View {
             }.padding(.horizontal, 4)
         }
         .padding(8).island(16)
-        .task(id: col.id + "|" + String(store.stamp[col.id] ?? 0) + "|" + String(store.design(col.id) != nil)) { await draw() }
+        .task(id: key) { await draw() }
     }
 
+    /// Changes whenever the design does (its content, not a counter: the same design keeps its picture across launches).
+    private var key: String { CreatorTiles.key(col.id, store.design(col.id)) }
+
     private func draw() async {
+        if col.cover != nil, cover == nil { cover = await Library.shared.coverURL(col) }
+        let k = key
+        if let m = CreatorTiles.memory(k) { pic = m; return }
+        if let d = await CreatorTiles.disk(k) { pic = d; return }
         guard let full = store.design(col.id) else { pic = nil; return }
         let cd = full["front"] != nil
         guard let d: CJSON = cd ? full : full["vinyl"] as? CJSON else { pic = nil; return }
-        let k: CSheet = cd ? .front : .vFront
+        let sheet: CSheet = cd ? .front : .vFront
         let im = await store.images(for: d)
-        let px: CGFloat = 300 / k.size.width
-        pic = await Task.detached(priority: .utility) { CreatorRender.sheet(k, design: d, px: px, mode: .real, images: im) }.value
+        // a design whose pictures did not all come is not drawn half empty: the cover shows until they do
+        guard CreatorStore.imageKeys(d).allSatisfy({ im[$0] != nil }) else { return }
+        let px: CGFloat = 360 / sheet.size.width
+        let out = await Task.detached(priority: .utility, operation: { CreatorRender.sheet(sheet, design: d, px: px, mode: .real, images: im) }).value
+        CreatorTiles.keep(out, k)
+        pic = out
+    }
+}
+
+/// The Creator grid's pictures: in memory, and as JPEGs in Caches, under the project and a hash of its design.
+@MainActor enum CreatorTiles {
+    private static var mem: [String: UIImage] = [:]
+    private static let dir: URL = {
+        let u = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("creator-tiles", isDirectory: true)
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }()
+    static func key(_ colId: String, _ d: CJSON?) -> String {
+        guard let d, let j = try? JSONSerialization.data(withJSONObject: d, options: [.sortedKeys]) else { return colId + "-none" }
+        let h = SHA256.hash(data: j).prefix(10).map { String(format: "%02x", $0) }.joined()
+        return colId.replacingOccurrences(of: "[^A-Za-z0-9_-]", with: "_", options: .regularExpression) + "-" + h
+    }
+    static func memory(_ k: String) -> UIImage? { mem[k] }
+    static func disk(_ k: String) async -> UIImage? {
+        let f = dir.appendingPathComponent(k + ".jpg")
+        let img: UIImage? = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let i = UIImage(contentsOfFile: f.path) else { return nil }
+            return i.preparingForDisplay() ?? i
+        }.value
+        if let img { mem[k] = img }
+        return img
+    }
+    static func keep(_ img: UIImage, _ k: String) {
+        mem[k] = img
+        let f = dir.appendingPathComponent(k + ".jpg")
+        Task.detached(priority: .utility) { if let j = img.jpegData(compressionQuality: 0.88) { try? j.write(to: f, options: .atomic) } }
     }
 }
 
