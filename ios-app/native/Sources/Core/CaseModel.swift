@@ -57,6 +57,7 @@ import GLTFKit2
     /// Whether this album has a saved case in this format (a quick check; the model itself is fetched by `scene`).
     func has(_ ref: AlbumRef, _ f: Fmt) -> Bool {
         if Auth.shared.guest { return false } // 3D cases are in the cloud: without an account, the flat cover
+        if creatorStamp(ref, f) != nil { return true } // a Creator design is a case of its own
         switch ref {
         case .col(let id): guard let c = Library.shared.col(id), !c.isQuickAlbum else { return false }
             return f == .vinyl ? c.vinyl3d != nil : none[key(ref, f)] == nil
@@ -67,13 +68,14 @@ import GLTFKit2
 
     /// The model if it is already in memory: the album page starts on the case, with no flat cover first (owner).
     func cached(_ ref: AlbumRef, _ f: Fmt) -> SCNScene? {
-        if Auth.shared.guest { return nil }
+        if Auth.shared.guest || phoneDesign(ref, f) { return nil }
         let k = key(ref, f); guard let s = cache[k] else { return nil }; touch(k); return s
     }
 
     /// The model, ready to show, or nil when there is none (then the flat cover).
     func scene(_ ref: AlbumRef, _ f: Fmt) async -> SCNScene? {
         if Auth.shared.guest { return nil } // no network call without an account: the flat cover
+        if phoneDesign(ref, f) { return nil } // made or changed on the phone: its own case (made) is newer than the saved one
         let k = key(ref, f)
         if let s = cache[k] { return s }
         if let t = none[k], t > Date().addingTimeInterval(-3600) { return nil }
@@ -99,6 +101,7 @@ import GLTFKit2
     /// record half out. Kept in memory like a real case.
     func made(_ ref: AlbumRef, _ f: Fmt, art: URL?) async -> SCNScene? {
         let k = key(ref, f) + "|made"
+        if let s = await creatorCase(ref, f) { return s }
         guard let u = art else { return nil }
         let ck = CoverCache.key(u)
         if let s = cache[k], madeArt[k] == ck { return s }
@@ -169,9 +172,37 @@ import GLTFKit2
     }
     func madeCached(_ ref: AlbumRef, _ f: Fmt, art: URL?) -> SCNScene? {
         let k = key(ref, f) + "|made"
+        if let st = creatorStamp(ref, f) { guard let s = cache[k], madeArt[k] == st else { return nil }; touch(k); return s }
         guard let s = cache[k], let u = art, madeArt[k] == CoverCache.key(u) else { return nil }
         touch(k); return s
     }
+    /// A project with a Creator design (owner, Dec 12: CDs and vinyls are made on the phone too): its case is drawn
+    /// from the design, in place of the one made from the cover. The desktop's own saved model still wins unless the
+    /// design was made or changed on this phone (it is newer than any saved model then).
+    private func creatorStamp(_ ref: AlbumRef, _ f: Fmt) -> String? {
+        guard case .col(let id) = ref else { return nil }
+        let c = CreatorStore.shared
+        guard f == .vinyl ? c.hasVinyl(id) : c.hasCD(id) else { return nil }
+        return "creator|" + String(c.stamp[id] ?? 0) + "|" + String(c.local[id] != nil)
+    }
+    private func phoneDesign(_ ref: AlbumRef, _ f: Fmt) -> Bool {
+        guard case .col(let id) = ref, CreatorStore.shared.local[id] != nil else { return false }
+        return f == .vinyl ? CreatorStore.shared.hasVinyl(id) : CreatorStore.shared.hasCD(id)
+    }
+    private func creatorCase(_ ref: AlbumRef, _ f: Fmt) async -> SCNScene? {
+        guard let st = creatorStamp(ref, f), case .col(let id) = ref, let full = CreatorStore.shared.design(id) else { return nil }
+        let k = key(ref, f) + "|made"
+        if let s = cache[k], madeArt[k] == st { return s }
+        let v = f == .vinyl
+        guard let d: CJSON = v ? full["vinyl"] as? CJSON : full else { return nil }
+        let im = await CreatorStore.shared.images(for: d)
+        let s: SCNScene = await Task.detached(priority: .userInitiated) {
+            v ? CreatorScene.sleeve(CreatorScene.vinylPrints(d, im)) : CreatorScene.jewel(CreatorScene.cdPrints(d, im), design: d)
+        }.value
+        cache[k] = s; madeArt[k] = st; touch(k)
+        return s
+    }
+
     /// Drops this item's cases from memory and from the phone, so the next look fetches them again (pull to refresh).
     func forget(_ ref: AlbumRef) {
         for f in [Fmt.cd, .vinyl] { let k = key(ref, f); cache[k] = nil; cache[k + "|made"] = nil; none[k] = nil }

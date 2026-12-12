@@ -34,6 +34,7 @@ struct AlbumArt3D: View {
     var still = false
     @Environment(\.theme) private var t
     @ObservedObject private var prefs = CoverPrefs.shared
+    @ObservedObject private var creator = CreatorStore.shared
     @State private var scene: SCNScene?
     /// Tapping the flat cover on the album page opens the cover sheet (every cover, the CD and the vinyl).
     @State private var coverSheet = false
@@ -89,6 +90,8 @@ struct AlbumArt3D: View {
     }
     /// The same name the Library card keeps the cover under, so a cover seen there shows here at once (owner: opening a
     /// project loaded its cover again)
+    /// A Creator design saved since: the case is drawn again from it.
+    private var creatorStamp: String { if case .col(let id) = ref { return "|" + String(creator.stamp[id] ?? 0) }; return "" }
     private var coverKey: String? { if case .col(let id) = ref, let c = Library.shared.col(id)?.cover { return "art:" + c }; return nil }
     /// The kept picture of this card as it stands (its case, its record in or out, its size), if there is one.
     private func cardPicture(_ s: SCNScene) -> UIImage? {
@@ -146,7 +149,7 @@ struct AlbumArt3D: View {
         .animation(.easeOut(duration: 0.35), value: scene != nil && (ignoreFlat || !flat))
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
-        .task(id: ref.id + shownFmt.rawValue + prefs.global.rawValue + (art?.absoluteString ?? "")) {
+        .task(id: ref.id + shownFmt.rawValue + prefs.global.rawValue + (art?.absoluteString ?? "") + creatorStamp) {
             let saved = CaseModels.shared.cached(ref, shownFmt).flatMap { Self.skipSaved($0, shownFmt, still: still, ignoreFlat: ignoreFlat) ? nil : $0 }
             if let c = saved ?? CaseModels.shared.madeCached(ref, shownFmt, art: art) { if scene !== c { scene = c }; return }
             scene = nil

@@ -11,6 +11,8 @@ import UIKit
     @Published private(set) var local: [String: CJSON] = [:]
     /// Designs from the cloud library, by project id.
     @Published private(set) var cloud: [String: CJSON] = [:]
+    /// Goes up each time a project's design is saved here, so its pictures (the Creator's tiles, its 3D case) redraw.
+    @Published private(set) var stamp: [String: Int] = [:]
     /// Pictures kept for designs, by key (art:…, cdimg:…).
     private var pics: [String: UIImage] = [:]
 
@@ -42,6 +44,7 @@ import UIKit
     /// Saves a project's whole design (the CD panels, with the vinyl under .vinyl) on the phone, then sends it.
     func save(_ colId: String, _ d: CJSON) {
         local[colId] = d
+        stamp[colId, default: 0] += 1
         writeLocal()
         var p = pending; p.insert(colId); pending = p
         Task { await flush() }
