@@ -129,10 +129,10 @@ async function open() {
     const about = await ev(() => { const b = $('[data-act="credits"]'); return b ? b.closest('.set-card').querySelector('h2').textContent : ''; });
     ok(about === 'About' && await w.locator('[data-act="credits"]').count() === 1, 'Credits is in Settings › About', about);
     await w.locator('[data-act="credits"]').click(); await sleep(4500);
-    const cr = await ev(() => [...$$('#crinner p')].map(p => p.textContent));
-    ok(cr.some(l => /Jesse and Milo/.test(l)), 'a shout-out to Jesse and Milo', cr);
-    const CR = ['Credits', 'Created by', 'Idris A. West and Aiden Smith (truly tamed)', 'Lead Developer', 'Idris A. West', 'Lead Cuck Coder', 'Idris A. West', 'Compass Founders', 'Idris A. West and Sean Brady (Kid Scarz)', 'Creative Directors', 'Idris A. West and Sean Brady (Kid Scarz)', 'Lead Message Spammers', 'Sean Brady, Idris A. West', 'Lead Liquid Glass Hater', 'Aiden Smith', 'Motivational Speaker', 'Alexis', 'Music Manager Lead', 'Aiden Smith', 'Guy Who Initially Came Up With This Shit', 'Aiden Smith', 'Robert Wade (Sxteen Ways)', 'Gizmo', 'The GM', 'Cosmo', "Shout-out to Dris's Dad, Jesse and Milo"];
-    ok(JSON.stringify(cr) === JSON.stringify(CR), 'the owner\'s credits, word for word and in order, then the shout-out, and nothing else', cr);
+    const cr = await ev(() => [...$$('#crinner .cr-sc')].map(s => s.textContent.replace(/\s+/g, '').toUpperCase()));
+    const FILM = ['COMPASS MUSIC PLAYER CREDITS', 'THANK YOU', 'MUSIC PLAYING SMM BY SXTEEN WAYS', 'CREATED BY', 'LEAD DEVELOPER', 'LEAD CUCK CODER', 'LEAD MESSAGE SPAMMERS', 'LEAD LIQUID GLASS HATER', 'MUSIC MANAGER LEAD', 'GUY WHO INITIALLY CAME UP WITH THIS SHIT', 'COMPASS FOUNDERS', 'CREATIVE DIRECTORS', 'STARRING', 'ALSO FEATURING', 'SHOUTOUT', 'MOTIVATIONAL SPEAKER', 'SPECIAL THANKS TO: JESSE AND MILO'];
+    ok(cr.length === FILM.length && FILM.every((f, i) => cr[i].startsWith(f.replace(/\s+/g, ''))), 'the credits film: the owner\'s scenes in order (credits.mov)', cr);
+    ok(await ev(() => !!crLoop.au && $('#crinner .cr-sc').style.opacity > 0), 'the film is playing with its song', '');
     ok(await ev(() => /Made by sxteen ways and trulytamed\./.test(document.querySelector('#main').innerHTML)), 'About says Made by sxteen ways and trulytamed');
     await K().press('Escape'); await sleep(800);
     ok(await ev(() => !$('#credits').classList.contains('open')), 'Esc closes the credits');

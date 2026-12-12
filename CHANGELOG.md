@@ -4,6 +4,7 @@ Every Compass release, newest first. The app shows the same list under Settings 
 
 ## 0.4.0 · 2026-12-12
 
+- Credits play as a film with music: every scene, photo and the song SMM by Sxteen Ways, live in the app (Settings › About › Credits)
 - Exports and downloads save straight to your Downloads folder and show the file
 - The project page Play button keeps its round shape
 - APM alternates: hold Alt and drop a song on another to link it as that song's alternate. The Link alternate window has a close button, and the Track menu is more compact.
