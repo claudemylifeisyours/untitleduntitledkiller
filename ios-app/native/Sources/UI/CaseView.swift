@@ -842,8 +842,8 @@ struct CaseView: UIViewRepresentable {
             case .began: spin.removeAction(forKey: "move")
             case .changed:
                 let d = g.translation(in: g.view); g.setTranslation(.zero, in: g.view)
+                // sideways only: an up or down tilt with the turn threw the case to any angle (owner, Dec 12: "move the cd freely")
                 spin.eulerAngles.y += Float(d.x) * 0.012
-                spin.eulerAngles.x = max(-0.6, min(0.6, spin.eulerAngles.x + Float(d.y) * 0.008))
             default:
                 // it settles on the face it is nearest, front or back (owner: "with snap")
                 face = Self.nearestFace(spin.eulerAngles.y)
