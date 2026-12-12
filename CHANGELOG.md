@@ -2,6 +2,18 @@
 
 Every Compass release, newest first. The app shows the same list under Settings › Changelog.
 
+## 0.4.0 · 2026-12-12
+
+- APM alternates: hold Alt and drop a song on another to link it as that song's alternate. The Link alternate window has a close button, and the Track menu is more compact.
+- Song Details has a Recorded date.
+- APM: a project's overflow track list is now called Undesignated Songs.
+- The blue outline only shows when you move around with the keyboard.
+- Share links allow downloads by default, and the share page's Add to Music Player replaces Export.
+- CD Creator: CDs and vinyls designed on the iPhone or the web show up here, pictures included, and a CD or vinyl set as the main one on the phone is the main one here too.
+- Song storage is free and unlimited until launch: the storage meter says so, and songs never fill your cloud.
+- Fixed: the CD Player could show a case turned around, its back facing you.
+- Fixed: the Verified digital album popover was see-through and the album's buttons drew over it.
+
 ## 0.3.0 · 2026-12-09
 
 - The Advanced Project Manager has a new look. In the Launcher, switch between Launcher and APM; open a project to drill into its songs, and use Open In Advanced Project Manager to jump straight to it.
