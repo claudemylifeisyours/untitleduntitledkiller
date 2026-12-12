@@ -213,11 +213,19 @@ struct AlbumArt3D: View {
     /// A choice made on a page (the Cover window or its ⋯ Cover row): shown until the app closes, never saved, so every
     /// item follows the Library's setting and none is left different from the rest (owner, Dec 9).
     func pick(_ id: String, _ m: Mode) { session[id] = m; tick += 1 }
+    /// A project's main version changed: every card and page shows it again.
+    func mainChanged() { tick += 1 }
     @Published private(set) var tick = 0
     /// What the item's page shows: the choice made on it this session, else the Library's setting.
-    func shown(_ id: String) -> Mode { session[id] ?? global }
-    /// What the item's Library card shows: always the Library's setting.
-    func tile(_ id: String) -> Mode { global }
+    func shown(_ id: String) -> Mode { session[id] ?? withMain(id) }
+    /// What the item's Library card shows: the Library's setting (its main version when that is CD or Vinyl).
+    func tile(_ id: String) -> Mode { withMain(id) }
+    /// A project's main version (owner, Dec 12: a CD or vinyl made as the main one shows as the main everywhere): when the
+    /// Library shows cases, a project with a main shows that one; Flat cover stays flat.
+    private func withMain(_ id: String) -> Mode {
+        guard global == .cd || global == .vinyl, id.hasPrefix("c:"), let m = CreatorStore.shared.main(String(id.dropFirst(2))) else { return global }
+        return m == "vinyl" ? .vinyl : .cd
+    }
 }
 
 /// The desktop's cover shadow (--art-sh): tucked under the cover, so it shows only as a soft dark pool below it, never as

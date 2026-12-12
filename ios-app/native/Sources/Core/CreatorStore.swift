@@ -13,6 +13,24 @@ import UIKit
     @Published private(set) var cloud: [String: CJSON] = [:]
     /// Goes up each time a project's design is saved here, so its pictures (the Creator's tiles, its 3D case) redraw.
     @Published private(set) var stamp: [String: Int] = [:]
+    /// The main version chosen on this phone, by project id: "cd" or "vinyl" ("" for none). Sent with the design
+    /// (setDesign's mainFmt), which the desktop sets as the project's Main format; until the cloud has it, kept here.
+    @Published private(set) var mains: [String: String] = (UserDefaults.standard.dictionary(forKey: "creator.mains") as? [String: String]) ?? [:]
+
+    /// A project's main version: the one chosen on this phone, else the project's Main format; a vinyl only if it has one.
+    func main(_ colId: String) -> String? {
+        let m = mains[colId] ?? Library.shared.col(colId)?.mainFmt
+        if m == "vinyl" { return hasVinyl(colId) || Library.shared.col(colId)?.vinyl3d != nil ? "vinyl" : nil }
+        return m == "cd" ? "cd" : nil
+    }
+    /// Makes the CD or the vinyl the project's main version (nil: none), on every screen at once, and sends it.
+    func setMain(_ colId: String, _ f: String?) {
+        mains[colId] = f ?? ""
+        UserDefaults.standard.set(mains, forKey: "creator.mains")
+        CoverPrefs.shared.mainChanged()
+        var p = pending; p.insert(colId); pending = p
+        Task { await flush() }
+    }
     /// Pictures kept for designs, by key (art:…, cdimg:…).
     private var pics: [String: UIImage] = [:]
 
@@ -65,13 +83,15 @@ import UIKit
         guard !flushing, Net.shared.online, Auth.shared.user != nil else { return }
         flushing = true; defer { flushing = false }
         for id in pending {
-            guard let d = local[id] else { var p = pending; p.remove(id); pending = p; continue }
+            guard let d = local[id] ?? cloud[id] else { var p = pending; p.remove(id); pending = p; continue }
             do {
                 for k in Self.imageKeys(d) where k.hasPrefix("cdimg:") && !k.hasPrefix("cdimg:sx-") {
                     let f = imgFile(k)
                     if FileManager.default.fileExists(atPath: f.path) && !uploaded.contains(k) { try await API.upload(key: k, file: f, type: "image/jpeg"); uploaded.insert(k) }
                 }
-                _ = try await API.json("/v1/cloud/edits?device=" + Hub.shared.deviceId, body: ["ops": [["id": Edits.newId(16), "at": Int(Date().timeIntervalSince1970 * 1000), "op": "setDesign", "colId": id, "design": d]]])
+                var op: [String: Any] = ["id": Edits.newId(16), "at": Int(Date().timeIntervalSince1970 * 1000), "op": "setDesign", "colId": id, "design": d]
+                if let m = mains[id] { op["mainFmt"] = m } // "" clears it
+                _ = try await API.json("/v1/cloud/edits?device=" + Hub.shared.deviceId, body: ["ops": [op]])
                 var p = pending; p.remove(id); pending = p
                 cloud[id] = d
             } catch { return } // offline, or the server can't take it yet: it stays pending

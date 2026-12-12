@@ -312,6 +312,7 @@ struct CreatorEditor: View {
                 toolKey("Text", "textformat") { tool = .text }
                 toolKey("Background", "paintbrush") { tool = .background }
                 toolKey("Song list", "list.number") { songList() }
+                toolKey(isMain ? "Main" : "Make main", isMain ? "star.fill" : "star") { toggleMain() }
             }.padding(.horizontal, 2)
         }.padding(.bottom, 6)
     }
@@ -506,6 +507,14 @@ struct CreatorEditor: View {
     }
 
     // MARK: tools
+
+    /// This CD or vinyl as the project's main version: shown first everywhere the project shows a case.
+    private var isMain: Bool { store.main(col.id) == (vinyl ? "vinyl" : "cd") }
+    private func toggleMain() {
+        if isMain { store.setMain(col.id, nil); say("No main version: the Library's setting decides") }
+        else { saveNow(); store.setMain(col.id, vinyl ? "vinyl" : "cd"); say((vinyl ? "The vinyl" : "The CD") + " is now the main version of " + col.name) }
+        Haptic.done(.success)
+    }
 
     private func songList() {
         guard let src else { return }
