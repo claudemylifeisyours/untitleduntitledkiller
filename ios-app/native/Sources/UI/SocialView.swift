@@ -517,56 +517,77 @@ struct ArtistPageEdit: View {
         NavigationStack {
             Form {
                 if let e = error { Text(e).font(.compass(14, .bold)).foregroundStyle(t.danger) }
-                Section {
-                    Toggle("Artist profile", isOn: $on)
-                    VStack(alignment: .leading, spacing: 2) {
-                        TextField("Artist name", text: $name).font(.compass(16, .bold)).disabled(locked)
-                        Text(locked ? "Can change once a year. Next change: " + nextText : "Can change once a year (the first is free).")
-                            .font(.compass(12)).foregroundStyle(t.ink3)
-                    }
-                    TextField("Tagline", text: $tagline)
-                }
-                Section("Pictures") {
-                    HStack(spacing: 14) {
-                        pic("avatar", "Round", circle: true)
-                        pic("herom", "Hero (phone)")
-                        pic("cdbg", "CD Player bg")
-                    }.padding(.vertical, 6)
-                }
-                Section("Accent") {
-                    HStack(spacing: 12) {
-                        ForEach(Self.accents, id: \.self) { a in
-                            Circle().fill(ArtistProfileTab.hex(a) ?? .gray).frame(width: 34, height: 34)
-                                .overlay(Circle().stroke(t.ink, lineWidth: accent == a ? 3 : 0).padding(-4))
-                                .onTapGesture { accent = a; Haptic.tick() }
-                                .accessibilityLabel("Accent " + a).accessibilityAddTraits(accent == a ? .isSelected : [])
-                        }
-                    }.padding(.vertical, 6)
-                }
-                Section("On your page") {
-                    ForEach(Self.sectionNames, id: \.0) { s in
-                        Toggle(s.1, isOn: Binding(get: { sections[s.0] ?? true }, set: { sections[s.0] = $0 }))
-                    }
-                }
-                Section {
-                    TextField("Bio", text: $bio, axis: .vertical).lineLimit(2...6)
-                    TextField("Location", text: $location)
-                    TextField("Website", text: $website).textInputAutocapitalization(.never).keyboardType(.URL)
-                    TextField("Instagram", text: $instagram).textInputAutocapitalization(.never)
-                    TextField("TikTok", text: $tiktok).textInputAutocapitalization(.never)
-                } header: { Text("About") } footer: { Text("Your artist page keeps its own bio and links, apart from your social profile.") }
+                nameSection
+                picturesSection
+                accentSection
+                pageSection
+                aboutSection
             }
             .settingsLook()
             .disabled(!loaded || busy)
             .navigationTitle("Artist page").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { if busy { ProgressView() } else { Button("Save") { Task { await save() } }.bold() } }
-            }
+            .toolbar { toolbar }
         }
         .task { await load() }
-        .photosPicker(isPresented: Binding(get: { picking != nil }, set: { if !$0 && item == nil { picking = nil } }), selection: $item, matching: .images)
+        .photosPicker(isPresented: pickerShown, selection: $item, matching: .images)
         .onChange(of: item) { _, it in if let it, let k = picking { Task { await upload(it, k) } } }
+    }
+
+    // each part on its own, so the compiler checks them one at a time
+    private var pickerShown: Binding<Bool> { Binding(get: { picking != nil }, set: { if !$0 && item == nil { picking = nil } }) }
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+        ToolbarItem(placement: .confirmationAction) { if busy { ProgressView() } else { Button("Save") { Task { await save() } }.bold() } }
+    }
+    private var nameSection: some View {
+        Section {
+            Toggle("Artist profile", isOn: $on)
+            VStack(alignment: .leading, spacing: 2) {
+                TextField("Artist name", text: $name).font(.compass(16, .bold)).disabled(locked)
+                Text(nameNote).font(.compass(12)).foregroundStyle(t.ink3)
+            }
+            TextField("Tagline", text: $tagline)
+        }
+    }
+    private var nameNote: String { locked ? "Can change once a year. Next change: " + nextText : "Can change once a year (the first is free)." }
+    private var picturesSection: some View {
+        Section("Pictures") {
+            HStack(spacing: 14) {
+                pic("avatar", "Round", circle: true)
+                pic("herom", "Hero (phone)")
+                pic("cdbg", "CD Player bg")
+            }.padding(.vertical, 6)
+        }
+    }
+    private var accentSection: some View {
+        Section("Accent") {
+            HStack(spacing: 12) {
+                ForEach(Self.accents, id: \.self) { a in swatch(a) }
+            }.padding(.vertical, 6)
+        }
+    }
+    private func swatch(_ a: String) -> some View {
+        let on: Bool = accent == a
+        let fill: Color = ArtistProfileTab.hex(a) ?? .gray
+        return Circle().fill(fill).frame(width: 34, height: 34)
+            .overlay(Circle().stroke(t.ink, lineWidth: on ? 3 : 0).padding(-4))
+            .onTapGesture { accent = a; Haptic.tick() }
+            .accessibilityLabel("Accent " + a).accessibilityAddTraits(on ? .isSelected : [])
+    }
+    private var pageSection: some View {
+        Section("On your page") {
+            ForEach(Self.sectionNames, id: \.0) { s in Toggle(s.1, isOn: shows(s.0)) }
+        }
+    }
+    private func shows(_ k: String) -> Binding<Bool> { Binding(get: { sections[k] ?? true }, set: { sections[k] = $0 }) }
+    private var aboutSection: some View {
+        Section {
+            TextField("Bio", text: $bio, axis: .vertical).lineLimit(2...6)
+            TextField("Location", text: $location)
+            TextField("Website", text: $website).textInputAutocapitalization(.never).keyboardType(.URL)
+            TextField("Instagram", text: $instagram).textInputAutocapitalization(.never)
+            TextField("TikTok", text: $tiktok).textInputAutocapitalization(.never)
+        } header: { Text("About") } footer: { Text("Your artist page keeps its own bio and links, apart from your social profile.") }
     }
 
     private var locked: Bool { next.map { $0 > Date().timeIntervalSince1970 * 1000 } ?? false }
