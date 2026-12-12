@@ -118,7 +118,7 @@ ok('Store front is saved and public', (await call('/v1/store')).j.front.kicker =
     const dn = await go('/v1/cloud/mpu/done', { method: 'POST', body: JSON.stringify({ key: 'big1', id: st.id, parts: [p1, p2] }) }); ok('big upload finishes and counts (the library list counts too)', dn.status === 200 && (await dn.json()).bytes === 8 + 6 * 1024 * 1024 + 3 + JSON.stringify({ projects: [{ id: 'p1', name: 'Demo' }] }).length);
     const back = await go('/v1/cloud/file/big1'); ok('big file reads back whole', back.status === 200 && (await back.arrayBuffer()).byteLength === 6 * 1024 * 1024 + 3);
     ok('a big file over the limit is refused', (await go('/v1/cloud/mpu', { method: 'POST', body: JSON.stringify({ key: 'big2', size: 6 * 1024 ** 3 }) })).status === 413); }
-  { // free tracks until launch (owner, Dec 12): songs are unmetered for everyone but founders; the drawer is not
+  { // free tracks until launch (owner, Dec 12): songs are unmetered for every account; the drawer is not
     await db.prepare("UPDATE settings SET value = '1' WHERE key = 'freetracks'").run();
     const st = await (await go('/v1/cloud/mpu', { method: 'POST', body: JSON.stringify({ key: 'big3', size: 6 * 1024 ** 3, type: 'audio/wav' }) })).json();
     ok('free tracks: a song over the plan limit can go up', !!st.id);

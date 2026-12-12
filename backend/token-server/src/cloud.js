@@ -48,7 +48,7 @@ export const isTrackKey = k => typeof k === 'string' && /^(?:s:)?[A-Za-z0-9_-]{1
    library list). Only APM storage stays metered: Content Drawer (dr:) and DAW project (daw:) files. Song bytes still count
    in `bytes`, so drawer uploads are measured against the total. PLACEHOLDER before 1.0: storage v2 meters the drawer alone. */
 const freeKey = k => typeof k === 'string' && !/^(?:dr|daw):/.test(k);
-export const freeOn = (a, ft) => !!ft && !!a && !a.founder;
+export const freeOn = (a, ft) => !!ft && !!a; /* every account: migration 049 marks all pre-release accounts founder, and they get it too (owner: everyone until launch) */
 /* the limit a file is measured against (founders keep their own plan) */
 export const limitFor = (a, k, ft) => freeOn(a, ft) && freeKey(k) ? 2 ** 50 : limitOf(a);
 const keysOf = v => Array.isArray(v) ? v.filter(keyOk) : []; // a list of file names from a request body; anything else is no names
