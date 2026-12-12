@@ -70,7 +70,7 @@ ok('desktop library: the edits are newProject ×2 (mine), importTrack ×3, newFo
 const pf = await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'folder', ref: 'F2', title: 'Ideas', items, folder: { groups: folder.groups.slice(0, 2) }, allowAdd: true } });
 const pa = await J('/v1/shares/' + pf.j.share.id + '/add', { as: P, method: 'POST', body: { mode: 'folder' } }), PL = (await J('/v1/cloud/library', { as: P })).j;
 ok('a project folder link: projects (not albums) in a project folder', pa.s === 200 && pa.j.album === false && PL.cols.find(c => c.id === pa.j.folderId).mine === false && pa.j.cols.every(id => !PL.cols.find(c => c.id === id).mine), pa.j);
-ok('a project folder link without Add is refused', (await J('/v1/shares/' + (await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'folder', ref: 'F3', title: 'Closed', items, folder: { groups: folder.groups.slice(0, 2) } } })).j.share.id + '/add', { as: P, method: 'POST', body: { mode: 'folder' } })).s === 403);
+ok('a project folder link without Add is refused', (await J('/v1/shares/' + (await J('/v1/shares', { as: O, method: 'POST', body: { kind: 'folder', ref: 'F3', title: 'Closed', items, allowAdd: false, folder: { groups: folder.groups.slice(0, 2) } } })).j.share.id + '/add', { as: P, method: 'POST', body: { mode: 'folder' } })).s === 403);
 ok('the owner can’t add their own folder link', (await J('/v1/shares/' + S + '/add', { as: O, method: 'POST', body: { mode: 'folder' } })).s === 400);
 
 /* a folder with only Store albums: nothing to copy */
