@@ -360,12 +360,19 @@ async function route(req, env, ctx) {
       for (let i = 0; i < 5 && list.length < 200; i++) { const l = await env.FILES.list({ prefix: `users/${uid}/files/dr:`, cursor, limit: 200 }); for (const o of l.objects) if (o.size > 0 && list.length < 200) list.push([o.key.slice(`users/${uid}/files/`.length), o.size]); if (!l.truncated) break; cursor = l.cursor; }
       return { ...u, list }; };
     const uidOk = u => /^[A-Za-z0-9]{6,128}$/.test(String(u || ''));
+    /* Alexis 0.4, the Video Disc: an account's videos (tracks with video set in their library list), each with its file's size in their
+       cloud. Ids, project ids, lengths and links only: titles and the files themselves are never shown here. */
+    const videoList = async (env, uid) => { let L = null; try { const o = await env.FILES.get(`users/${uid}/library.json`); L = o ? JSON.parse(await o.text()) : null; } catch (e) { L = null; }
+      const T = (L && Array.isArray(L.tracks) ? L.tracks : []).filter(t => t && t.video && typeof t.id === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(t.id)).slice(0, 500), cols = L && Array.isArray(L.cols) ? L.cols : [];
+      const heads = await Promise.all(T.map(t => env.FILES.head(`users/${uid}/files/${t.id}`)));
+      const list = T.map((t, i) => ({ id: t.id, project: (cols.find(c => (c.tracks || []).includes(t.id)) || {}).id || null, dur: +t.dur || 0, ext: String(t.ext || ''), linked: !!t.mvFor, size: heads[i] ? heads[i].size : 0, inCloud: !!heads[i] }));
+      return { videos: list.length, bytes: list.reduce((a, v) => a + v.size, 0), list }; };
     { const am = p.match(/^\/v1\/admin\/account\/([^/]+)$/); if (am && m === 'GET') {
       const uid = decodeURIComponent(am[1]); if (!uidOk(uid)) return fail(400, 'That account ID looks wrong');
       const toks = (await env.DB.prepare('SELECT t.id, t.release, t.no, t.origin, t.minted, t.redeemed, r.title, r.artist, r.size FROM tokens t JOIN releases r ON r.id = t.release WHERE t.owner = ? ORDER BY t.minted').bind(uid).all()).results;
       const c = await env.DB.prepare('SELECT * FROM cloud_users WHERE uid = ?').bind(uid).first();
       return json({ uid, tokens: toks, cloud: c ? { plan: c.plan, bytes: c.bytes, limit: limitOf(c), until: c.plan === 'trial' ? c.trial_start + TRIAL_MS : c.plan_until || null, canUpload: canUpload(c, env), note: c.plan_note || '', libraryAt: c.library_at, tier: tierOf(c), drawerSync: drawerSync(c, env), pro: hasPro(c), tester: !!c.tester, apmOk: !!c.apm_ok, apmGb: TESTER_APM_GB,
-        planKey: planKeyOf(c), planLabel: (PLANS[planKeyOf(c)] || {}).label || c.plan, planYear: !!c.plan_year, apmPoolGb: apmGbOf(c), trackCap: trackCapOf(c), trackMaxMb: CLOUD_TRACK_MAX_MB, cut: cutOf(c), seats: seatsOf(c), founder: !!c.founder, sub: c.sub_id ? { id: c.sub_id, source: c.sub_source || 'stripe', status: c.sub_status || 'active' } : (c.sub_source ? { id: null, source: c.sub_source, status: c.sub_status || 'active' } : null), stripeCustomer: c.stripe_customer || null } : null, enforced: enforced(env), drawer: env.FILES ? await drawerList(env, uid) : { bytes: 0, files: 0, list: [] } });
+        planKey: planKeyOf(c), planLabel: (PLANS[planKeyOf(c)] || {}).label || c.plan, planYear: !!c.plan_year, apmPoolGb: apmGbOf(c), trackCap: trackCapOf(c), trackMaxMb: CLOUD_TRACK_MAX_MB, cut: cutOf(c), seats: seatsOf(c), founder: !!c.founder, sub: c.sub_id ? { id: c.sub_id, source: c.sub_source || 'stripe', status: c.sub_status || 'active' } : (c.sub_source ? { id: null, source: c.sub_source, status: c.sub_status || 'active' } : null), stripeCustomer: c.stripe_customer || null } : null, enforced: enforced(env), drawer: env.FILES ? await drawerList(env, uid) : { bytes: 0, files: 0, list: [] }, videos: env.FILES ? await videoList(env, uid) : { videos: 0, bytes: 0, list: [] } });
     } }
     if (p === '/v1/admin/accounts' && m === 'GET') { // every account with a cloud record: plan, space used, last library save (the release site adds names and emails from Firestore)
       const rows = (await env.DB.prepare('SELECT uid, plan, bytes, limit_bytes, trial_start, plan_until, library_at FROM cloud_users ORDER BY COALESCE(library_at, trial_start) DESC LIMIT 5000').all()).results;
@@ -420,6 +427,14 @@ async function route(req, env, ctx) {
       const k = String(body.key || ''); if (!/^dr:[A-Za-z0-9_.-]{1,100}$/.test(k)) return fail(400, 'That is not a drawer file');
       const freed = await removeOnce(env, [`users/${body.uid}/files/${k}`]); if (freed) await giveBack(env, String(body.uid), freed);
       return json({ ok: true, freed, drawer: await drawerList(env, String(body.uid)) });
+    }
+    /* take down one Video Disc video of an account: only an id their library list marks as a video. The file (and any streaming copy)
+       goes and its space comes back; the entry stays in their library and their computer keeps its copy. */
+    if (p === '/v1/admin/video/remove' && m === 'POST') {
+      if (!env.FILES) return fail(503, 'Storage is not enabled'); if (!uidOk(body.uid)) return fail(400, 'That account ID looks wrong');
+      const k = String(body.key || ''), V = await videoList(env, String(body.uid)); if (!V.list.some(v => v.id === k)) return fail(400, 'That is not one of their videos');
+      const freed = await removeOnce(env, [`users/${body.uid}/files/${k}`, `users/${body.uid}/files/s:${k}`]); if (freed) await giveBack(env, String(body.uid), freed);
+      return json({ ok: true, freed, videos: await videoList(env, String(body.uid)) });
     }
     if (p === '/v1/admin/plan' && m === 'POST') {
       if (!uidOk(body.uid)) return fail(400, 'That account ID looks wrong');

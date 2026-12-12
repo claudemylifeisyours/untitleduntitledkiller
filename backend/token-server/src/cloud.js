@@ -50,7 +50,11 @@ export const isTrackKey = k => typeof k === 'string' && /^(?:s:)?[A-Za-z0-9_-]{1
 const freeKey = k => typeof k === 'string' && !/^(?:dr|daw):/.test(k);
 export const freeOn = (a, ft) => !!ft && !!a; /* every account: migration 049 marks all pre-release accounts founder, and they get it too (owner: everyone until launch) */
 /* the limit a file is measured against (founders keep their own plan) */
-export const limitFor = (a, k, ft) => freeOn(a, ft) && freeKey(k) ? 2 ** 50 : limitOf(a);
+/* Alexis 0.4 (owner): Video Disc videos count against the account's own storage (the APM pool), never the free songs pool. A video
+   is any file uploaded with a video/* type (the desktop, web and iPhone always send one for Video Disc files). PLACEHOLDER before 1.0:
+   storage v2 meters it against the APM pool alone. */
+export const isVideoType = t => /^video\//i.test(String(t || '').trim());
+export const limitFor = (a, k, ft, type) => freeOn(a, ft) && freeKey(k) && !isVideoType(type) ? 2 ** 50 : limitOf(a);
 const keysOf = v => Array.isArray(v) ? v.filter(keyOk) : []; // a list of file names from a request body; anything else is no names
 const GIF_COVER_MAX = 15 * 1048576; // a GIF cover is kept as the file it is, up to this size
 const keyOk = k => typeof k === 'string' && /^(?:s:)?[A-Za-z0-9:_.-]{1,120}$/.test(k);
@@ -96,7 +100,15 @@ function cleanOp(x) {
     case 'addTrack': { const e = need('colId'); if (e) return e; const t = x.track; if (!t || typeof t !== 'object' || !IDV.test(t.id || '')) return 'Bad song';
       if (x.disc != null) { if (!IDV.test(x.disc)) return 'Bad disc'; o.disc = x.disc; } if (x.inst === true) o.inst = true; /* bh-instrumentals: into the Instrumentals drawer */
       o.track = { id: t.id, title: str(t.title).trim() || 'Untitled', artist: str(t.artist, 200), ext: /^[a-z0-9]{1,5}$/.test(t.ext || '') ? t.ext : 'mp3', dur: Math.max(0, Math.min(864e2, +t.dur || 0)), size: Math.max(0, +t.size || 0), added: +t.added || Date.now() }; return o; }
-    case 'renameTrack': return need('trackId') || named('title') || (o.title ? o : 'A song needs a name');
+    case 'renameTrack': return need('trackId') || named('title') || (o.title ? o : 'A song needs a name'); /* renames a Video Disc video too */
+    /* Alexis 0.4, the Video Disc: a video (trackId) is the music video of a song (songId), kept on the video as mvFor; one per song (linking another replaces it) */
+    case 'linkVideo': { const e = need('trackId', 'songId'); if (e) return e; return o.trackId === o.songId ? 'A video can’t be its own song' : o; }
+    case 'unlinkVideo': return need('trackId') || o;
+    /* a video uploaded on the web or iPhone (its file first, under track.id, with a video/* type): onto the project's Video Disc discId (made when the project has none) */
+    case 'addVideo': { const e = need('colId', 'discId'); if (e) return e; const t = x.track; if (!t || typeof t !== 'object' || !IDV.test(t.id || '')) return 'Bad video';
+      if (!/^(mp4|m4v|mov|webm)$/.test(t.ext || '')) return 'Videos can be MP4, MOV or WebM';
+      o.track = { id: t.id, title: str(t.title).trim() || 'Video', ext: t.ext, dur: Math.max(0, Math.min(864e2, +t.dur || 0)), size: Math.max(0, +t.size || 0), added: +t.added || Date.now() };
+      if (typeof t.vthumb === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{20,40000}$/.test(t.vthumb)) o.track.vthumb = t.vthumb; return o; }
     case 'clearSource': return need('trackId') || o; // bh-srctag: Remove tag (who a song came from) on the phone or web; the tag itself is only in the library list
     case 'setTrackMeta': { const e = need('trackId'); if (e) return e; const f = x.fields; if (!f || typeof f !== 'object') return 'Bad fields'; const out = {};
       if ('artist' in f) out.artist = str(f.artist).trim();
@@ -331,7 +343,7 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
   if (!p.startsWith('/v1/cloud')) return null;
   if (!env.FILES) return fail(503, 'Cloud storage is not enabled');
   const a = await account(env, user.uid), base = `users/${user.uid}/`;
-  const ft = await freeTracks(env), canUp = k => canUpload(a, env) || (freeOn(a, ft) && freeKey(k));
+  const ft = await freeTracks(env), canUp = (k, type) => canUpload(a, env) || (freeOn(a, ft) && freeKey(k) && !isVideoType(type));
   const fresh = async () => { const r = await env.DB.prepare('SELECT bytes FROM cloud_users WHERE uid = ?').bind(user.uid).first(); if (r) a.bytes = r.bytes; };
   /* the one entitlement blob every client reads (web, desktop, iOS): both storage pools, plan, cut, seats, sub source. */
   const info = () => { const def = planDef(a), key = planKeyOf(a), apmGb = apmGbOf(a), cap = trackCapOf(a);
@@ -410,11 +422,11 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
   // big files go up in parts: start, send each part, finish
   if (p === '/v1/cloud/mpu' && m === 'POST') {
     const body = await readObj(req), k = body.key; if (!keyOk(k)) return fail(400, 'Invalid file name');
-    if (!canUp(k)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
+    if (!canUp(k, body.type)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
     if (isDrawerKey(k) && !drawerSync(a, env)) return fail(403, drawerNo(a));
     const size = +body.size; if (!(size > 0) || !Number.isSafeInteger(size)) return fail(400, 'Specify the file size'); const old = await env.FILES.head(base + 'files/' + k);
     if ((await env.DB.prepare('SELECT COUNT(*) n FROM cloud_mpu WHERE uid = ?').bind(user.uid).first()).n >= 20) return fail(429, 'Too many large uploads in progress. Wait for them to finish.');
-    if (a.bytes + size - (old ? old.size : 0) > limitFor(a, k, ft) || !(await take(env, user.uid, size, limitFor(a, k, ft) + (old ? old.size : 0)))) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); // the space is held until it finishes
+    if (a.bytes + size - (old ? old.size : 0) > limitFor(a, k, ft, body.type) || !(await take(env, user.uid, size, limitFor(a, k, ft, body.type) + (old ? old.size : 0)))) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); // the space is held until it finishes
     let up; try { up = await env.FILES.createMultipartUpload(base + 'files/' + k, { httpMetadata: { contentType: String(body.type || 'application/octet-stream').slice(0, 100) } }); } catch (e) { await giveBack(env, user.uid, size); throw e; }
     try { await env.DB.prepare('INSERT INTO cloud_mpu (upload_id, uid, key, size, created) VALUES (?, ?, ?, ?, ?)').bind(up.uploadId, user.uid, k, size, Date.now()).run(); } catch (e) { try { await up.abort(); } catch (e2) { } await giveBack(env, user.uid, size); throw e; } /* not recorded: nothing is left held */ return json({ id: up.uploadId });
   }
@@ -432,7 +444,7 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
     // file is then counted in full, so a wrong size at the start, or parallel finishes, can't get past the limit
     const freed = await removeOnce(env, [key]); if (freed) await giveBack(env, user.uid, freed);
     let obj; try { obj = await env.FILES.resumeMultipartUpload(key, body.id).complete(body.parts.filter(x => x && typeof x === 'object').map(x => ({ partNumber: +x.n, etag: String(x.etag) }))); } catch (e) { return fail(400, "This upload did not finish. Upload it again."); }
-    if (!(await take(env, user.uid, obj.size, limitFor(a, k, ft)))) { await env.FILES.delete(key); return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); }
+    if (!(await take(env, user.uid, obj.size, limitFor(a, k, ft, ((obj.httpMetadata && obj.httpMetadata.contentType) ? obj.httpMetadata : ((await env.FILES.head(key)) || {}).httpMetadata || {}).contentType)))) { await env.FILES.delete(key); return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); }
     await fresh(); return json({ ok: true, ...info() });
   }
   if (p === '/v1/cloud/mpu/abort' && m === 'POST') { const body = await readObj(req); if (keyOk(body.key) && body.id) { try { await env.FILES.resumeMultipartUpload(base + 'files/' + body.key, body.id).abort(); } catch (e) { } await mpuRelease(env, user.uid, String(body.id)); await fresh(); } return json({ ok: true }); }
@@ -443,11 +455,11 @@ export async function cloudRoute(req, env, user, p, m, json, fail, streamLink) {
       return new Response(o.body, { headers: { 'content-type': ctype, 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } }); }
     if (m === 'PUT') {
       if (isDrawerKey(k) && !drawerSync(a, env)) return fail(403, drawerNo(a));
-      if (!canUp(k)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
+      const ctype = req.headers.get('content-type') || ''; if (!canUp(k, ctype)) return fail(402, a.plan === 'trial' ? 'Your free cloud week has ended. Choose a plan to keep uploading.' : 'Your cloud plan has ended. Choose a plan to keep uploading.');
       const len = +req.headers.get('content-length'), old = await env.FILES.head(key);
       const body = len > 0 && req.body ? req.body : await req.arrayBuffer(), size = len > 0 ? len : body.byteLength, grow = size - (old ? old.size : 0);
       if (/^art:/.test(k) && /^image\/gif/i.test(req.headers.get('content-type') || '') && size > GIF_COVER_MAX) return fail(413, 'GIF covers can be up to 15 MB.');
-      if (!(await take(env, user.uid, grow, limitFor(a, k, ft)))) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); // room is taken before the upload, in one step
+      if (!(await take(env, user.uid, grow, limitFor(a, k, ft, ctype)))) return fail(413, 'Your cloud storage is full. Free up space or choose a larger plan.'); // room is taken before the upload, in one step
       // replacing a file only works if it is still the one measured above, so parallel replacements can't each give its space back
       let w = null; try { w = await env.FILES.put(key, body, { httpMetadata: { contentType: req.headers.get('content-type') || 'application/octet-stream' }, ...(old ? { onlyIf: { etagMatches: old.etag } } : {}) }); } finally { if (!w) await giveBack(env, user.uid, grow); }
       if (!w) return fail(409, 'This file changed while it was uploading. Try again.');
