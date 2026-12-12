@@ -440,12 +440,13 @@ ok('Store front is saved and public', (await call('/v1/store')).j.front.kicker =
   await bad({ id: 'op000009', op: 'setProjectMeta', colId: 'pw1', fields: { source: 'https://evil.example/x' } }, 'a source link that is not Untitled');
   await bad({ id: 'op000009', op: 'pinProject', on: true }, 'pin without a project'); await bad({ id: 'op000009', op: 'duplicateProject', colId: 'pw1' }, 'duplicate without the copy id'); await bad({ id: 'op000009', op: 'duplicateProject', colId: 'pw1', newId: '../x' }, 'bad copy id');
   { const d = { front: { bg: '#112233', layers: [{ id: 'l1', type: 'img', src: 'cdimg:abc1234', x: 60, y: 60, w: 126, ar: 1, op: 1, rot: 0 }] }, vinyl: { vFront: { bg: '#000000', layers: [] }, inner2: 1 } };
-    const r = await J(await go('/v1/cloud/edits', { ops: [{ id: 'opdsg0001', op: 'setDesign', colId: 'pw1', design: d }] })); const o = (await J(await go('/v1/cloud/edits'))).j.ops.find(x => x.id === 'opdsg0001');
-    ok('a CD design made on the iPhone is kept (setDesign)', r.s === 200 && o && o.design.front.layers[0].src === 'cdimg:abc1234' && o.design.vinyl.inner2 === 1); }
+    const r = await J(await go('/v1/cloud/edits', { ops: [{ id: 'opdsg0001', op: 'setDesign', colId: 'pw1', design: d, mainFmt: 'vinyl' }] })); const o = (await J(await go('/v1/cloud/edits'))).j.ops.find(x => x.id === 'opdsg0001');
+    ok('a CD design made on the iPhone is kept (setDesign)', r.s === 200 && o && o.design.front.layers[0].src === 'cdimg:abc1234' && o.design.vinyl.inner2 === 1 && o.mainFmt === 'vinyl'); }
   { const d2 = { front: { bg: '#445566', layers: [] }, trayIn: { bg: '#f4f4f2', layers: [] } }, other = { front: { bg: '#000000', layers: [] } };
     await J(await go('/v1/cloud/edits', { ops: [{ id: 'opdsg0002', op: 'setDesign', colId: 'pwX', design: other }] }));
     const r = await J(await go('/v1/cloud/edits', { ops: [{ id: 'opdsg0003', op: 'setDesign', colId: 'pw1', design: d2 }] })), L = (await J(await go('/v1/cloud/edits'))).j.ops.filter(x => x.op === 'setDesign');
     ok('a newer design replaces the one still waiting for the same project (the web Creator saves after each pause)', r.s === 200 && L.length === 2 && !L.some(x => x.id === 'opdsg0001') && L.find(x => x.id === 'opdsg0003').design.front.bg === '#445566' && L.some(x => x.id === 'opdsg0002'), L.map(x => x.id)); }
+  await bad({ id: 'op000009', op: 'setDesign', colId: 'pw1', design: {}, mainFmt: 'tape' }, 'a design with a bad main format');
   await bad({ id: 'op000009', op: 'setDesign', colId: 'pw1', design: [1] }, 'a design that is not an object'); await bad({ id: 'op000009', op: 'setDesign', design: {} }, 'a design without a project');
   await bad({ id: 'op000009', op: 'setDesign', colId: 'pw1', design: { front: { bg: 'x'.repeat(400001), layers: [] } } }, 'a design that is too big');
   await bad({ id: 'op000009', op: 'setLogo', colId: 'pw1', logoId: 'a/b' }, 'bad logo id'); await bad({ id: 'op000009', op: 'setLogo', logoId: 'lg1' }, 'logo without a project');

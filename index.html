@@ -20981,6 +20981,7 @@ async function webEditApply(C, o, E) { /* true: changed something; false: nothin
       DB.del('art:' + id); DB.del('thumb:' + id); Reflect.deleteProperty(srcs, 'art:' + id); Reflect.deleteProperty(srcs, 'thumb:' + id); c.covers = c.covers.filter(x => x.id !== id); if (c.cover === id) c.cover = c.covers.length ? c.covers[c.covers.length - 1].id : null; return true; }
     case 'setDesign': { const d = cloudClean(o.design); if (!d || typeof d !== 'object' || Array.isArray(d)) return false; /* the iPhone CD Creator: the project's whole design; its pictures (cdimg:) come down like a logo */
       S.cd.designs[c.id] = d; S.cd.fmts = S.cd.fmts || {}; S.cd.fmts[c.id] = 'cd100';
+      if (o.mainFmt != null) { const k = o.mainFmt === 'vinyl' && !d.vinyl ? '' : o.mainFmt; if (k === 'cd' || k === 'vinyl') c.mainFmt = k; else delete c.mainFmt; vinSet(c, k === 'vinyl'); } /* the phone's Set as main: the same as Project details' Main format */
       const keys = new Set(); const scan = D => D && Object.keys(SHEETS).forEach(k => ((D[k] && D[k].layers) || []).forEach(l => { if (typeof l.src === 'string' && l.src.startsWith('cdimg:')) keys.add(l.src); if (l.mask && typeof l.mask.src === 'string') keys.add(l.mask.src); })); scan(d); scan(d.vinyl);
       for (const k of keys) { if (k.startsWith('cdimg:sx-') || srcs[k] || await DB.get(k)) continue; const f = await C.get(k).catch(() => null); if (f && f.ok) { const b = new Blob([f.data], { type: f.type }); await DB.put(k, b); srcs[k] = URL.createObjectURL(b); } else webDlWant(k); }
       return true; }
