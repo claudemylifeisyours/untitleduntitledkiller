@@ -385,7 +385,7 @@ struct AlbumView: View {
                 .shareHold(track: nil, col: c)
         } else if let c = col, ITunesMarks.isITunes(c.id) {
             // licensed through Apple: the key shows dimmed and says why it can't be shared (owner, Dec 10)
-            Button { Haptic.tap(); licensed = c.name } label: { Image(systemName: "square.and.arrow.up").font(.system(size: iconSize(s), weight: .bold)).offset(y: -1).opacity(0.4) }
+            Button { Haptic.tap(); licensed = c.id } label: { Image(systemName: "square.and.arrow.up").font(.system(size: iconSize(s), weight: .bold)).offset(y: -1).opacity(0.4) }
                 .buttonStyle(keyStyle(s)).accessibilityLabel("Share (licensed)")
                 .licensedAlert($licensed)
         }

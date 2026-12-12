@@ -1051,14 +1051,59 @@ extension View {
 }
 
 struct LicensedAlert: ViewModifier {
+    /// The Apple Music album's project id: set to ask.
     @Binding var album: String?
+    @State private var shown = false
+    @State private var name = ""
+    @State private var store: StoreMatch.Release?
     @Environment(\.openURL) private var openURL
     func body(content: Content) -> some View {
-        content.alert("This album is licensed to you", isPresented: Binding(get: { album != nil }, set: { if !$0 { album = nil } })) {
-            Button("Open Compass Music Store") { openURL(Config.api) }
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("\(album ?? "This album") came from your Apple Music library. Apple licenses it to you to play, not to share, so Compass Music Player keeps it on this iPhone. To share it, buy it in the Compass Music Store.")
+        content
+            // its name and artist are looked up in the Compass Music Store first, so the alert says whether it can be bought
+            // there (owner, Dec 12)
+            .onChange(of: album) { _, id in
+                guard let id else { return }
+                let c = Library.shared.col(id)
+                name = c?.name ?? "This album"
+                Task { store = await StoreMatch.find(title: c?.name ?? "", artist: c?.artistLine ?? ""); shown = true }
+            }
+            .alert("This album is licensed to you", isPresented: Binding(get: { shown }, set: { if !$0 { shown = false; album = nil } })) {
+                if let r = store, let u = URL(string: Config.api.absoluteString + "/#/album/" + r.id) {
+                    Button("Buy in the Compass Music Store") { openURL(u) }
+                    Button("OK", role: .cancel) {}
+                } else {
+                    Button("OK", role: .cancel) {}
+                }
+            } message: {
+                if store != nil {
+                    Text("You don't own a copy of \(name): it came from your Apple Music library, which is a license to play it. Buy it in the Compass Music Store to share it, or import your own copy from Files.")
+                } else {
+                    Text("You don't own a copy of \(name): it came from your Apple Music library, which is a license to play it. To share it or upload it to other people or devices, import your own copy from Files.")
+                }
+            }
+    }
+}
+
+/// An album's counterpart in the Compass Music Store, by its name and artist: GET /v1/store lists every release on sale
+/// (fetched once per launch). Names are compared without case, punctuation and edition words ("Deluxe", "EP", "Remastered").
+@MainActor enum StoreMatch {
+    struct Release { var id: String; var title: String; var artist: String }
+    private static var list: [Release]?
+    static func find(title: String, artist: String) async -> Release? {
+        if list == nil, let d = try? await API.json("/v1/store"), let rs = d["releases"] as? [[String: Any]] {
+            list = rs.compactMap { r in
+                guard let id = r["id"] as? String, let t = r["title"] as? String else { return nil }
+                return Release(id: id, title: t, artist: r["artist"] as? String ?? "")
+            }
         }
+        let t = norm(title), a = norm(artist)
+        guard !t.isEmpty else { return nil }
+        return (list ?? []).first { norm($0.title) == t && (a.isEmpty || norm($0.artist) == a || norm($0.artist).contains(a) || a.contains(norm($0.artist))) }
+    }
+    nonisolated static func norm(_ s: String) -> String {
+        var x = s.lowercased().folding(options: .diacriticInsensitive, locale: nil)
+        x = x.replacingOccurrences(of: #"[\(\[][^\)\]]*(deluxe|edition|remaster|expanded|explicit|clean|version|ep|single)[^\)\]]*[\)\]]"#, with: "", options: .regularExpression)
+        x = x.replacingOccurrences(of: #"\s-\s(ep|single)$"#, with: "", options: .regularExpression)
+        return x.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(String.init).joined()
     }
 }
