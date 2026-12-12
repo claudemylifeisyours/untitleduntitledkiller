@@ -151,7 +151,13 @@ function cleanOp(x) {
     /* the iPhone CD Creator (owner, Dec 12): a project's whole CD design (the desktop's S.cd.designs[colId], the vinyl under .vinyl). Its pictures are uploaded first as cdimg:<id>. */
     case 'setDesign': { const e = need('colId'); if (e) return e; const d = x.design; if (!d || typeof d !== 'object' || Array.isArray(d)) return 'Bad design';
       let j; try { j = JSON.stringify(d); } catch { return 'Bad design'; } if (j.length > 400000) return 'This design is too big'; o.design = JSON.parse(j);
-      if (x.mainFmt != null) { if (!['cd', 'vinyl', ''].includes(x.mainFmt)) return 'Bad main format'; o.mainFmt = x.mainFmt; } /* set this CD or vinyl as the project's main version ('' clears) */ return o; }
+      if (x.mainFmt != null) { if (!['cd', 'vinyl', ''].includes(x.mainFmt)) return 'Bad main format'; o.mainFmt = x.mainFmt; } /* set this CD or vinyl as the project's main version ('' clears) */
+      /* the project's other versions (owner, Dec 12: the phone's CD and vinyl versions sync with the desktop): the desktop's S.cd.alts[colId], each a whole design with its $ {id, name, n};
+         vo: S.cd.vo[colId], whose vinyl each design holds after a Make main vinyl ({designId: originDesignId}) */
+      if (x.alts != null) { if (!Array.isArray(x.alts) || x.alts.length > 50 || x.alts.some(a => !a || typeof a !== 'object' || Array.isArray(a) || !a.$ || typeof a.$ !== 'object' || !IDV.test(String(a.$.id || '')))) return 'Bad versions';
+        let ja; try { ja = JSON.stringify(x.alts); } catch { return 'Bad versions'; } if (ja.length > 1600000) return 'These versions are too big'; o.alts = JSON.parse(ja); }
+      if (x.vo != null) { if (typeof x.vo !== 'object' || Array.isArray(x.vo) || Object.keys(x.vo).length > 50 || Object.entries(x.vo).some(([k, v]) => !IDV.test(k) || typeof v !== 'string' || !IDV.test(v))) return 'Bad versions'; o.vo = { ...x.vo }; }
+      return o; }
     default: return 'Unknown change: ' + String(x.op).slice(0, 30);
   }
 }

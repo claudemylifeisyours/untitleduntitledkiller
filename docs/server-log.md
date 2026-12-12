@@ -7,6 +7,7 @@ Deploys before 2026-12-07 are not listed: see git history and the wrangler dashb
 
 | Branch | Commit | What | Migrations | Blocked on |
 |---|---|---|---|---|
+| alexis-0.2 | (this commit) | setDesign edit op carries design versions (`alts`) and vinyl origins (`vo`): cloud.js validates them, mobile.js applies them. For iOS design versions sync. | none | full regression |
 
 ## Deployed
 

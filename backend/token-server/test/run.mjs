@@ -446,6 +446,12 @@ ok('Store front is saved and public', (await call('/v1/store')).j.front.kicker =
     await J(await go('/v1/cloud/edits', { ops: [{ id: 'opdsg0002', op: 'setDesign', colId: 'pwX', design: other }] }));
     const r = await J(await go('/v1/cloud/edits', { ops: [{ id: 'opdsg0003', op: 'setDesign', colId: 'pw1', design: d2 }] })), L = (await J(await go('/v1/cloud/edits'))).j.ops.filter(x => x.op === 'setDesign');
     ok('a newer design replaces the one still waiting for the same project (the web Creator saves after each pause)', r.s === 200 && L.length === 2 && !L.some(x => x.id === 'opdsg0001') && L.find(x => x.id === 'opdsg0003').design.front.bg === '#445566' && L.some(x => x.id === 'opdsg0002'), L.map(x => x.id)); }
+  { const M = { $: { id: 'dsgA', name: 'P CD Case #1', n: 1 }, front: { bg: '#101010', layers: [] } }, A2 = { $: { id: 'dsgB', name: 'P CD Case #2', n: 2 }, front: { bg: '#202020', layers: [{ id: 'l2', type: 'img', src: 'cdimg:alt0001' }] }, vinyl: { vFront: { bg: '#000', layers: [] } } };
+    const r = await J(await go('/v1/cloud/edits', { ops: [{ id: 'opdsg0004', op: 'setDesign', colId: 'pwV', design: M, alts: [A2], vo: { dsgA: 'dsgB' } }] })); const o = (await J(await go('/v1/cloud/edits'))).j.ops.find(x => x.id === 'opdsg0004');
+    ok('the phone\'s other CD and vinyl versions go with the design (setDesign alts, vo)', r.s === 200 && o && o.alts.length === 1 && o.alts[0].$.id === 'dsgB' && o.alts[0].front.layers[0].src === 'cdimg:alt0001' && o.vo.dsgA === 'dsgB', o); }
+  await bad({ id: 'op000009', op: 'setDesign', colId: 'pw1', design: {}, alts: [{ front: {} }] }, 'a version without its id');
+  await bad({ id: 'op000009', op: 'setDesign', colId: 'pw1', design: {}, alts: {} }, 'versions that are not a list');
+  await bad({ id: 'op000009', op: 'setDesign', colId: 'pw1', design: {}, vo: { dsgA: 5 } }, 'a bad vinyl owner map');
   await bad({ id: 'op000009', op: 'setDesign', colId: 'pw1', design: {}, mainFmt: 'tape' }, 'a design with a bad main format');
   await bad({ id: 'op000009', op: 'setDesign', colId: 'pw1', design: [1] }, 'a design that is not an object'); await bad({ id: 'op000009', op: 'setDesign', design: {} }, 'a design without a project');
   await bad({ id: 'op000009', op: 'setDesign', colId: 'pw1', design: { front: { bg: 'x'.repeat(400001), layers: [] } } }, 'a design that is too big');
@@ -454,7 +460,7 @@ ok('Store front is saved and public', (await call('/v1/store')).j.front.kicker =
   ok('refused: too many at once', (await go('/v1/cloud/edits', { ops: Array.from({ length: 201 }, (_, i) => ({ id: 'opbulk' + i, op: 'deleteProject', colId: 'x' })) })).status === 400);
   ok('refused: a huge request', (await go('/v1/cloud/edits', { ops: [{ id: 'op000010', op: 'setTrackMeta', trackId: 'tw1', fields: { lyrics: 'x'.repeat(600e3) } }] })).status === 413);
   ok('long text is cut to size', (await J(await go('/v1/cloud/edits', { ops: [{ id: 'op000011', op: 'setTrackMeta', trackId: 'tw1', fields: { lyrics: 'y'.repeat(30000), status: 'final' } }] }))).s === 200 && (await J(await go('/v1/cloud/edits'))).j.ops.find(o => o.id === 'op000011').fields.lyrics.length === 20000);
-  const ack = await J(await go('/v1/cloud/edits/ack', { ids: ['op000001', 'op000002', 'oppin0001', 'opdup0001', 'opmvd0001', 'oprmd0001', 'opsrc0001', 'opsrt0001', 'opdsg0002', 'opdsg0003', 'nope!', 'op999999'] })); ok('the desktop acks what it applied', ack.s === 200 && ack.j.removed === 10 && ack.j.waiting === 9);
+  const ack = await J(await go('/v1/cloud/edits/ack', { ids: ['op000001', 'op000002', 'oppin0001', 'opdup0001', 'opmvd0001', 'oprmd0001', 'opsrc0001', 'opsrt0001', 'opdsg0002', 'opdsg0003', 'opdsg0004', 'nope!', 'op999999'] })); ok('the desktop acks what it applied', ack.s === 200 && ack.j.removed === 11 && ack.j.waiting === 9);
   ok('acked edits are gone, the rest wait', (await J(await go('/v1/cloud/edits'))).j.ops.map(o => o.id).join() === 'op000003,op000004,op000005,op000006,op000007,op000008,op000012,op000013,op000011');
   ok('offline outbox: a resend of an acked op is dropped (not re-applied)', (await J(await go('/v1/cloud/edits', { ops: [ops[0]] }))).j.added === 0 && !(await J(await go('/v1/cloud/edits'))).j.ops.some(o => o.id === 'op000001'));
   ok("ack needs sign-in", (await go('/v1/cloud/edits/ack', { ids: ['op000003'] }, null)).status === 401);
