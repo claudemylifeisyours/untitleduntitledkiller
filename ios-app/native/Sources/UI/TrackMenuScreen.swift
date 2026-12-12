@@ -16,8 +16,6 @@ struct TrackMenuScreen: View {
     @State private var status = false
     @State private var busy: String?
     @State private var deleting = false
-    /// Notes and Export, moved here from the song's menu (owner, Dec 8: simpler)
-    @State private var notes = false
     @State private var exportURL: URL?
     /// the Instrumentals or Alternates page open
     @State private var page: String?
@@ -34,13 +32,11 @@ struct TrackMenuScreen: View {
             Task { do { try await lib.songToProject(tr, from: col.flatMap { lib.col($0.id) }); busy = nil; dismiss() } catch { busy = FeedAPI.message(error, fallback: "The song could not be made a project. Please try again.") } } }]
     }
     private func count(_ n: Int, _ w: String) -> String { n == 0 ? "None" : "\(n) \(w)\(n == 1 ? "" : "s")" }
-    /// Details first (the one way to the song's details, owner, Dec 8: simpler), Status under it, then Notes and Export
+    /// Details first (the one way to the song's details, owner, Dec 8: simpler), Status under it, then Export (Notes live in Project Notes and the player, owner Dec 12)
     /// (moved here from the song's menu).
     private var infoRows: [MenuRow] {
-        let written: String? = (tr.lyrics ?? "").isEmpty ? nil : "Written"
         var r: [MenuRow] = [MenuRow(sym: "list.bullet.rectangle", title: "Details", note: "Credits, key, tempo, date", chevron: true) { details = true }]
         r.append(MenuRow(sym: "checkmark.circle", title: "Status", note: (tr.status ?? "demo").capitalized, chevron: true) { status = true })
-        r.append(MenuRow(sym: "note.text", title: "Notes…", note: written) { notes = true })
         // Export (owner, Dec 8): the audio file as it is, to any app; Share is the link
         r.append(MenuRow(sym: "square.and.arrow.up.on.square", title: "Export", note: (tr.versions.first(where: { $0.id == tr.fileKey })?.ext ?? tr.ext).uppercased()) { export() })
         r += makeProjectRows
@@ -77,9 +73,6 @@ struct TrackMenuScreen: View {
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
         .deleteSong(tr, isPresented: $deleting, busy: $busy) { dismiss() }
         .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet([.medium]) }
-        .sheet(isPresented: Binding(get: { notes && !ProjectNotes.fits(col) }, set: { notes = $0 })) { NotesSheet(track: tr).compassSheet() }
-        // a project's song: its note opens in Project Notes (owner, Dec 12: the notes moved there)
-        .fullScreenCover(isPresented: Binding(get: { notes && ProjectNotes.fits(col) }, set: { notes = $0 })) { if let c = col { ProjectNotesView(col: c, start: tr.id) } }
         .sheet(item: $exportURL) { u in ShareSheet(items: [u]).compassSheet() }
         .sheet(isPresented: Binding(get: { page != nil }, set: { if !$0 { page = nil } })) {
             if page == "daw" { ProjectFiles(track: tr).compassSheet() } else { LinkedSongs(track: tr, col: col, kind: page == "alt" ? .alt : .inst).compassSheet() }
