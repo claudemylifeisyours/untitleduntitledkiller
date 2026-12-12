@@ -8,6 +8,8 @@ compatibility_date = "2025-06-01"
 # custom_domain = true makes wrangler create the Custom Domain + DNS on deploy; the zones are in the same account.
 # (Deploys are gated during Alexis — the owner can instead add these as Custom Domains on the compass-tokens worker
 #  in the Cloudflare dashboard to go live without a deploy.)
+# Installed apps still call compass-tokens.compassmusicplayer.workers.dev: keep it on next to the custom domains.
+workers_dev = true
 routes = [
   { pattern = "compassmusicplayer.com", custom_domain = true },
   { pattern = "www.compassmusicplayer.com", custom_domain = true },
