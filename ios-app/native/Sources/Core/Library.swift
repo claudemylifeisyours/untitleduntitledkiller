@@ -212,6 +212,8 @@ import SwiftUI
     @Published private(set) var newNotes = 0
     /// The badge counts the notifications newer than the last time you opened them (GET /v1/notifications, as the web app).
     func refreshNotes() async {
+        // A fresh install has no mark yet: what came before it counts as seen (owner, Dec 12: reinstalling brought back old badges).
+        if UserDefaults.standard.object(forKey: "notes.seen") == nil { notesSeen(); return }
         let seen = UserDefaults.standard.double(forKey: "notes.seen")
         if let j = try? await API.json("/v1/notifications") {
             newNotes = ((j["items"] as? [[String: Any]]) ?? []).filter { (($0["at"] as? Double) ?? 0) > seen }.count
