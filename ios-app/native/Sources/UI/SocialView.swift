@@ -610,7 +610,7 @@ struct ArtistPageEdit: View {
     private func save() async {
         busy = true; error = nil; defer { busy = false }
         var body: [String: Any] = ["artist_on": on, "bio": bio, "location": location, "website": website, "instagram": instagram, "tiktok": tiktok,
-                                   "page": ["tagline": tagline, "accent": accent, "sections": sections]]
+                                   "page": ["tagline": tagline, "accent": accent, "sections": sections] as [String: Any]]
         let n = name.trimmingCharacters(in: .whitespaces)
         if n != nameWas { body["artist"] = n }
         do { _ = try await API.json("/v1/me/artist", method: "PUT", body: body); Haptic.done(.success); dismiss() }
