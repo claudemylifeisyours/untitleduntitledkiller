@@ -4,6 +4,8 @@ Every Compass release, newest first. The app shows the same list under Settings 
 
 ## 0.4.0 · 2026-12-12
 
+- Exports and downloads save straight to your Downloads folder and show the file
+- The project page Play button keeps its round shape
 - APM alternates: hold Alt and drop a song on another to link it as that song's alternate. The Link alternate window has a close button, and the Track menu is more compact.
 - Song Details has a Recorded date.
 - APM: a project's overflow track list is now called Undesignated Songs.

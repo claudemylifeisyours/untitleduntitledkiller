@@ -506,7 +506,9 @@ app.whenReady().then(() => {
   ipcMain.on('tp-drag', (e, file) => { if (G.inside(sentDir(), file) && fs.existsSync(file)) e.sender.startDrag({ file, icon: dragIcon() }); });
   ipcMain.handle('tp-reveal', (e, file) => { if (G.inside(sentDir(), file) && fs.existsSync(file)) shell.showItemInFolder(file); else shell.openPath(sentDir()); });
   session.defaultSession.on('will-download', (e, item, wc) => {
-    item.setSaveDialogOptions({ title: 'Save from Compass Music Player', defaultPath: path.join(app.getPath('documents'), item.getFilename()) });
+    // every export goes straight to Downloads, no Save window (owner, Dec 12); a name already there gets (2), (3)…
+    { const dir = app.getPath('downloads'), name = cleanName(item.getFilename()) || 'download'; let f = path.join(dir, name); const ext = path.extname(f), base = f.slice(0, f.length - ext.length); for (let i = 2; fs.existsSync(f); i++) f = `${base} (${i})${ext}`; item.setSavePath(f);
+      item.once('done', (ev, state) => { if (state === 'completed') shell.showItemInFolder(f); }); }
     item.once('done', (ev, state) => { if (win && !win.isDestroyed() && wc === win.webContents) win.webContents.send('tp-dl-done', state); }); // the CD window's own downloads: cdwin-main.js
   });
   ipcMain.handle('tp-check-updates', (e, exp) => checkForUpdates(true, !!exp));

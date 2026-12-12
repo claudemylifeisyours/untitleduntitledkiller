@@ -363,10 +363,10 @@ function register(getWin, opts = {}) {
   h('kit:read', p => { str(p); if (!isAudio(p)) throw new Error('Not an audio file'); if (!mayRead(p)) throw new Error('That file was not picked'); const b = fs.readFileSync(p); return new Uint8Array(b.buffer, b.byteOffset, b.byteLength); });
   h('preset:export', async preset => {
     if (!preset || typeof preset.name !== 'string' || !Array.isArray(preset.sounds)) throw new Error('Bad preset');
-    const r = await dialog.showSaveDialog(alive(pop) ? pop : state.win, { title: 'Export preset', defaultPath: preset.name.replace(/[\\/:*?"<>|]/g, '').slice(0, 80) + '.compasspreset', filters: [{ name: 'Compass preset', extensions: ['compasspreset'] }] });
-    if (r.canceled) return false;
+    // straight to Downloads, no Save window (owner, Dec 12)
+    const r = { filePath: (() => { const dir = app.getPath('downloads'), base = path.join(dir, preset.name.replace(/[\\/:*?"<>|]/g, '').slice(0, 80) || 'preset'); let f = base + '.compasspreset'; for (let i = 2; fs.existsSync(f); i++) f = `${base} (${i}).compasspreset`; return f; })() };
     const files = {}; for (const s of preset.sounds) { if (s && typeof s.file === 'string' && !files[s.file]) { try { files[s.file] = fs.readFileSync(path.join(soundsDir(), soundName(s.file))).toString('base64'); } catch (e) {} } }
-    fs.writeFileSync(r.filePath, JSON.stringify({ format: 'compass-preset', version: 1, name: preset.name, sounds: preset.sounds, files })); // same format as the standalone app
+    fs.writeFileSync(r.filePath, JSON.stringify({ format: 'compass-preset', version: 1, name: preset.name, sounds: preset.sounds, files })); // same format as the standalone app shell.showItemInFolder(r.filePath);
     return true;
   });
   h('preset:import', async () => {
