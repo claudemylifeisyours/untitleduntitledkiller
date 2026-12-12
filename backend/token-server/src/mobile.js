@@ -4210,7 +4210,12 @@ async function utwApply() { const c = UTW.c, R = UTW.res, M = UTW.m; if (!c || !
   UTW.busy = false; if (R.url0) setTimeout(() => URL.revokeObjectURL(R.url0), 1000); UTW.res = null; cvClose(); renderProject(c.id); toast(done.length ? 'Matched to Untitled: ' + done.join(', ') + '.' : 'Nothing was changed'); }
 function edAddDisc(c) { const D = c.discs || [], first = D[0] ? D[0].id : edId(), o = edOp({ op: 'addDisc', colId: c.id, discId: edId(), name: '', ...(D.length ? {} : { firstId: first }) }); renderProject(c.id); toast('Added Disc ' + ((c.discs || []).findIndex(d => d.id === o.discId) + 1) + '. Drag songs onto it.'); }
 function edDelete(c) { sheet('Delete ' + c.name + '?', [{ label: ED.web ? 'Delete project' : 'Delete (moves to Recently deleted on your computer)', icon: EI.trash, run: () => { edOp({ op: 'deleteProject', colId: c.id }); if (st.proj === c.id) st.proj = null; render(); toast('Deleted ' + c.name); } }, { label: 'Cancel', icon: I.x, run: () => {} }]); }
-function edNew() { const h = Math.floor(Math.random() * 360), o = edOp({ op: 'newProject', col: { id: edId(), name: 'Untitled project', type: 'album', artists: [], h1: h, h2: (h + 70) % 360, created: Date.now() } });
+function edNew() { sheet('New project — what is it?', [
+    { label: 'Song / Single', note: 'One song or a single (no track limit)', run: () => edNewType('single') },
+    { label: 'Album', run: () => edNewType('album') },
+    { label: 'EP', run: () => edNewType('ep') },
+    { label: 'Mixtape', run: () => edNewType('mixtape') }]); } /* create asks the designation; it is changeable later in the project (owner 2026-12-12) */
+function edNewType(type) { const h = Math.floor(Math.random() * 360), o = edOp({ op: 'newProject', col: { id: edId(), name: 'Untitled project', type: (['single', 'album', 'ep', 'mixtape'].includes(type) ? type : 'album'), artists: [], h1: h, h2: (h + 70) % 360, created: Date.now() } });
   st.chip = 'projects'; st.folder = null; st.open = null; st.acct = false; st.tab = 'library'; st.proj = o.col.id; ED.focusTitle = true; render(); V.scrollTop = 0; }
 const edNewBtn = () => !auth.currentUser ? '' : edWide() ? '<button class="btn pw-new" data-ednew="1">' + EI.plus + ' New project</button>' + fNewBtn() : '<button class="ib" data-ednewm="1" aria-label="New project or folder" title="New project or folder">' + EI.plus + '</button>'; /* bh-folders: + New folder; phones: a compact + in the header offers New project or New folder (creating projects on the web player, owner 2026-12-09) */
 function edNewMenu() { sheet('Add to your library', [{ label: 'New project', icon: EI.plus, run: edNew }, { label: 'New folder', icon: I.folder, run: fNew }]); }
