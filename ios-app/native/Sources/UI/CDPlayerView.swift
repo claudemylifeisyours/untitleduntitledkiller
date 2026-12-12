@@ -174,13 +174,15 @@ struct CDPlayerView: View {
         // each step from the last one (the shortest way round), so a long turn past half a circle never jumps
         var step: Double = from.a.isNaN ? 0 : a - from.a
         if step > .pi { step -= 2 * .pi } else if step < -.pi { step += 2 * .pi }
-        let f: Double = min(1, max(0, from.f - step / span)) // the song runs up the arc: a turn the other way goes forward
+        // Up: the song runs up the arc, so a turn the other way goes forward; Down: the turn that moves the needle down does
+        let down: Bool = DiscWave.down
+        let f: Double = min(1, max(0, down ? from.f + step / span : from.f - step / span))
         turnFrom = (a: a, f: f, f0: from.f0)
         let s: Double = f * p.duration
         if scrub == nil { Haptic.hold() } else if let o = scrub, Int(o / 5) != Int(s / 5) { Haptic.tick() } // a tick every 5 s
         scrub = s
         LiveSeek.drag(s) { p.seek($0) } // the song follows the turn
-        turnAngle = (from.f0 - f) * span // the needle's angle: the disc turns exactly as far
+        turnAngle = (down ? f - from.f0 : from.f0 - f) * span // the needle's angle: the disc turns exactly as far
     }
     private func endTurn() {
         // barely turned (a touch, not a turn): no seek
@@ -426,8 +428,12 @@ private struct DiscCover: View {
 /// theme's ink, the rest faint, the playhead and its knob in the accent.
 struct DiscWave: View {
     static let a0 = -Double.pi / 2 + 0.12, a1 = Double.pi / 2 - 0.12
-    /// Where a point `f` of the way through the song sits: the start at the bottom (a1), the end at the top (a0).
-    static func angle(_ f: Double) -> Double { a1 - (a1 - a0) * f }
+    /// Settings › CD Player › Waveform direction (owner, Dec 12): Down runs the song from the top to the bottom.
+    static let downKey = "cdp.waveDown"
+    static var down: Bool { UserDefaults.standard.bool(forKey: downKey) }
+    /// Where a point `f` of the way through the song sits: Up, the start at the bottom (a1) and the end at the top (a0);
+    /// Down, the other way.
+    static func angle(_ f: Double) -> Double { down ? a0 + (a1 - a0) * f : a1 - (a1 - a0) * f }
     var peaks: [Float]
     var played: Double
     var centre: CGPoint

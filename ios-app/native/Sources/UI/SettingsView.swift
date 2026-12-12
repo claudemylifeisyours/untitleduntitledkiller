@@ -93,6 +93,7 @@ struct MoreSettingsView: View {
     @Environment(\.theme) private var t
     @AppStorage("haptics") private var haptics = true
     @AppStorage(CandyDisc.key) private var disc = true
+    @AppStorage(DiscWave.downKey) private var waveDown = false
     @State private var darkIcon = UIApplication.shared.alternateIconName == "AppIconDark"
     @ObservedObject private var hub = Hub.shared
     var body: some View {
@@ -117,6 +118,13 @@ struct MoreSettingsView: View {
                 }
                 .listRowBackground(t.panel2)
             }
+            // the CD Player's waveform needle (owner, Dec 12: a tester found up confusing): Up as before, or Down
+            Section {
+                Picker("Waveform direction", selection: $waveDown) { Text("Up").tag(false); Text("Down").tag(true) }
+            } header: { Text("CD Player") } footer: {
+                Text("Up: the song starts at the bottom of the disc and runs round its right side to the top. Down: it starts at the top and runs to the bottom.")
+            }
+            .listRowBackground(t.panel2)
             // owner: "emptying a folder should delete it by default"
             Section { EmptyFolderSetting() } header: { Text("Folders") }
                 .listRowBackground(t.panel2)
