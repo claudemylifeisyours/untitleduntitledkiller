@@ -77,7 +77,9 @@ struct TrackMenuScreen: View {
         .sheet(isPresented: $versions) { VersionsView(track: tr).compassSheet() }
         .deleteSong(tr, isPresented: $deleting, busy: $busy) { dismiss() }
         .sheet(isPresented: $status) { StatusPicker(track: tr).compassSheet([.medium]) }
-        .sheet(isPresented: $notes) { NotesSheet(track: tr).compassSheet() }
+        .sheet(isPresented: Binding(get: { notes && !ProjectNotes.fits(col) }, set: { notes = $0 })) { NotesSheet(track: tr).compassSheet() }
+        // a project's song: its note opens in Project Notes (owner, Dec 12: the notes moved there)
+        .fullScreenCover(isPresented: Binding(get: { notes && ProjectNotes.fits(col) }, set: { notes = $0 })) { if let c = col { ProjectNotesView(col: c, start: tr.id) } }
         .sheet(item: $exportURL) { u in ShareSheet(items: [u]).compassSheet() }
         .sheet(isPresented: Binding(get: { page != nil }, set: { if !$0 { page = nil } })) {
             if page == "daw" { ProjectFiles(track: tr).compassSheet() } else { LinkedSongs(track: tr, col: col, kind: page == "alt" ? .alt : .inst).compassSheet() }

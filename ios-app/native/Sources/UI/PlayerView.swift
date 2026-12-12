@@ -31,6 +31,8 @@ struct PlayerView: View {
     @State private var touched = Date()
     @State private var awake = true
     @State private var sheet: Sheet?
+    /// Project Notes open on the playing song's project (owner, Dec 12).
+    @State private var notesIn: Col?
     @State private var menu = false
     /// Where the format switch's pill is while a finger moves it (nil: on the chosen format).
     @State private var fmtDrag: CGFloat?
@@ -86,6 +88,7 @@ struct PlayerView: View {
                 }
             }.compassSheet()
         }
+        .fullScreenCover(item: $notesIn) { c in ProjectNotesView(col: c, start: track?.id) }
         .sheet(isPresented: $menu) { if let tr = track { TrackMenu(track: tr, col: col, art: item?.art).compassSheet().menuDetents() } }
         .fullScreenCover(isPresented: $editor) { if let tr = track { EditorView(track: tr, col: col) } }
     }
@@ -343,7 +346,7 @@ struct PlayerView: View {
             HStack(spacing: 4) {
                 barIcon("text.badge.plus", "Queue") { sheet = .queue }
                 // Notes and Comments belong to a library song: none for a digital album's song (no track)
-                if track != nil { barIcon("doc.text", "Notes") { sheet = .notes } }
+                if track != nil { barIcon("doc.text", "Notes") { if ProjectNotes.fits(col) { notesIn = col } else { sheet = .notes } } }
                 // Comments hidden until the server has song comments (owner, Dec 8: hide what does not work yet)
                 // the editor sits with the queue and notes; the right side is the devices key (owner, Dec 8)
                 if !lib.guest, let tr = track, !ITunesMarks.locked(track: tr.id) { barIcon("slider.horizontal.3", "Edit audio") { editor = true } }

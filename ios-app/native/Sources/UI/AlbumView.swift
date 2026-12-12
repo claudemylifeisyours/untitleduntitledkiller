@@ -40,6 +40,8 @@ struct AlbumView: View {
     @State private var shareSong: Track?
     @State private var exportURL: URL? // a song row held: Export (owner, Dec 8)
     @State private var openDrawer: String?
+    /// Project Notes open on this project.
+    @State private var notesFor: Col?
     /// The song an instrumental's tag jumped to: lit until it plays or the page closes (owner, Dec 8).
     @State private var lit: String?
     @State private var scroller: ScrollViewProxy?
@@ -408,6 +410,7 @@ struct AlbumView: View {
         .sheet(item: $sharing) { c in ShareLinkSheet(kind: .project(c)).compassSheet() }
         .sheet(item: $shareSong) { tr in ShareLinkSheet(kind: .track(tr, col)).compassSheet() }
         .sheet(item: $exportURL) { u in ShareSheet(items: [u]) }
+        .fullScreenCover(item: $notesFor) { c in ProjectNotesView(col: c) }
         .sheet(isPresented: $recording) { Group { if let c = col { RecordSheet(project: c) } }.compassSheet() }
         .sheet(isPresented: Binding(get: { ownedMenu != nil }, set: { if !$0 { ownedMenu = nil } })) {
             Group { if let o = owned, let m = ownedMenu { OwnedSongMenu(o: o, n: m.0, file: m.1) } }.compassSheet().menuDetents() }
@@ -426,7 +429,7 @@ struct AlbumView: View {
             ("cuts", "Undesignated", cuts.filter { $0.status != "demo" }),
             ("inst", "Instrumentals", inst),
             ("alt", "Alternates", alt)].filter { !$0.2.isEmpty }
-        if !folders.isEmpty {
+        Group {
             VStack(spacing: 10) {
                 ForEach(folders, id: \.0) { f in
                     let open = openDrawer == f.0
@@ -479,6 +482,19 @@ struct AlbumView: View {
                             }
                         }
                     }.island(18)
+                }
+                // Project Notes (owner, Dec 12): every song's note, in one place, from a row in the folders' style.
+                if !lib.guest {
+                    let written = ProjectNotes.songs(c, lib).filter { !($0.lyrics ?? "").isEmpty }.count
+                    Button { notesFor = c } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "doc.text").font(.system(size: 17, weight: .semibold)).frame(width: 26)
+                            Text("Project Notes").font(.compass(18, .bold))
+                            if written > 0 { Text(String(written)).font(.compass(15, .bold)).foregroundStyle(t.ink3) }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.system(size: 14, weight: .heavy)).foregroundStyle(t.ink3)
+                        }.foregroundStyle(t.ink).padding(.horizontal, 16).frame(height: 56).contentShape(Rectangle())
+                    }.buttonStyle(.plain).island(18)
                 }
             }.padding(.horizontal, 16).padding(.top, 22)
         }
