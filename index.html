@@ -1809,6 +1809,25 @@ canvas.cd3dx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-
 .cf-cbar { display: flex; gap: 8px; margin: -4px 0 10px 56px; }
 .cf-dadd { display: inline-flex; flex-wrap: wrap; gap: 8px; } .cf-vdchip { background: color-mix(in srgb, var(--acc) 22%, var(--panel3)); color: var(--ink); }
 .cf-watch .cf-video { width: 100%; max-height: 62vh; background: #000; border-radius: 12px; display: block; } .cf-vlist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+/* Alexis 0.4: the Video Disc. Video rows (number, small picture, name with its music-video line, length, ⋯) and the player window over the main area */
+#list .row.vrow, #list .discol .row.vrow, .list.ro .discol .row.vrow { grid-template-columns: 36px 64px minmax(0, 1fr) 58px 32px; }
+.row.vrow .vthumb { width: 64px; height: 36px; border-radius: 6px; background-size: cover; background-position: center; display: grid; place-items: center; color: rgba(255,255,255,.7); box-shadow: inset 0 0 0 1px var(--line); }
+.row.vrow .meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .row.vrow .meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list .row.vrow .meta .vlink { flex: none; font-size: 13px; color: var(--acc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #list .row.vrow .meta .vlink.none { color: var(--ink3); } #list .row.vrow .meta b { font-size: 14.5px; }
+.row.vrow .acts { opacity: 1; } .row.vrow .acts .ico { opacity: .85; }
+.discol.vd-over { outline: 2px dashed var(--acc); outline-offset: 4px; border-radius: 14px; }
+.ttag.t-mv { display: inline-flex; align-items: center; gap: 3px; color: var(--acc); }
+.vp-win { position: fixed; z-index: 61; background: #000; border: 1px solid #3d6fd1; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 30px 80px rgba(0,0,0,.6); font-family: Arial, Helvetica, sans-serif; }
+.vp-stage { position: relative; flex: 1; min-height: 0; background: #000; }
+.vp-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; display: block; cursor: pointer; }
+.vp-stage video::-webkit-media-controls { display: none !important; } .vp-stage video::-webkit-media-controls-fullscreen-button { display: none !important; }
+.vp-x { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; cursor: pointer; z-index: 2; }
+.vp-x:hover { background: rgba(0,0,0,.8); border-color: #78bcff; }
+.vp-foot { display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: #0d1118; color: #eef3fa; border-top: 1px solid #1f2632; }
+.vp-ft { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .vp-ft b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .vp-ft small { font-size: 13px; color: #a9b7c9; }
+.vp-foot .btn { color: #eef3fa; }
+#bar .vp-10 { position: relative; } #bar .vp-10 i { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-46%); font: 700 8px/1 Arial, Helvetica, sans-serif; font-style: normal; text-align: center; pointer-events: none; }
+#bar .vp-cov { background-size: cover; background-position: center; }
 .cf-vrows { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; } .cf-vrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--panel3); } .cf-vrow > span:first-child { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 3px; } .cf-vrow small { color: var(--ink2); font-size: 13px; } .cf-vrow.on { outline: 2px solid var(--acc); } .cf-vrow.new { outline: 1px dashed var(--acc); }
 .cf-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .cf-seg button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.3)); background: var(--panel3); color: var(--ink); cursor: pointer; font: inherit; } .cf-seg button small { color: var(--ink2); font-size: 13px; } .cf-seg button.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
 .cf-fr { max-height: 220px; overflow: auto; } .cf-bar .co-chip { display: inline-flex; align-items: center; gap: 4px; }
@@ -6253,6 +6272,7 @@ function ensureGraph() {
 function applyEq() { filters.forEach((f, i) => { const v = S.eq.on ? S.eq.g[i] : 0; f.gain.setTargetAtTime(v, AC.currentTime, .05); }); }
 const verSrc = t => srcs[t.ver] || srcs[t.id] || '';
 const verDur = t => { const v = t.versions.find(x => x.id === t.ver); return v ? v.dur : t.dur; };
+const VP = { t: null, cid: null, el: null, win: null, ro: null }; /* Alexis 0.4: the video player window (see the Video Disc block) */
 const Engine = {
   load(t) { if (GAP.run) gapStop(); try { mediaMeta(t); } catch (e) {} audio.pause(); const o = otherPlayer(); if (Engine.keep && audio.dataset.tid === t.id && audio.dataset.src === verSrc(t) && audio.readyState >= 1) { /* a transfer: this song is already loaded */ } else if (o.dataset.tid === t.id && o.dataset.src === verSrc(t)) { audio = o; if (!Engine.keep) audio.currentTime = 0; } else { audio.src = verSrc(t); audio.dataset.tid = t.id; audio.dataset.src = verSrc(t); } audio.volume = S.vol; clearTimeout(Engine.pt); Engine.pt = setTimeout(preloadNext, 1200); },
   play() { ensureGraph(); const r = audio.play(); r.catch(() => toast('Press play again to start audio')); return r; },
@@ -6260,9 +6280,9 @@ const Engine = {
   pos() { return audio.currentTime || 0; },
   dur() { const t = trk(S.cur); return isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (t ? verDur(t) : 0); },
   seek(x) { audio.currentTime = x; },
-  vol(v) { audio.volume = Math.min(1, Math.max(0, v)) ** 2; } // perceptual: half the slider sounds about half as loud
+  vol(v) { audio.volume = Math.min(1, Math.max(0, v)) ** 2; if (VP.el) VP.el.volume = audio.volume; } // perceptual: half the slider sounds about half as loud
 };
-function playTrack(id, queue) { UI.playAt = Date.now(); UI.playNudge = id; // starting a song: only that row moves, and only a little
+function playTrack(id, queue) { if (isVidT(trk(id))) return vpOpen(id); if (vpOn()) vpClose(); /* Alexis 0.4: a video opens its window; a song closes it */ UI.playAt = Date.now(); UI.playNudge = id; // starting a song: only that row moves, and only a little
   const t = trk(id); if (!t) return;
   if (t.co && !srcs[t.id]) { coPrime(t).then(ok => { if (ok) playTrack(id, queue); else toast(t.co.key ? 'That song isn\'t available right now' : 'This song has no audio you can play'); }); return; } /* a shared project's song: fetched from the owner's share first */
   if (!HUB.local && hubDrive()) { const q = (queue || [id]).slice(0, 500), vc = S.view === 'collection' && col(S.colId); hubCtl('play', { colId: vc ? hubCid(vc) : null, trackIds: q.map(hubSid), index: Math.max(0, q.indexOf(id)) }); return; } // bh-connect: another device is the player, so it plays there
@@ -6312,12 +6332,14 @@ function playQueue(ids, shuffleIt) {
   playTrack(q[0], q);
 }
 function toggle() {
+  if (vpOn()) return vpToggle(); /* the bar drives the open video */
   if (!S.cur) { const ids = listIds(); if (ids.length) playQueue(ids); return; }
   if (!S.playing && S.ledger && UI.playColId && col(UI.playColId) && !Ledger.canPlay(col(UI.playColId))) { toast(lockMsg(col(UI.playColId))); return; }
   if (S.playing) { Engine.pause(); S.playing = false; } else { Engine.play(); S.playing = true; }
   playPaint();
 }
 function step(d) {
+  if (vpOn()) return vpSkip(d * 10); /* previous and next: back and forward 10 seconds in a video */
   const q = S.queue.length ? S.queue : S.tracks.map(t => t.id);
   let i = q.indexOf(S.cur); if (i < 0) i = 0;
   if (d < 0 && S.cur && ((Engine.pos && Engine.pos() > 3) || (i === 0 && S.rep !== 'all'))) { Engine.seek(0); renderBar(); return; }
@@ -6594,6 +6616,7 @@ function vwCap() {
 }
 function tick() {
   if (GFX.off) { statTick(); return; } /* minimized or hidden: listening stats only; the clocks and bars catch up on the way back */
+  if (vpOn()) { vpTick(); return; } /* a video: the bar shows its time */
   if (!S.playing && tick.still && !UI.vw && S.view !== 'cdplayer') return; tick.still = !S.playing; /* paused: one last update, then nothing until it plays */
   statTick(); vwCap(); if (S.view === 'cdplayer' && (UI.cpCur !== S.cur || UI.cpPlay !== S.playing)) { UI.cpCur = S.cur; UI.cpPlay = S.playing; cpIslPaint(); ppPaint(); /* the Load disc button */} if (document.body.classList.contains('is-playing') !== !!S.playing) document.body.classList.toggle('is-playing', !!S.playing);
   if (!S.cur || hubRemote()) return; /* bh-connect: the bar shows the other device's time */
@@ -7653,7 +7676,7 @@ function bulkMenu(ids) { /* grouped like the song menu (bh-details) */
     ...(S.view === 'collection' && !fromMine ? [{ label: 'Remove from project', act: 'bulk-rm', k: K, icon: 'x' }] : []), { label: 'Delete ' + ids.length + ' songs', act: 'bulk-del', k: K, icon: 'trash', danger: 1 }];
 }
 /* track view mode (owner, Dec 5): the T key shows small tags under each song: lyrics, instrumentals, versions. Remembered in S.prefs.trackTags. */
-function trTags(t) { if (!S.prefs.trackTags) return ''; const ni = instsFor(t).length, nv = (t.versions || []).length, a = [];
+function trTags(t) { const mv = mvOf(t) ? `<i class="ttag t-mv" title="This song has a music video on the Video Disc">${ico('cfvid', 11)} has a video</i>` : ''; if (!S.prefs.trackTags) return mv ? `<span class="ttags">${mv}</span>` : ''; const ni = instsFor(t).length, nv = (t.versions || []).length, a = mv ? [mv] : [];
   if (t.lyrics && String(t.lyrics).trim()) a.push('<i class="ttag t-lyr">Lyrics</i>'); if (ni) a.push(`<i class="ttag t-inst">${plural(ni, 'instrumental')}</i>`); if (nv) a.push(`<i class="ttag t-ver">${plural(nv + 1, 'version')}</i>`);
   return a.length ? `<span class="ttags">${a.join('')}</span>` : ''; }
 function rowHTML(t, i, inCol) {
@@ -7863,14 +7886,14 @@ function renderList() {
   const el = $('#list'); if (!el || (!POPX.cur && el.closest('#popdesk'))) return; /* bh-popdesk: a popped-out Library's list is drawn with its panel */ el.dataset.gen = String(+(el.dataset.gen || 0) + 1); /* any redraw stops the batches of an earlier one */
   const inCol = S.view === 'collection';
   const arr = inCol ? colTracks(col(S.colId)) : visibleTracks();
-  curListIds = arr.map(t => t.id);
+  curListIds = arr.filter(t => !isVidT(t)).map(t => t.id); /* videos never join a song queue */
   const pc = inCol && col(S.colId), ro = pc && isFrozen(pc);
   if (!inCol && S.view === 'library' && S.libTab === 'undes') { el.classList.remove('discs-on', 'tgrid'); el.innerHTML = undesListHTML(); return; } /* bh-instrumentals: Library › Undesignated */
   const addBtn = pc && !ro && !isFolder(pc) && !edRO(pc) ? `<span class="cf-dadd"><button class="disc-add" data-act="disc-add">${ico('plus', 15)} Add disc</button><button class="disc-add" data-act="cf-vdisc" title="${VID_RULE}">${ico('cfvid', 15)} Add Video Disc</button></span>` : '';
   if (arr.length && pc && hasDiscs(pc)) {
     let n = 0; el.classList.add('discs-on'); el.innerHTML = discGroups(pc).map(g => { const per = pc.discNum !== 'all'; if (per) n = 0;
-      return `<section class="discol" data-disc="${g.disc.id}"><div class="dischead" ${ro ? '' : 'draggable="true"'} data-disc="${g.disc.id}"><span class="dh-ico">${ico(vidDisc(g.disc) ? 'cfvid' : 'disc', 18)}${g.tracks.length ? `<button class="dh-play" data-act="disc-play" data-k="${g.disc.id}" aria-label="Play ${esc(discLabel(pc, g.disc))}" title="Play this disc">${ico('play', 17)}</button>` : ''}</span><b ${ro ? '' : `data-discname="${g.disc.id}" title="Double-click to rename"`}>${esc(discLabel(pc, g.disc))}</b><small>${plural(g.tracks.length, vidDisc(g.disc) ? 'video' : 'song')}${g.tracks.length ? ' · ' + total(g.tracks) : ''}</small>${vidDisc(g.disc) ? `<span class="disc-solo cf-vdchip" title="${VID_RULE}">${ico('cfvid', 11)} Video Disc</span>${ro ? '' : `<button class="btn sm" data-act="cf-vadd" data-k="${g.disc.id}">${ico('plus', 13)} Add videos</button>`}${g.tracks.length ? `<button class="btn sm" data-act="cf-vwatch" data-k="${esc(pc.id + '|' + g.disc.id)}">${ico('play', 13)} Watch</button>` : ''}` : discSolo(g.disc) ? `<span class="disc-solo" title="Playing the album skips this disc. Its songs play on their own.">${ico('x', 11)} Not in album playback</span>` : ''}${ro ? '' : `<button class="ico" data-act="disc-menu" data-k="${g.disc.id}" aria-label="Disc options">${ico('dots', 16)}</button>`}</div>`
-        + (g.tracks.map(t => rowHTML(t, n++, true)).join('') || `<p class="faint small disc-empty">${vidDisc(g.disc) ? 'Add videos here. ' + VID_RULE : 'Drag songs here.'}</p>`) + '</section>'; }).join('') + addBtn + drawersHTML(pc) + metaFoot(pc);
+      return `<section class="discol" data-disc="${g.disc.id}"><div class="dischead" ${ro ? '' : 'draggable="true"'} data-disc="${g.disc.id}"><span class="dh-ico">${ico(vidDisc(g.disc) ? 'cfvid' : 'disc', 18)}${g.tracks.length ? `<button class="dh-play" data-act="disc-play" data-k="${g.disc.id}" aria-label="Play ${esc(discLabel(pc, g.disc))}" title="Play this disc">${ico('play', 17)}</button>` : ''}</span><b ${ro ? '' : `data-discname="${g.disc.id}" title="Double-click to rename"`}>${esc(discLabel(pc, g.disc))}</b><small>${plural(g.tracks.length, vidDisc(g.disc) ? 'video' : 'song')}${g.tracks.length ? ' · ' + total(g.tracks) : ''}</small>${vidDisc(g.disc) ? `<span class="disc-solo cf-vdchip" title="${VID_RULE}">${ico('cfvid', 11)} Video Disc</span>${ro ? '' : `<button class="btn sm" data-act="cf-vadd" data-k="${g.disc.id}" title="Add video files (MP4, MOV or WebM), or drop them here">${ico('plus', 13)} Add video</button>`}${g.tracks.length ? `<button class="btn sm" data-act="cf-vwatch" data-k="${esc(pc.id + '|' + g.disc.id)}">${ico('play', 13)} Watch</button>` : ''}` : discSolo(g.disc) ? `<span class="disc-solo" title="Playing the album skips this disc. Its songs play on their own.">${ico('x', 11)} Not in album playback</span>` : ''}${ro ? '' : `<button class="ico" data-act="disc-menu" data-k="${g.disc.id}" aria-label="Disc options">${ico('dots', 16)}</button>`}</div>`
+        + (g.tracks.map(t => vidDisc(g.disc) && isVidT(t) ? vidRowHTML(t, ++n, ro) : rowHTML(t, n++, true)).join('') || `<p class="faint small disc-empty">${vidDisc(g.disc) ? 'Add videos here. ' + VID_RULE : 'Drag songs here.'}</p>`) + '</section>'; }).join('') + addBtn + drawersHTML(pc) + metaFoot(pc);
     return;
   }
   el.classList.remove('discs-on'); const grid = !inCol && S.view === 'library' && S.libTab === 'tracks' && S.songView === 'grid'; el.classList.toggle('tgrid', grid);
@@ -8364,7 +8387,7 @@ document.addEventListener('toggle', e => { const d = e.target; if (!(d instanceo
 function renderProject(m) {
   const c = col(S.colId); if (!c) { S.view = 'library'; return renderLibrary(m); }
   if (isSealed(c)) return renderSealed(m, c); /* sealed: the wrapped cover and Open album; songs, Play and Share come once it is opened */
-  const ts = isFolder(c) ? folderSongs(c) : colTracks(c), link = `compass.fm/${slug(S.concept.artist)}/${slug(c.name)}`;
+  const vs = isFolder(c) ? [] : colTracks(c).filter(isVidT), ts = isFolder(c) ? folderSongs(c) : colTracks(c).filter(t => !isVidT(t)), link = `compass.fm/${slug(S.concept.artist)}/${slug(c.name)}`;
   const nF = ts.filter(t => t.status === 'final').length, nD = ts.filter(t => t.status === 'demo').length, nU = ts.filter(t => t.status === 'unmixed').length;
   const fol = isFolder(c), playing = S.playing && ts.some(t => t.id === S.cur), dig = isMine(c);
   const coPar = c.co && c.co.D && c.co.D.parent ? (((coS().mine || {}).shared || []).find(x => x.id === c.co.D.parent) || { name: 'Folder' }) : null, /* a project inside a shared folder goes back to that folder */
@@ -8375,7 +8398,7 @@ function renderProject(m) {
     <div class="cinfo">
       <div class="eyebrow">${isMine(c) ? `<span class="eb-ro">${isVerified(c) ? 'Digital album' : 'Local album'}</span>${ownBadge(c)}${verKept(c) ? `<span class="eb-ver">Your version of ${verOrig(c) ? `<button class="linkbtn" data-act="col" data-id="${verOrig(c).id}">${esc(c.userVer.name)}</button>` : esc(c.userVer.name)}</span>` : ''}` : picker('ctype', '', KINDS, c.type, 'ctype')}${c.remote ? dlBadge(c) : cloudBadge(c)}</div>
       <div class="trow"><input class="title-in" id="p-name" data-cf="name" value="${esc(c.name)}" aria-label="Project name" ${isFrozen(c) ? 'readonly tabindex="-1"' : ''}></div>
-      <p class="pmeta">${c.co && c.co.owner && c.co.owner.handle && projArtists(c).length ? `<span class="pm-arts"><button class="pm-art co-own" data-act="co-own" data-k="${esc(c.co.owner.handle)}" title="${esc(c.co.owner.name || c.co.owner.handle)}">${esc(projArtists(c)[0])}</button></span>` : projArtists(c).length ? `<span class="pm-arts">${projArtists(c).map((a, i) => `${i ? '<span class="pm-sep">, </span>' : ''}<button class="pm-art" data-act="proj-art" data-id="${c.id}" data-k="${esc(a)}" title="Open ${esc(a)}'s Artist profile">${esc(a)}</button>`).join('')}</span>` : `<button class="pm-art faint" data-act="proj-artists" data-id="${c.id}">Add artist</button>`}<span>${ts.length} ${ts.length === 1 ? 'song' : 'songs'}${ts.length ? ', ' + total(ts) : ''}${c.verified ? `<button class="vbadge" data-act="verified-info" title="This album is verified by its distributors and is an official release. Your digital token is irreplicable and you retain sole ownership of this copy of this release." aria-label="Verified release">${ico('check', 11)}</button>` : ''}</span>${!fol && relText(c) ? `<span>${esc(relText(c))}</span>` : ''}${c.sequelOf && col(c.sequelOf) ? `<span>Sequel to <button data-act="col" data-id="${c.sequelOf}">${esc(col(c.sequelOf).name)}</button></span>` : ''}</p>
+      <p class="pmeta">${c.co && c.co.owner && c.co.owner.handle && projArtists(c).length ? `<span class="pm-arts"><button class="pm-art co-own" data-act="co-own" data-k="${esc(c.co.owner.handle)}" title="${esc(c.co.owner.name || c.co.owner.handle)}">${esc(projArtists(c)[0])}</button></span>` : projArtists(c).length ? `<span class="pm-arts">${projArtists(c).map((a, i) => `${i ? '<span class="pm-sep">, </span>' : ''}<button class="pm-art" data-act="proj-art" data-id="${c.id}" data-k="${esc(a)}" title="Open ${esc(a)}'s Artist profile">${esc(a)}</button>`).join('')}</span>` : `<button class="pm-art faint" data-act="proj-artists" data-id="${c.id}">Add artist</button>`}<span>${ts.length} ${ts.length === 1 ? 'song' : 'songs'}${ts.length ? ', ' + total(ts) : ''}${vs.length ? ' · ' + plural(vs.length, 'video') : ''}${c.verified ? `<button class="vbadge" data-act="verified-info" title="This album is verified by its distributors and is an official release. Your digital token is irreplicable and you retain sole ownership of this copy of this release." aria-label="Verified release">${ico('check', 11)}</button>` : ''}</span>${!fol && relText(c) ? `<span>${esc(relText(c))}</span>` : ''}${c.sequelOf && col(c.sequelOf) ? `<span>Sequel to <button data-act="col" data-id="${c.sequelOf}">${esc(col(c.sequelOf).name)}</button></span>` : ''}</p>
       ${fol ? '' : projDetailsHTML(c)}
       ${laOk(c) && c.desc ? `<p class="la-desc">${esc(c.desc)}</p>` : ''}
       ${fol ? '' : srvStrip(c)}
@@ -20683,7 +20706,7 @@ async function shrUpload(keys) { /* the same upload widget and helpers as cloud 
   upStart(real.map(k => ({ k, name: cloudName(k), size: sizes[k] })), 'Uploading');
   if (C.onProgress && !cloudSync.hooked) { cloudSync.hooked = true; C.onProgress((k, d, t) => upProg(k, d / Math.max(1, t))); }
   const fails = [...lost]; let why = ''; shrUpload.busy = true; /* bh-stream: copies wait until this is done */
-  for (const k of real) { upStep(k, 'up'); let r; try { const b = await DB.get(k), data = new Uint8Array(await b.arrayBuffer()); r = b.size > 40e6 && C.big ? await C.big(k, data, b.type) : await C.put(k, data, b.type); } catch (e) { r = { ok: false, error: String(e.message || e) }; }
+  for (const k of real) { upStep(k, 'up'); let r; try { const b = await DB.get(k), data = new Uint8Array(await b.arrayBuffer()); const ty = isVidT(trk(k)) ? vidMime(trk(k).ext) : b.type; /* a video always goes up as video/*: it counts against your storage, not the free songs */ r = b.size > 40e6 && C.big ? await C.big(k, data, ty) : await C.put(k, data, ty); } catch (e) { r = { ok: false, error: String(e.message || e) }; }
     if (r && r.ok) { upStep(k, 'done'); strmQueue([k]); if (r.data && S.cloud) S.cloud.info = { ...(S.cloud.info || {}), ...r.data }; } else { upStep(k, 'err'); fails.push(k); why = (r && r.error) || 'Upload failed'; if (/full|ended|plan/i.test(why)) break; } }
   shrUpload.busy = false; upEnd(fails.length ? why || "Some files could not be uploaded" : null); return fails;
 }
@@ -20798,7 +20821,7 @@ async function cloudSync(loud) {
     if (C.onProgress && !cloudSync.hooked) { cloudSync.hooked = true; C.onProgress((k, d, t) => upProg(k, d / Math.max(1, t))); } // big files report each part
     const worker = async () => { while (queue.length && !stop) { const k = queue.shift(); const b = await DB.get(cloudDb(k)); if (!b) { UI.cloudProg.done += sizes[k] || 0; upStep(k, 'skip'); continue; }
       n++; if (loud || real.length > 3) UI.cloudMsg = `Saving to the cloud · ${n} of ${real.length}`; UI.cloudProg.n = n; UI.cloudProg.name = cloudName(k); cloudPaint(); cloudBadgePaint(); upStep(k, 'up');
-      let r; try { const data = new Uint8Array(await b.arrayBuffer()); r = b.size > 40e6 && C.big ? await C.big(k, data, b.type) : await C.put(k, data, b.type); } catch (e) { r = { ok: false, error: String(e.message || e) }; }
+      let r; try { const data = new Uint8Array(await b.arrayBuffer()); const ty = isVidT(trk(k)) ? vidMime(trk(k).ext) : b.type; /* a video always goes up as video/*: it counts against your storage, not the free songs */ r = b.size > 40e6 && C.big ? await C.big(k, data, ty) : await C.put(k, data, ty); } catch (e) { r = { ok: false, error: String(e.message || e) }; }
       if (!r || !r.ok) { const why = (r && r.error) || 'Upload failed'; if (/^dr:/.test(k) && /Artist tier/.test(why)) { upStep(k, 'skip'); drwPlanLoad(); continue; } /* the worker says this account isn't on Artist or up: not an error to show, and the plan is read again */ upStep(k, 'err'); fails.push([cloudName(k), why]); if (/full|ended|plan/i.test(why)) stop = why; continue; } // one bad file doesn't stop the rest; a full cloud does
       UI.cloudProg.done += b.size || 0; UI.cloudProg.doneK.add(k); if (/^(dr|cdimg):/.test(k)) (S.drwUp = S.drwUp || {})[k] = 1; upStep(k, 'done'); cloudBadgePaint(); strmQueue([k]); /* bh-stream */ } };
     await Promise.all([1, 2, 3, 4].map(worker)); // four at a time
@@ -20825,7 +20848,7 @@ async function cloudSync(loud) {
    cloudName names a copy; the cloud manager counts copies in a project's space. */
 const STRM = { q: [], busy: false, no: new Set(), at: 0, KBPS: 192, RATE: 44100, MAX: 8 /* per back-fill pass */ };
 const strmKey = k => 's:' + k;
-const strmIsSong = k => typeof k === 'string' && !/^(s|art|cdimg|cdfont|cd3d):/.test(k) && S.tracks.some(t => t.id === k || (t.versions || []).some(v => v.id === k));
+const strmIsSong = k => typeof k === 'string' && !/^(s|art|cdimg|cdfont|cd3d):/.test(k) && S.tracks.some(t => !isVidT(t) && t.id === k || !isVidT(t) && (t.versions || []).some(v => v.id === k));
 async function strmIsMp3(b) { /* MPEG audio Layer III, after any ID3 tag (ADTS AAC, WAV, AIFF, FLAC, OGG, M4A are not) */
   let u = new Uint8Array(await b.slice(0, 16).arrayBuffer()), p = 0; if (u.length < 4) return false;
   if (u[0] === 0x49 && u[1] === 0x44 && u[2] === 0x33) { p = 10 + ((u[6] & 127) << 21 | (u[7] & 127) << 14 | (u[8] & 127) << 7 | (u[9] & 127)) + (u[5] & 16 ? 10 : 0); }
@@ -21024,6 +21047,12 @@ async function webEditApply(C, o, E) { /* true: changed something; false: nothin
     case 'undesToProject': { if (!t || !undesSet().has(t.id)) return false; udClear(t.id); if (!c.tracks.includes(t.id)) { c.tracks.push(t.id); (c.addedAt = c.addedAt || {})[t.id] = Date.now(); } return true; }
     case 'undesRemove': { if (!t || !undesSet().has(t.id)) return false; udClear(t.id); return true; }
     case 'renameTrack': if (!o.title || t.title === o.title) return false; t.title = o.title; return true;
+    case 'linkVideo': { const s = trk(o.songId); return s ? vidSetLink(t, s) : false; } /* Alexis 0.4: a video is a song's music video (web, iPhone) */
+    case 'unlinkVideo': return vidSetLink(t, null);
+    case 'addVideo': { const x = o.track || {}; if (!x.id || (trk(x.id) && c.tracks.includes(x.id))) return false; let tr = trk(x.id); /* a video uploaded on the web or iPhone: onto the project's Video Disc (made when there is none) */
+      if (!tr) { const h = hash((x.title || '') + x.id); tr = { id: x.id, title: x.title || 'Video', artist: x.artist || projArtist(c) || '', features: [], featInTitle: false, status: 'final', bpm: 0, key: '', dur: x.dur || 0, h1: h % 360, h2: (h >> 3) % 360, tags: '', lyrics: '', added: x.added || Date.now(), file: true, versions: [], ver: x.id, ext: x.ext || 'mp4', size: x.size || 0, video: 1, ...(x.vthumb ? { vthumb: x.vthumb } : {}) }; S.tracks.push(tr); }
+      let d = (c.discs || []).find(z => z.id === o.discId && vidDisc(z)) || (c.discs || []).find(vidDisc); if (!d) { d = addVideoDisc(c); if (o.discId && !(c.discs || []).some(z => z.id === o.discId)) d.id = o.discId; }
+      c.tracks.push(tr.id); ensureDiscs(); c.discOf[tr.id] = d.id; (c.addedAt = c.addedAt || {})[tr.id] = Date.now(); if (!c.remote && !srcs[tr.id]) webDlWant(tr.id); return true; }
     case 'clearSource': if (!srcOf(t)) return false; t.from = null; return true; /* bh-srctag: Remove tag on the phone or web */
     case 'setTrackMeta': { const f = o.fields || {}; ['artist', 'bpm', 'key', 'status', 'lyrics'].forEach(k => { if (k in f) t[k] = f[k]; }); if ('bpm' in f) t.bpmAuto = false; if ('key' in f) t.keyAuto = false; if (f.meta) t.meta = { ...(t.meta || {}), ...f.meta }; return true; }
     case 'removeTrack': { E.skip.add(c.id + '|' + o.trackId); const inD = (c.cuts || []).includes(o.trackId) || (c.inst || []).includes(o.trackId) || (c.alt || []).includes(o.trackId); if (inD) { c.cuts = (c.cuts || []).filter(x => x !== o.trackId); if (c.inst) c.inst = c.inst.filter(x => x !== o.trackId); if (c.alt) c.alt = c.alt.filter(x => x !== o.trackId); } /* bh-instrumentals: out of its drawers too */ if (!c.tracks.includes(o.trackId)) return inD; } c.tracks = c.tracks.filter(x => x !== o.trackId); if (c.discOf) Reflect.deleteProperty(c.discOf, o.trackId); return true; /* the song stays in Songs, like Remove from project */
@@ -22220,7 +22249,7 @@ const vbadge = sz => S.concept.verified ? `<i class="vf" style="width:${sz}px;he
    Phones (data-form="phone") keep the compact pill with its thin progress line (.rail .js-fill). */
 const pbClock = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : String(m).padStart(2, '0') + ':' + x; };
 const PB = { k: '', pk: null, dur: 0, ro: null };
-function renderBarClassic() { /* the classic bar (Player bar › Classic, right-click the bar) */ { const pp = document.querySelector('#pstools [data-act="vw-pp"]'); if (pp) { const h = ico(vwMine() ? 'pause' : 'play', 16); if (pp.innerHTML !== h) pp.innerHTML = h; } } /* the CD Creator's rail */ if (document.documentElement.hasAttribute('data-crystal') && renderBar.cur !== S.cur) { renderBar.cur = S.cur; applySkin(); }
+function renderBarClassic() { /* the classic bar (Player bar › Classic, right-click the bar) */ if (vpOn()) return renderBarVid(); $('#bar').classList.remove('vp-bar'); { const pp = document.querySelector('#pstools [data-act="vw-pp"]'); if (pp) { const h = ico(vwMine() ? 'pause' : 'play', 16); if (pp.innerHTML !== h) pp.innerHTML = h; } } /* the CD Creator's rail */ if (document.documentElement.hasAttribute('data-crystal') && renderBar.cur !== S.cur) { renderBar.cur = S.cur; applySkin(); }
   const t = trk(S.cur), b = $('#bar'); b.classList.remove('pb');
   b.innerHTML = `
   <div class="now">${t ? `<span class="cov" style="${tcov(t)}"${tcovA(t)}></span><span class="meta"><b class="now-t"><span>${esc(dispTitle(t))}</span>${UI.playColId && col(UI.playColId) && isVerified(col(UI.playColId)) ? `<i class="now-v" title="${esc(copyLabel(col(UI.playColId)))}">${seal(14)}</i>` : ''}</b><span>${esc(dispArtist(t))}</span></span>` : `<span class="cov ghost"></span><span class="meta"><b>Nothing playing</b><span></span></span>`}</div>
@@ -22238,7 +22267,7 @@ function renderBarClassic() { /* the classic bar (Player bar › Classic, right-
   tick(); hubBarDecor(b); // bh-connect: devices button; another device's song and time while it plays
 }
 const barClassic = () => !!(S.prefs && S.prefs.barStyle === 'classic');
-function renderBar() { if (barClassic()) return renderBarClassic(); { const pp = document.querySelector('#pstools [data-act="vw-pp"]'); if (pp) { const h = ico(vwMine() ? 'pause' : 'play', 16); if (pp.innerHTML !== h) pp.innerHTML = h; } } /* the CD Creator's rail */ if (document.documentElement.hasAttribute('data-crystal') && renderBar.cur !== S.cur) { renderBar.cur = S.cur; applySkin(); }
+function renderBar() { if (barClassic()) return renderBarClassic(); if (vpOn()) return renderBarVid(); $('#bar').classList.remove('vp-bar'); { const pp = document.querySelector('#pstools [data-act="vw-pp"]'); if (pp) { const h = ico(vwMine() ? 'pause' : 'play', 16); if (pp.innerHTML !== h) pp.innerHTML = h; } } /* the CD Creator's rail */ if (document.documentElement.hasAttribute('data-crystal') && renderBar.cur !== S.cur) { renderBar.cur = S.cur; applySkin(); }
   const t = trk(S.cur), b = $('#bar'), pc = t && ((UI.playColId && col(UI.playColId)) || (typeof playingCol === 'function' && playingCol())) || null, sub = t ? (pc && !isFolder(pc) ? pc.name : dispArtist(t)) : '';
   const rep = S.rep === 'one' ? 'Repeat this song' : S.rep === 'all' ? 'Repeat album' : 'Repeat off', keep = b.querySelector('.pbw');
   b.classList.add('pb');
@@ -24255,7 +24284,7 @@ async function coSendGo() {
    C3 video updates and version tags on song posts. C4 sending a project to a chat, a group chat or Friends, as a Live project or as their own Copy.
    C5 Add Version to Library: an isolated, editable copy with its lineage (c.lineage), version tags, history, rollback, compare and DAW launch.
    C6 the cards in chats. C7 a group chat's storage (vault). C8 videos only in Video Discs. */
-Object.assign(IC, { cfvid: 'M3 6h12v12H3zM15 10l6-3v10l-6-3', cfhist: 'M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 7v5l3 2', cfab: 'M4 18l4-12 4 12M5.5 14h5M15 6h3.5a3 3 0 0 1 0 6H15zm0 6h4a3 3 0 0 1 0 6h-4z', cfstore: 'M4 6h16v5H4zM4 13h16v5H4zM8 8.5h.01M8 15.5h.01' });
+Object.assign(IC, { vpb10: 'M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5', vpf10: 'M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5', cfvid: 'M3 6h12v12H3zM15 10l6-3v10l-6-3', cfhist: 'M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 7v5l3 2', cfab: 'M4 18l4-12 4 12M5.5 14h5M15 6h3.5a3 3 0 0 1 0 6H15zm0 6h4a3 3 0 0 1 0 6h-4z', cfstore: 'M4 6h16v5H4zM4 13h16v5H4zM8 8.5h.01M8 15.5h.01' });
 const CF = { friends: null, at: 0, vault: {}, aud: null };
 /* C1: the one client rule, the same as the server's: both follow each other (approved), and nobody blocked anybody */
 const cfFriendRel = x => !!x && x.following === 'ok' && !!x.followsYou && !x.blocked && !x.blockedBy;
@@ -24278,12 +24307,108 @@ async function cfAddVideos(cid, did, files) { const c = col(cid), d = c && (c.di
     t.video = 1; t.size = f.size; const url = URL.createObjectURL(f); t.dur = await probeDur(url).catch(() => 0) || 0; srcs[t.id] = url; await DB.put(t.id, f); S.tracks.push(t); c.tracks.push(t.id); c.discOf = c.discOf || {}; c.tracks.forEach(id => { if (!c.discOf[id]) c.discOf[id] = discOf(c, id); }); c.discOf[t.id] = d.id; (c.addedAt = c.addedAt || {})[t.id] = Date.now(); n++; }
   save(); refresh(); if (n) toast('Added ' + plural(n, 'video') + ' to ' + discLabel(c, d)); }
 async function cfWatch(cid, did, start) { const c = col(cid) || COV.get(cid), g = c && discGroups(c).find(x => x.disc && x.disc.id === did), T = g ? g.tracks.filter(isVidT) : []; if (!T.length) return toast('No videos on this disc yet');
-  if (S.playing) try { toggle(); } catch (e) { } let i = Math.max(0, T.findIndex(t => t.id === start));
-  const src = async t => { if (srcs[t.id]) return srcs[t.id]; const b = await DB.get(keyOf(t)).catch(() => null); if (!b) return ''; return (srcs[t.id] = URL.createObjectURL(b)); };
-  const show = async () => { const t = T[i], u = await src(t); coOverlay(`<div class="co-hd"><h2>${ico('cfvid', 20)} ${esc(discLabel(c, g.disc))}</h2><button class="soc-ib" data-act="co-close" aria-label="Close">${ico('x', 18)}</button></div>
-    ${u ? `<video class="cf-video" controls autoplay playsinline src="${esc(u)}"></video>` : '<p class="faint">This video is not on this computer.</p>'}<div class="cf-vlist">${T.map((x, j) => `<button class="btn sm${j === i ? ' primary' : ''}" data-act="cf-vwatch" data-k="${esc(cid + '|' + did + '|' + x.id)}">${ico('play', 13)} ${esc(dispTitle(x))}</button>`).join('')}</div>`, 'cf-watch');
-    const v = $('#coov video'); if (v) v.onended = () => { if (i < T.length - 1) { i++; show(); } }; };
-  show(); }
+  vpOpen((T.find(t => t.id === start) || T[0]).id, c.id); } /* Alexis 0.4: Watch opens the built-in video player */
+
+/* ---------- Alexis 0.4: the Video Disc (owner: "literally just a disc like the track list disc, only it houses video files")
+   Videos list like songs: number, a small picture, the name, the length and, when linked, "Music video · <song>".
+   A video opens in a rounded black window over the main area (inside the app window, never full screen) and the normal player bar
+   drives it: play/pause, seek, -10/+10 and volume act on the video. Closing the window stops the video; starting a song closes
+   it, and opening a video pauses the song. Per video: Rename, Link to a track as its music video (t.mvFor = the song's id; a
+   song has at most one music video, linking another replaces it), Unlink, Export (the original file to Downloads).
+   t.vthumb: a small JPEG (192x108) taken from the video here, synced in the library list so the web and iPhone show it too.
+   The web and iPhone change names and links through the cloud edit log: renameTrack, linkVideo {trackId, songId}, unlinkVideo {trackId}. */
+const vidLink = v => { const s = v && v.mvFor && trk(v.mvFor); return s && !isVidT(s) ? s : null; };
+const mvOf = t => t && !isVidT(t) ? S.tracks.find(v => isVidT(v) && v.mvFor === t.id) || null : null; /* the song's music video */
+const vidCol = id => (S.view === 'collection' && col(S.colId) && (col(S.colId).tracks || []).includes(id) ? col(S.colId) : S.cols.find(c => (c.tracks || []).includes(id))) || null;
+const vidThumbCss = t => t.vthumb ? `background-image:url(${t.vthumb})` : `background:linear-gradient(135deg,hsl(${(t.h1 || 210) % 360} 45% 30%),#05070c)`;
+function vidRowHTML(t, n, ro) { const on = vpOn() && VP.t.id === t.id, lk = vidLink(t); if (!t.vthumb) vidThumbWant(t);
+  return `<div class="row vrow ${on ? 'playing' : ''} ${UI.sel && UI.sel.has(t.id) ? 'picked' : ''}" ${ro ? '' : 'draggable="true"'} data-id="${t.id}" data-row="col">
+    <button class="rowplay" data-act="play" data-id="${t.id}" aria-label="Play video ${esc(dispTitle(t))}"><span class="num">${n}</span>${ico('play', 16)}</button>
+    <span class="vthumb${t.vthumb ? ' has' : ''}" data-vt="${t.id}" style="${vidThumbCss(t)}">${t.vthumb ? '' : ico('cfvid', 16)}</span>
+    <span class="meta"><b>${esc(dispTitle(t))}</b><span class="vlink${lk ? '' : ' none'}">${lk ? esc('Music video · ' + dispTitle(lk)) : 'Not linked to a track'}</span></span>
+    <span class="mono c-dur">${fmt(t.dur || 0)}</span>
+    <span class="acts"><button class="ico" data-act="vd-menu" data-id="${t.id}" aria-label="More options for ${esc(dispTitle(t))}" title="More">${ico('dots', 18)}</button></span></div>`; }
+async function vidSrc(t) { if (!t) return ''; if (srcs[t.id]) return srcs[t.id]; const b = await DB.get(keyOf(t)).catch(() => null); return b ? (srcs[t.id] = URL.createObjectURL(b)) : ''; }
+/* the small picture: one video at a time, a frame a tenth of the way in */
+const VTH = { q: [], busy: false, no: new Set() };
+function vidThumbWant(t) { if (!t || t.vthumb || VTH.no.has(t.id) || VTH.q.includes(t.id)) return; VTH.q.push(t.id); setTimeout(vidThumbRun, 300); }
+async function vidThumbRun() { if (VTH.busy) return; const id = VTH.q.shift(); if (!id) return; VTH.busy = true;
+  try { const t = trk(id), u = t && !t.vthumb ? await vidSrc(t) : ''; const d = u ? await vidGrab(u, t.dur) : '';
+    if (d && t) { t.vthumb = d; saveSoon(); $$(`.vthumb[data-vt="${CSS.escape(id)}"]`).forEach(e => { e.style.background = ''; e.style.backgroundImage = `url(${d})`; e.innerHTML = ''; e.classList.add('has'); }); } else VTH.no.add(id); } catch (e) { VTH.no.add(id); }
+  VTH.busy = false; if (VTH.q.length) vidThumbRun(); }
+function vidGrab(u, dur) { return new Promise(res => { const v = document.createElement('video'); let done = false; v.muted = true; v.preload = 'auto'; v.playsInline = true;
+  const fin = x => { if (done) return; done = true; clearTimeout(to); try { v.removeAttribute('src'); v.load(); } catch (e) { } res(x); }, to = setTimeout(() => fin(''), 8000);
+  v.onloadedmetadata = () => { const d = isFinite(v.duration) && v.duration > 0 ? v.duration : dur || 0; try { v.currentTime = Math.min(Math.max(.5, d * .1), Math.max(0, d - .1)); } catch (e) { fin(''); } };
+  v.onseeked = () => { try { const W = 192, H = 108, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), r = Math.max(W / (v.videoWidth || W), H / (v.videoHeight || H));
+    x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.drawImage(v, (W - v.videoWidth * r) / 2, (H - v.videoHeight * r) / 2, v.videoWidth * r, v.videoHeight * r); fin(c.toDataURL('image/jpeg', .72)); } catch (e) { fin(''); } };
+  v.onerror = () => fin(''); v.src = u; }); }
+/* the player window */
+const vpOn = () => !!(VP.el && VP.win && VP.win.isConnected);
+function vpPlace() { const w = VP.win; if (!w || !w.isConnected) return; const m = $('#main'), b = $('#bar'); if (!m) return; const r = m.getBoundingClientRect(), br = b && b.getClientRects().length && getComputedStyle(b).display !== 'none' ? b.getBoundingClientRect() : null, g = 16;
+  const top = r.top + g, bottom = Math.min(r.bottom, br ? br.top : innerHeight) - g; Object.assign(w.style, { left: r.left + g + 'px', top: top + 'px', width: Math.max(240, r.width - 2 * g) + 'px', height: Math.max(160, bottom - top) + 'px' }); }
+async function vpOpen(id, cid) { const t = trk(id); if (!isVidT(t)) return; const u = await vidSrc(t); if (!u) return toast('This video is not on this computer yet. It comes down with the project from the cloud.');
+  if (S.playing) { try { if (GAP.run) gapStop(); } catch (e) { } Engine.pause(); S.playing = false; playPaint(); } /* a video and a song never play together */
+  VP.t = t; VP.cid = cid || (vidCol(id) || {}).id || null; if (!vpOn()) {
+    const w = document.createElement('div'); w.id = 'vpwin'; w.className = 'vp-win'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Video player');
+    w.innerHTML = `<div class="vp-stage"><video playsinline disablepictureinpicture disableremoteplayback controlslist="nofullscreen nodownload noremoteplayback noplaybackrate" preload="auto"></video><button class="vp-x" data-act="vp-close" aria-label="Close video" title="Close (Esc)">${ico('x', 22)}</button></div><div class="vp-foot"><span class="vp-ft"><b></b><small></small></span><button class="btn sm" data-act="vp-export">${ico('save', 14)} Export</button></div>`;
+    document.body.appendChild(w); VP.win = w; VP.el = w.querySelector('video'); const v = VP.el;
+    v.disablePictureInPicture = true; v.requestFullscreen = v.webkitRequestFullscreen = v.webkitEnterFullscreen = () => Promise.reject(new Error('No full screen')); /* no full screen, ever */
+    v.addEventListener('dblclick', e => { e.preventDefault(); e.stopPropagation(); }); v.addEventListener('contextmenu', e => e.preventDefault()); v.addEventListener('click', () => vpToggle());
+    v.addEventListener('timeupdate', vpTick); v.addEventListener('durationchange', vpTick); v.addEventListener('play', () => vpBar()); v.addEventListener('pause', () => vpBar()); v.addEventListener('ended', () => vpBar());
+    VP.ro = VP.ro || (window.ResizeObserver ? new ResizeObserver(vpPlace) : null); if (VP.ro) { VP.ro.observe($('#main')); VP.ro.observe(document.body); } }
+  const v = VP.el; v.src = u; v.volume = Math.min(1, Math.max(0, S.vol)) ** 2; v.currentTime = 0; vpFoot(); vpPlace(); v.play().catch(() => {}); vpBar(); vpRows(); }
+function vpFoot() { const w = VP.win, t = VP.t; if (!w || !t) return; const lk = vidLink(t); w.querySelector('.vp-ft b').textContent = dispTitle(t); w.querySelector('.vp-ft small').textContent = lk ? 'Music video for ' + dispTitle(lk) : (col(VP.cid) || {}).name || 'Video Disc'; }
+function vpClose() { if (!VP.win) return; const v = VP.el; try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { } VP.win.remove(); VP.win = VP.el = null; VP.t = null; if (VP.ro) VP.ro.disconnect(); renderBar(); vpRows(); } /* closing stops it */
+function vpToggle() { const v = VP.el; if (!v) return; if (v.paused || v.ended) { if (v.ended) v.currentTime = 0; v.play().catch(() => {}); } else v.pause(); }
+function vpSkip(s) { const v = VP.el; if (!v) return; const d = isFinite(v.duration) ? v.duration : (VP.t.dur || 0); v.currentTime = Math.max(0, Math.min(d ? d - .05 : 0, v.currentTime + s)); vpTick(); }
+function vpRows() { $$('#list .row.vrow').forEach(r => r.classList.toggle('playing', vpOn() && VP.t.id === r.dataset.id)); }
+function vpTick() { if (!vpOn()) return; if (!trk(VP.t.id)) return vpClose(); const v = VP.el, p = v.currentTime || 0, d = isFinite(v.duration) && v.duration > 0 ? v.duration : VP.t.dur || 0, pct = d ? Math.min(100, p / d * 100) : 0;
+  for (const e of document.querySelectorAll('#bar .js-fill')) e.style.width = pct.toFixed(2) + '%'; pbPaint(p, d);
+  const put = (q, x) => { for (const e of document.querySelectorAll(q)) if (e.textContent !== x) e.textContent = x; }; put('#bar .js-cur', fmt(p)); put('#bar .js-dur', fmt(d)); }
+function vpBar() { renderBar(); const pp = document.querySelector('#bar [data-act="toggle"]'); if (pp && VP.el) pp.setAttribute('aria-label', VP.el.paused ? 'Play' : 'Pause'); }
+/* the player bar while a video is open: the same bar, its keys acting on the video (previous and next become back and forward 10 seconds) */
+function renderBarVid() { const t = VP.t, b = $('#bar'), c = col(VP.cid), playing = !VP.el.paused && !VP.el.ended, classic = barClassic(), sub = (c ? c.name + ' · ' : '') + 'video';
+  const now = `<div class="now"><span class="cov vp-cov" style="${vidThumbCss(t)}"></span><span class="meta"><b class="now-t" title="${esc(dispTitle(t))}"><span>${esc(dispTitle(t))}</span></b><span title="${esc(sub)}">${esc(sub)}</span></span></div>`;
+  const keys = `<button class="ico vp-10" data-act="vp-skip" data-k="-10" aria-label="Back 10 seconds" title="Back 10 seconds">${ico('vpb10', 21)}<i>10</i></button><button class="pbtn" data-act="toggle" aria-label="${playing ? 'Pause' : 'Play'}" title="${playing ? 'Pause' : 'Play'} (Space)">${ico(playing ? 'pause' : 'play', 20)}</button><button class="ico vp-10" data-act="vp-skip" data-k="10" aria-label="Forward 10 seconds" title="Forward 10 seconds">${ico('vpf10', 21)}<i>10</i></button>`;
+  const vol = `<div class="volw"><button class="ico pb-mute" data-act="pb-mute" aria-label="${S.vol > 0 ? 'Mute' : 'Unmute'}" title="${S.vol > 0 ? 'Mute' : 'Unmute'}">${ico(S.vol > 0 ? 'vol' : 'mute', 16)}</button><input id="vol" type="range" min="0" max="1" step="0.01" value="${S.vol}" aria-label="Volume"></div>`;
+  if (classic) { b.classList.remove('pb'); b.innerHTML = `${now}<div class="ctr"><div class="btns">${keys}</div><div class="scrub"><span class="mono js-cur">0:00</span><div class="seek" data-seek><div class="rail"><div class="fill js-fill"></div></div></div><span class="mono js-dur">${fmt(t.dur || 0)}</span></div></div>${vol}`; }
+  else { b.classList.add('pb'); b.innerHTML = `${now}<div class="ctr"><div class="scrub"><div class="seek pbw" data-seek role="slider" tabindex="-1" aria-label="Position in the video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-k=""><canvas class="pbw-c pbw-base" aria-hidden="true"></canvas><div class="pbw-on"><canvas class="pbw-c pbw-hi" aria-hidden="true"></canvas></div><i class="pbw-head" aria-hidden="true"></i><span class="pbw-tip" aria-hidden="true"></span><div class="rail"><div class="fill js-fill"></div></div></div><span class="mono pbw-t"><span class="pbw-cur">00:00</span><span class="pbw-sl"> / </span><span class="pbw-dur">${pbClock(t.dur || 0)}</span></span></div><div class="btns">${keys}</div></div>${vol}`;
+    const w = b.querySelector('.pbw'); pbMount(w); pbDraw(w); }
+  b.classList.add('vp-bar'); volPaint(); vpTick(); }
+/* Link to a track: the songs of the video's project */
+function vidLinkMenu(t) { const c = vidCol(t.id), T = c ? [...colTracks(c), ...(c.cuts || []).map(trk), ...(c.inst || []).map(trk), ...(c.alt || []).map(trk)].filter(x => x && !isVidT(x)) : [], seen = new Set();
+  const L = T.filter(x => !seen.has(x.id) && seen.add(x.id)).map(s => ({ label: dispTitle(s), act: 'vd-link', id: t.id, k: s.id, icon: t.mvFor === s.id ? 'check' : (mvOf(s) ? 'cfvid' : null), tip: mvOf(s) && mvOf(s) !== t ? 'Has a video: linking this one replaces it' : '' }));
+  return L.length ? L : [{ label: 'No songs in this project yet', disabled: true }]; }
+function vidMenu(t) { const c = vidCol(t.id), ro = !c || edRO(c) || isFrozen(c), lk = vidLink(t);
+  return [{ head: dispTitle(t) }, { label: 'Export', act: 'vd-export', id: t.id, icon: 'save', tip: 'The original file, saved to Downloads' }, ...(ro ? [] : [{ label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, { label: 'Link to a track as its music video', icon: 'link', sub: vidLinkMenu(t) }, ...(lk ? [{ label: 'Unlink from ' + dispTitle(lk), act: 'vd-unlink', id: t.id, icon: 'x' }] : [])]), { sep: 1 }, { label: 'Play', act: 'play', id: t.id, icon: 'play' }]; } /* owner: Export first */
+function vidSetLink(v, s) { if (!isVidT(v)) return false; if (!s) { if (!v.mvFor) return false; delete v.mvFor; return true; } if (isVidT(s) || v.mvFor === s.id) return false;
+  S.tracks.forEach(x => { if (x !== v && isVidT(x) && x.mvFor === s.id) delete x.mvFor; }); v.mvFor = s.id; return true; } /* one music video per song */
+async function vidExport(id) { const t = trk(id); if (!t) return; const b = await DB.get(keyOf(t)).catch(() => null); if (!b) return toast('This video is not on this computer');
+  await saveBlob(safeName(dispTitle(t)) + '.' + (t.ext || 'mp4'), b.type ? b : new Blob([b], { type: vidMime(t.ext) })); }
+function vpAct(a, el) { const id = el.dataset.id, k = el.dataset.k || '';
+  switch (a) {
+    case 'vp-close': vpClose(); return true;
+    case 'vp-skip': vpSkip(+k || 0); return true;
+    case 'vp-export': if (VP.t) vidExport(VP.t.id); return true;
+    case 'vp-mv': { const v = mvOf(trk(id)); if (v) vpOpen(v.id); else toast('This song has no music video'); return true; }
+    case 'vd-menu': { const t = trk(id); if (!t) return true; const r = el.getBoundingClientRect(); ctxMenu(r.right - 250, r.bottom + 4, vidMenu(t)); return true; }
+    case 'vd-link': { const v = trk(id), s = trk(k); if (vidSetLink(v, s)) { save(); refresh(); if (vpOn() && VP.t === v) vpFoot(); toast(dispTitle(v) + ' is the music video for ' + dispTitle(s)); } return true; }
+    case 'vd-unlink': { const v = trk(id); if (vidSetLink(v, null)) { save(); refresh(); if (vpOn() && VP.t === v) vpFoot(); toast('Unlinked ' + dispTitle(v)); } return true; }
+    case 'vd-export': vidExport(id); return true;
+  }
+  return false; }
+addEventListener('resize', () => { if (vpOn()) vpPlace(); });
+document.addEventListener('fullscreenchange', () => { const f = document.fullscreenElement; if (f && VP.win && (f === VP.el || VP.win.contains(f))) document.exitFullscreen().catch(() => {}); }); /* in case anything still asks */
+document.addEventListener('keydown', e => { if (!vpOn() || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.key === 'F11' || ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey)) { e.preventDefault(); e.stopImmediatePropagation(); return; } /* no full screen for videos */
+  if (e.key === 'Escape' && !UI.modal && !$('#ctx')) { e.preventDefault(); e.stopImmediatePropagation(); vpClose(); return; }
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.ctrlKey && !e.metaKey && !e.altKey && !UI.modal) { e.preventDefault(); e.stopImmediatePropagation(); vpSkip(e.key === 'ArrowLeft' ? -10 : 10); } }, true);
+/* drop video files onto a Video Disc (owner: upload from every platform) */
+const vdDropDisc = e => { const dc = e.target instanceof Element && e.target.closest('#list .discol[data-disc]'), c = S.view === 'collection' && col(S.colId), d = dc && c && (c.discs || []).find(x => x.id === dc.dataset.disc); return vidDisc(d) && !edRO(c) && e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files') ? { c, d, dc } : null; };
+document.addEventListener('dragover', e => { const h = vdDropDisc(e); if (!h) return; e.preventDefault(); e.stopImmediatePropagation(); e.dataTransfer.dropEffect = 'copy'; h.dc.classList.add('vd-over'); }, true);
+document.addEventListener('dragleave', e => { if (e.target instanceof Element && e.target.closest('.discol') && !e.target.closest('.discol').contains(e.relatedTarget)) e.target.closest('.discol').classList.remove('vd-over'); }, true);
+document.addEventListener('drop', e => { const h = vdDropDisc(e); if (!h) return; e.preventDefault(); e.stopImmediatePropagation(); h.dc.classList.remove('vd-over'); const fs = [...e.dataTransfer.files]; if (!fs.length) return;
+  if (!fs.some(f => VID_EXT.test(f.name || '') || /^video\//.test(f.type || ''))) return toast('Only videos go on a Video Disc (MP4, MOV or WebM). Songs go on the other discs.'); cfAddVideos(h.c.id, h.d.id, fs); }, true);
 
 /* ---------- C3: video updates on your profile, and version tags on song posts ---------- */
 function cfVidDraftHTML(D) { const g = D.video; if (!g) return ''; return `<div class="cf-vd">${ico('cfvid', 18)}<span><b>${esc(g.title || 'Video')}</b><small>${sbMB(g.blob.size)}${g.dur ? ' · ' + fmt(g.dur) : ''}${g.pct != null ? ' · uploading ' + Math.round(g.pct) + '%' : ''}</small></span><button class="soc-ib sm" data-act="cf-unvid" aria-label="Remove video" title="Remove">${ico('x', 14)}</button></div>`; }
@@ -24630,6 +24755,7 @@ function actX(a, el, e) { UI.pushed = el && el.nodeType === 1 ? el : null; if (/
   if (CD_EDIT_ACTS.has(a) && cdNoEdit(col(id))) { const c = col(id), src = c.cdOnly ? col(c.linkTo || c.copyOf) || c : c; askSure('Make your own version to edit the CD?', src.name + ' is a verified digital album, so its CD can\u2019t be changed. Make My Version gives you your own editable version of it, with a CD you can edit, the same token ID and verified badge.', 'Make My Version').then(ok => { if (ok) act('ctx-myver', { dataset: { id: src.id } }); }); return; }
   if (a.startsWith('co-') && coAct(a, el, e)) return; /* group projects (bh-collab) */
   if (a.startsWith('cf-') && cfAct(a, el, e)) return; /* Collaboration & Friends (C1-C8) */
+  if (/^v[pd]-/.test(a) && vpAct(a, el)) return; /* Alexis 0.4: the Video Disc */
   if (a.startsWith('cdr-') && drwAct(a, el)) return;
   if (a.startsWith('te-') && teAct(a, el)) return; /* the App theme editor (bh-themeed) */
   if (a.startsWith('cd-') && cdAct(a, el)) return;
@@ -25703,7 +25829,7 @@ document.addEventListener('contextmenu', e => { const P = RP.on;
   if (Date.now() - RP.last < 400) { RP.last = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true); /* it was a drag */
 /* scrubbing */
 let seeking = null;
-function seekTo(e) { const r = seeking.getBoundingClientRect(), p = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); { const R = hubRemote(); if (R && seeking.closest('#bar')) { if (R.s.duration) hubCtl('seek', { position: p * R.s.duration }); return; } } if (S.cur) { Engine.seek(p * Engine.dur()); tick(); } }
+function seekTo(e) { const r = seeking.getBoundingClientRect(), p = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); if (vpOn() && seeking.closest('#bar')) { const v = VP.el, d = isFinite(v.duration) ? v.duration : VP.t.dur || 0; if (d) v.currentTime = Math.min(d - .05, p * d); vpTick(); return; } { const R = hubRemote(); if (R && seeking.closest('#bar')) { if (R.s.duration) hubCtl('seek', { position: p * R.s.duration }); return; } } if (S.cur) { Engine.seek(p * Engine.dur()); tick(); } }
 document.addEventListener('pointerdown', e => { if (e.target.id === 'cd2d' || ((e.target.id === 'psscroll' || e.target.id === 'cdview') && S.cd.view !== '3d')) return start2D(e); /* beside the sheet: its handles, or a selection box (a plain click lets go of the selection) */ const s = e.target.closest('[data-seek]'); if (s) { seeking = s; s.setPointerCapture(e.pointerId); seekTo(e); } });
 document.addEventListener('pointermove', e => { if (seeking) seekTo(e); if (drag2) move2D(e); else if (!RP.on && !e.buttons && S.view === 'cd') cd2dHover(e); });
 /* over a handle of the print sheet's selection (on the sheet or past its edge) the pointer shows which way it resizes */
@@ -26586,7 +26712,7 @@ function trackMenuBase(t, inCol) { /* the short song menu: project name on top �
   const moveSub = [...mv, ...(mv.length && place.length ? [{ sep: 1 }] : []), ...place, ...gapRow, ...(mv.length || place.length || gapRow.length ? [{ sep: 1 }] : []), ...mkProj, ...(mkProj.length ? [{ sep: 1 }] : []), ...addFlat];
   const postFlat = ppTrackMenu(t, inCol ? col(S.colId) : null).flatMap(x => x.sub ? [{ sep: 1 }, { head: 'Post to my profile' }, ...x.sub] : [{ sep: 1 }, x]);
   const shareSub = [...(typeof openShare === 'function' ? [{ label: 'Share…', act: 'tr-share', id: t.id, icon: 'share' }] : []), ...postFlat].filter((x, i, a) => !(x.sep && i === 0));
-  return [so || ap ? { head: dispTitle(t) + (so ? ' (' + instName(so) + ')' : '') + (ap ? ' (alternate of ' + instName(ap) + ')' : ''), headHTML: instTitle(t) } : { head: here ? here.name : dispTitle(t) }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' },
+  return [so || ap ? { head: dispTitle(t) + (so ? ' (' + instName(so) + ')' : '') + (ap ? ' (alternate of ' + instName(ap) + ')' : ''), headHTML: instTitle(t) } : { head: here ? here.name : dispTitle(t) }, { label: on ? 'Pause' : 'Play', act: 'play', id: t.id, icon: on ? 'pause' : 'play' }, ...(mvOf(t) ? [{ label: 'Play music video', act: 'vp-mv', id: t.id, icon: 'cfvid' }] : []),
     { label: 'Rename', act: 'tr-rename', id: t.id, icon: 'edit' }, /* owner (Dec 5): Play first, then Rename */
     { label: 'Add to queue', act: 'ds-queue', id: t.id, icon: 'next' },
     { label: 'Track Menu…', act: 'tm-open', id: t.id, icon: 'folder' }, { label: 'Edit audio…', act: 'ae-open', id: t.id, icon: 'wave', tip: 'Trim, split, change key and tempo. Saves a new version.' }, ...(stemsOk(t) ? [{ label: 'Split stems…', act: 'stems-open', id: t.id, icon: 'wave', tip: 'Drums, bass, other and vocals, made on this device' }] : []), ...dawSongItems(t), ...srcItems(t),
@@ -27344,6 +27470,7 @@ function onContext(e) {
   else if (t.closest('.drawers.deck') && !t.closest('.row')) { const d = t.closest('.drawers.deck'), c = col(d.dataset.id), p = t.closest('.deck-p[data-k]'), q = t.closest('.cuts[data-k]'); if (c) menu = deckMenu(c, (p || q || {}).dataset ? (p || q).dataset.k : null); } /* the folder deck: right-click anywhere on it */
   else if (t.closest('.instd .cuts-h')) { const id = t.closest('.cuts-h').dataset.id; menu = [{ head: 'Instrumentals' }, ...(dgEditable(col(id)) ? [{ label: 'Add instrumentals…', act: 'inst-addfiles', id, icon: 'upload' }, { sep: 1 }] : []), { label: 'Hide in this project', act: 'inst-hide1', id, icon: 'x' }, { label: 'Hide in all projects', act: 'inst-hideall', id, icon: 'x' }, { sep: 1 }, { label: 'Settings…', act: 'nav', view: 'settings', icon: 'gear' }]; } /* bh-instrumentals */
   else if (t.closest('.cuts-h')) { const id = t.closest('.cuts-h').dataset.id; menu = [{ head: 'Undesignated' }, { label: 'Hide in this project', act: 'cuts-hide1', id, icon: 'x' }, { label: 'Hide in all projects', act: 'cuts-hideall', id, icon: 'x' }, { sep: 1 }, { label: 'Settings…', act: 'nav', view: 'settings', icon: 'gear' }]; }
+  else if (t.closest('#list .row.vrow') && isVidT(trk(t.closest('.row').dataset.id))) { const tr = trk(t.closest('.row').dataset.id); if (!UI.sel.has(tr.id)) selectRow(tr.id, {}); menu = vidMenu(tr); } /* Alexis 0.4: a video's own menu */
   else if (t.closest('#list .row')) { const r = t.closest('.row'), tr = trk(r.dataset.id); if (UI.sel.size > 1 && UI.sel.has(r.dataset.id)) menu = bulkMenu([...UI.sel].filter(trk)); else if (tr) { if (!UI.sel.has(tr.id)) selectRow(tr.id, {}); menu = trackMenu(tr, r.dataset.row === 'col'); } }
   else if (t.closest('.vwl-t[data-id]')) { const tr = trk(t.closest('.vwl-t').dataset.id), store = !!(UI.vw && UI.vw.store); // bh-embed-art: Export on a song in the CD Player / viewer song list (not store previews)
     if (tr) menu = [{ head: dispTitle(tr) }, { label: S.cur === tr.id && S.playing ? 'Pause' : 'Play', act: S.view === 'cdplayer' ? 'cp-track' : 'vw-track', id: tr.id, icon: S.cur === tr.id && S.playing ? 'pause' : 'play' }, { label: 'Add to queue', act: 'ds-queue', id: tr.id, icon: 'next' }, ...(store ? [] : [{ sep: 1 }, ...exportItems(tr), { sep: 1 }, { label: 'Details…', act: 'ds-open', id: tr.id, icon: 'sheet' }])]; }
