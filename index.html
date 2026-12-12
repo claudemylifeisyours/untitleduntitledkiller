@@ -7683,7 +7683,7 @@ function deckSongsHTML(c, ids, kind, empty, extra) { const g = deckView() === 'g
   const body = ids.map((id, i) => g ? songCard(trk(id)).replace('data-row="lib"', `data-row="${kind}"`) : rowHTML(trk(id), i, true).replace('data-row="col"', `data-row="${kind}"`)).join('') || empty;
   return `<div class="cuts-list ${g ? 'dk-sgrid' : 'dk-scols'}">${bar}${body}${extra || ''}</div>`; }
 function cutsHTML(c) { if (!cutsShown(c)) return ''; const ids = cutIds(c), open = deckOpen(c, DECK_UN);
-  return `<div class="cuts ${open ? 'open' : ''}" data-id="${c.id}" data-k="${DECK_UN}">${deckPillHTML(c, DECK_UN, 'Undesignated', ids.length, open)}${open ? cutsSongsHTML(ids, '<p class="faint small cuts-empty">Songs made for this project that aren’t on the tracklist. Drag songs here, or use “Move to undesignated” in a song’s menu.</p>') : ''}</div>`; }
+  return `<div class="cuts ${open ? 'open' : ''}" data-id="${c.id}" data-k="${DECK_UN}">${deckPillHTML(c, DECK_UN, 'Undesignated Songs', ids.length, open)}${open ? cutsSongsHTML(ids, '<p class="faint small cuts-empty">Songs made for this project that aren’t on the tracklist. Drag songs here, or use “Move to undesignated” in a song’s menu.</p>') : ''}</div>`; }
 /* Undesignated: no Grid / List switch, one flowing list in columns, the newest song first, no track numbers, quiet type */
 function cutsSongsHTML(ids, empty) { const T = ids.map(trk).filter(Boolean).sort((a, b) => (b.added || 0) - (a.added || 0));
   return `<div class="cuts-list dk-scols cuts-un">${T.map((t, i) => rowHTML(t, i, false).replace('data-row="lib"', 'data-row="cut"')).join('') || empty}</div>`; }
