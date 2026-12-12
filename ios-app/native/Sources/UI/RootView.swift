@@ -86,19 +86,6 @@ struct RootView: View {
                         .padding(.bottom, hasSong ? 158 : 86).zIndex(2)
                 }
 
-                // the island's dock: the page never shows under or around the island (owner: the Undesignated drawer
-                // crept up under it). The same ground as the page's, over it, fading in just above the island.
-                if hasSong {
-                    t.ground.ignoresSafeArea()
-                        .mask {
-                            VStack(spacing: 0) {
-                                Spacer(minLength: 0)
-                                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 18)
-                                Color.black.frame(height: geo.safeAreaInsets.bottom + 80)
-                            }.ignoresSafeArea()
-                        }
-                        .allowsHitTesting(false).transition(.opacity).zIndex(1)
-                }
                 if hasSong { MiniPlayer(open: { open() }, lift: lift, lifted: lifted, covered: (playerOpen && !pulling) || cdPlayer).padding(.horizontal, 10).padding(.bottom, 4).zIndex(4) } // above the blades' dim: still visible and usable
 
                 if playerOpen {
@@ -1027,8 +1014,8 @@ struct PlayPauseIcon: View {
 
 /// The player island's ground (owner: "readability is fucked there too, blur the background on the island better"):
 /// the page behind is blurred well and veiled with the theme's panel colour, so the song's name always reads over the
-/// list scrolling under it (clear glass let the rows show through). A bright rim and a soft shadow, as the desktop's
-/// islands.
+/// list scrolling under it (clear glass let the rows show through). A bright rim and no shadow (owner, Dec 12: the
+/// shadow and the dock band behind the island were ugly).
 struct IslandBlur: View {
     @Environment(\.theme) private var t
     @ObservedObject private var w = Wash.shared
@@ -1038,7 +1025,6 @@ struct IslandBlur: View {
             .overlay(Capsule().stroke(LinearGradient(colors: [.white.opacity(t.dark ? 0.28 : 0.95), .white.opacity(t.dark ? 0.06 : 0.45)],
                                                      startPoint: .top, endPoint: .bottom), lineWidth: 1))
             .overlay(Capsule().stroke(t.line, lineWidth: 0.5))
-            .shadow(color: .black.opacity(t.dark ? 0.5 : 0.18), radius: 16, y: 8)
             .environment(\.colorScheme, t.dark ? .dark : .light)
     }
     /// Crystal: the wash's own colour, pushed well darker (or lighter) than the ground so the island stays a different
