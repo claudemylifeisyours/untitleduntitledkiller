@@ -285,29 +285,73 @@ struct CandyDisc: View {
     }
     /// Three layers: the side and shadow, the face (the album's colours in a gradient that fades smoothly when the
     /// album changes, through a fixed mask) and the gloss and glint. Only the gradient moves while the colours change.
+    /// The shapes are pictures drawn once per size (CandyArt): the side's shadow and the gloss's blur were drawn again on
+    /// every frame of each colour fade, on every page at once, so opening or leaving an album stuttered (owner, Dec 10:
+    /// "way too laggy when switching screens"). The side is one colour (c2), so its picture is drawn in white and tinted.
+    @State private var drawn = 0
     var body: some View {
-        ZStack {
-            Canvas { ctx, size in
-                var sh = ctx
-                sh.addFilter(.shadow(color: c2.opacity(0.35), radius: 18, x: 0, y: 16))
-                sh.drawLayer { l in for i in stride(from: 10, through: 1, by: -1) { l.fill(Self.path(size, 22, dy: CGFloat(i) * 1.1), with: .color(c2.opacity(0.1))) } }
+        GeometryReader { g in
+            let _ = drawn
+            ZStack {
+                Color.clear
+                if let a = CandyArt.cached(g.size) {
+                    c2.mask { Image(uiImage: a.side).resizable() }
+                    LinearGradient(stops: [.init(color: lift(c1, 0.55).opacity(0.55), location: 0), .init(color: c1.opacity(0.42), location: 0.45),
+                                           .init(color: c2.opacity(0.5), location: 0.75), .init(color: lift(c2, 0.4).opacity(0.55), location: 1)],
+                                   startPoint: UnitPoint(x: 0.05, y: 0.3), endPoint: UnitPoint(x: 0.95, y: 0.7))
+                        .overlay(lift(c1, 0.2).opacity(0.25))
+                        .mask { Image(uiImage: a.face).resizable() }
+                    Image(uiImage: a.gloss).resizable()
+                }
             }
-            LinearGradient(stops: [.init(color: lift(c1, 0.55).opacity(0.55), location: 0), .init(color: c1.opacity(0.42), location: 0.45),
-                                   .init(color: c2.opacity(0.5), location: 0.75), .init(color: lift(c2, 0.4).opacity(0.55), location: 1)],
-                           startPoint: UnitPoint(x: 0.05, y: 0.3), endPoint: UnitPoint(x: 0.95, y: 0.7))
-                .overlay(lift(c1, 0.2).opacity(0.25))
-                .mask(Canvas { ctx, size in ctx.fill(Self.path(size, 22), with: .color(.white)) })
-            Canvas { ctx, size in
-                let s = size.width * (820 / 390) / 512
-                var gloss = ctx; gloss.addFilter(.blur(radius: 1.4 * s))
-                let g = Self.path(size, 7, dy: -4.5), b = g.boundingRect
-                gloss.fill(g, with: .linearGradient(Gradient(stops: [.init(color: .white.opacity(0.95), location: 0), .init(color: .white.opacity(0.15), location: 0.35), .init(color: .white.opacity(0), location: 0.6),
-                                                                     .init(color: .white.opacity(0.55), location: 0.85), .init(color: .white.opacity(0.1), location: 1)]),
-                                                    startPoint: b.origin, endPoint: CGPoint(x: b.maxX, y: b.maxY)))
-                ctx.fill(Self.path(size, 1.6, dy: -8), with: .color(.white.opacity(0.9)))
+            // drawn here (by this disc or another of the same size) after this body ran without it: show it
+            .task(id: CandyArt.key(g.size)) {
+                let ready: Bool = await CandyArt.prepare(g.size)
+                if ready { drawn += 1 }
             }
         }
         .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// The candy disc's shapes as pictures, drawn once per screen size with the same drawing as before, in white: the side
+/// and its shadow (tinted with the wash's second colour), the face's outline (a mask for the colours) and the gloss.
+@MainActor enum CandyArt {
+    struct Art { let side: UIImage; let face: UIImage; let gloss: UIImage }
+    private static var store: [String: Art] = [:]
+    static func key(_ size: CGSize) -> String { String(Int(size.width.rounded())) + "x" + String(Int(size.height.rounded())) }
+    static func cached(_ size: CGSize) -> Art? { store[key(size)] }
+    /// Draws the pictures for this size if they are not kept yet; true when they are there.
+    static func prepare(_ size: CGSize) -> Bool { make(size) != nil }
+    static func make(_ size: CGSize) -> Art? {
+        guard size.width >= 1, size.height >= 1 else { return nil }
+        if let a = store[key(size)] { return a }
+        let side = draw(size) { ctx, size in
+            var sh = ctx
+            sh.addFilter(.shadow(color: .white.opacity(0.35), radius: 18, x: 0, y: 16))
+            sh.drawLayer { l in for i in stride(from: 10, through: 1, by: -1) { l.fill(CandyDisc.path(size, 22, dy: CGFloat(i) * 1.1), with: .color(.white.opacity(0.1))) } }
+        }
+        let face = draw(size) { ctx, size in ctx.fill(CandyDisc.path(size, 22), with: .color(.white)) }
+        let gloss = draw(size) { ctx, size in
+            let s = size.width * (820 / 390) / 512
+            var gl = ctx; gl.addFilter(.blur(radius: 1.4 * s))
+            let g = CandyDisc.path(size, 7, dy: -4.5), b = g.boundingRect
+            gl.fill(g, with: .linearGradient(Gradient(stops: [.init(color: .white.opacity(0.95), location: 0), .init(color: .white.opacity(0.15), location: 0.35), .init(color: .white.opacity(0), location: 0.6),
+                                                              .init(color: .white.opacity(0.55), location: 0.85), .init(color: .white.opacity(0.1), location: 1)]),
+                                             startPoint: b.origin, endPoint: CGPoint(x: b.maxX, y: b.maxY)))
+            ctx.fill(CandyDisc.path(size, 1.6, dy: -8), with: .color(.white.opacity(0.9)))
+        }
+        guard let side, let face, let gloss else { return nil }
+        let a = Art(side: side, face: face, gloss: gloss)
+        if store.count >= 4 { store.removeAll() } // turned or resized: only the sizes in use are kept
+        store[key(size)] = a
+        return a
+    }
+    /// Sharp on the phone (2x), and never more than about 2000 pixels on the long side (an iPad's screen).
+    private static func draw(_ size: CGSize, _ paint: @escaping (inout GraphicsContext, CGSize) -> Void) -> UIImage? {
+        let r = ImageRenderer(content: Canvas(renderer: paint).frame(width: size.width, height: size.height))
+        r.scale = min(2, 2000 / max(size.width, size.height))
+        return r.uiImage
     }
 }
 

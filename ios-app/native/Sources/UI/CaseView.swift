@@ -149,10 +149,19 @@ struct AlbumArt3D: View {
         .animation(.easeOut(duration: 0.35), value: scene != nil && (ignoreFlat || !flat))
         .sheet(isPresented: $coverSheet) { CoverSheet(ref: ref).compassSheet() }
         .onReceive(NotificationCenter.default.publisher(for: DemoMode.openCovers)) { n in if showSwitch, let id = n.object as? String, ref.id.hasSuffix(id) { coverSheet = true } } // screenshots only
-        .task(id: ref.id + shownFmt.rawValue + prefs.global.rawValue + (art?.absoluteString ?? "") + creatorStamp) {
+        .task(id: ref.id + shownFmt.rawValue + prefs.global.rawValue + (art?.absoluteString ?? "") + creatorStamp + (flat && !ignoreFlat ? "|flat" : "")) {
+            // Flat cover: no case is shown, so none is fetched, parsed or built (owner, Dec 10: opening an album lagged
+            // with flat covers too; the page loaded and built the CD or vinyl it never showed)
+            if flat && !ignoreFlat { return }
             let saved = CaseModels.shared.cached(ref, shownFmt).flatMap { Self.skipSaved($0, shownFmt, still: still, ignoreFlat: ignoreFlat) ? nil : $0 }
             if let c = saved ?? CaseModels.shared.madeCached(ref, shownFmt, art: art) { if scene !== c { scene = c }; return }
             scene = nil
+            // an album page: a case not in memory is built once the page has slid in, so building it never takes frames
+            // from the slide (it shows the flat cover meanwhile, as while it loads)
+            if !still && !ignoreFlat {
+                try? await Task.sleep(for: .milliseconds(450))
+                if Task.isCancelled { return }
+            }
             // a card whose saved case isn't on the phone yet shows the one made from its cover meanwhile, so it follows the
             // Library's setting at once instead of sitting flat on a weak signal (owner, Dec 8: "global settings broken")
             if still, CaseModels.keptFile(ref, shownFmt) == nil, let m = await CaseModels.shared.made(ref, shownFmt, art: art) { scene = m }

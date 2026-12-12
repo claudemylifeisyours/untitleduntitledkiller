@@ -41,8 +41,12 @@ struct RootView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
-                t.ground.ignoresSafeArea()
-                LibraryView(openSide: { if !playerOpen { withAnimation(.spring(duration: 0.35)) { side = true } } }, openMessages: { messages = true })
+                // the Library draws its own ground over this one, so the disc here was never seen, only drawn
+                ThemeGround(t: t, disc: false).ignoresSafeArea()
+                // its own view that this one never rebuilds: opening the ☰ menu, the + key's blades or the player, or an
+                // upload's progress, rebuilt the whole Library (every card) as the animation began (owner, Dec 10: lag)
+                LibraryPage(openSide: { if !playerOpen { withAnimation(.spring(duration: 0.35)) { side = true } } }, openMessages: { messages = true })
+                .equatable()
                 .allowsHitTesting(!playerOpen) // the full player owns every swipe: none reaches the Library under it (owner, Dec 9)
                 .safeAreaInset(edge: .bottom) { Color.clear.frame(height: hasSong ? 182 : 106) } // the page scrolls on until its last title stands clear above the + key and the island (owner: the last card's title was under the + key)
 
@@ -212,6 +216,15 @@ struct RootView: View {
     }
     private func open() { pull.drag = 0; withAnimation(.spring(duration: 0.42, bounce: 0.12)) { playerOpen = true } }
     private func close() { withAnimation(.spring(duration: 0.38)) { playerOpen = false; pull.drag = 0 } }
+}
+
+/// The Library as RootView holds it. Its two actions only open things through RootView's state (read when they run),
+/// so it is never rebuilt from RootView: the Library still redraws for its own data, the theme and its own state.
+private struct LibraryPage: View, Equatable {
+    var openSide: () -> Void
+    var openMessages: () -> Void
+    nonisolated static func == (a: LibraryPage, b: LibraryPage) -> Bool { true }
+    var body: some View { LibraryView(openSide: openSide, openMessages: openMessages) }
 }
 
 /// How far the Music Player is pulled down, and whether the current drag started sideways (it turns the case then).
