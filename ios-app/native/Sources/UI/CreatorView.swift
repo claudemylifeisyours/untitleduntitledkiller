@@ -298,8 +298,9 @@ struct CreatorEditor: View {
                             .overlay(Capsule().stroke(part == p ? Color.clear : t.ink.opacity(0.35), lineWidth: 1.5))
                     }.buttonStyle(.plain)
                 }
-            }.padding(.horizontal, 2)
+            }.padding(.vertical, 2)
         }
+        .contentMargins(.horizontal, 14, for: .scrollContent).padding(.horizontal, -14) // edge to edge, never cut (owner, Dec 12)
     }
 
     private var toolBar: some View {
@@ -311,8 +312,9 @@ struct CreatorEditor: View {
                 toolKey("Background", "paintbrush") { tool = .background }
                 toolKey("Song list", "list.number") { songList() }
                 toolKey(isMain ? "Main" : "Make main", isMain ? "star.fill" : "star") { toggleMain() }
-            }.padding(.horizontal, 2)
-        }.padding(.bottom, 6)
+            }.padding(.vertical, 4)
+        }
+        .contentMargins(.horizontal, 14, for: .scrollContent).padding(.horizontal, -14).padding(.bottom, 6)
     }
     private func toolKey(_ n: String, _ icon: String, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
