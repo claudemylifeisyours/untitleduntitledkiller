@@ -413,15 +413,57 @@ struct QueueItem: Identifiable, Equatable {
     /// Gets the next song's link (and cover) ready while this one plays, so it starts at once.
     /// Songs made ready while their page is open (as Spotify does): the link is fetched and the file's opening read, so
     /// a tap starts at once. Kept ten minutes; a song is taken out when it plays.
-    private var warmed: [String: (url: URL, asset: AVURLAsset, at: Date)] = [:]
-    func warm(_ items: [QueueItem], first: Int = 3) {
+    /// A streamed song also gets its first 15 seconds buffered (owner, Dec 12): an item held by a silent player that is
+    /// never played, handed to the real player when the song starts.
+    private var warmed: [String: (url: URL, asset: AVURLAsset, at: Date, item: AVPlayerItem?, holder: AVPlayer?)] = [:]
+    func warm(_ items: [QueueItem], first: Int = 6) {
         warmed = warmed.filter { Date().timeIntervalSince($0.value.at) < 600 }
-        for it in items.prefix(first) where warmed[it.id] == nil {
+        for it in items.prefix(first) where warmed[it.id] == nil && current?.id != it.id {
             Task {
                 guard let url = try? await it.resolve() else { return }
                 let a = Self.asset(url, ext: it.ext)
                 _ = try? await a.load(.isPlayable)
-                self.warmed[it.id] = (url, a, Date())
+                var item: AVPlayerItem?, holder: AVPlayer?
+                if !url.isFileURL {
+                    let pi = AVPlayerItem(asset: a); pi.preferredForwardBufferDuration = 15
+                    let h = AVPlayer(playerItem: pi); h.isMuted = true
+                    item = pi; holder = h
+                }
+                self.warmed[it.id] = (url, a, Date(), item, holder)
+                // the newest dozen keep their buffer; older ones keep only the link
+                let held = self.warmed.filter { $0.value.holder != nil }.sorted { $0.value.at > $1.value.at }
+                for (k, v) in held.dropFirst(12) { v.holder?.replaceCurrentItem(with: nil); self.warmed[k] = (v.url, v.asset, v.at, nil, nil) }
+            }
+        }
+        primeWaves(items)
+    }
+
+    /// Every song on the page gets its waveform in memory before it plays (owner, Dec 12: "a few moments when the waveform
+    /// isn't loaded"): the kept one read from the phone, else made from the file once (a streamed song is downloaded one at
+    /// a time, only while the song playing has a reserve) and kept on the phone for next time.
+    private var waveJobs: Set<String> = []
+    private func primeWaves(_ items: [QueueItem]) {
+        let todo = items.filter { Self.peakCache[$0.waveKey] == nil && !waveJobs.contains($0.waveKey) }
+        guard !todo.isEmpty else { return }
+        for it in todo { waveJobs.insert(it.waveKey) }
+        Task {
+            var missing: [QueueItem] = []
+            for it in todo {
+                if let p = await Self.readStoredPeaks(it.waveKey) {
+                    Self.peakCache[it.waveKey] = p; waveJobs.remove(it.waveKey)
+                    if current?.id == it.id { peaks = p }
+                } else { missing.append(it) }
+            }
+            for it in missing {
+                defer { waveJobs.remove(it.waveKey) }
+                guard Self.peakCache[it.waveKey] == nil, let url = try? await it.resolve() else { continue }
+                if !url.isFileURL {
+                    // the song playing keeps the bandwidth first
+                    while playing, let ci = av.currentItem, Self.bufferedAhead(ci) < 20, !Self.fullyBuffered(ci) { try? await Task.sleep(for: .seconds(1)) }
+                }
+                guard Self.peakCache[it.waveKey] == nil else { continue }
+                let key: String = it.waveKey, id: String = it.id
+                await Task.detached(priority: .utility) { await self.makePeaks(url, key: key, for: id) }.value
             }
         }
     }
@@ -508,7 +550,9 @@ struct QueueItem: Identifiable, Equatable {
                 // an active playback session is what puts the song on the lock screen and in the Dynamic Island (owner)
                 try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
                 activateSession()
-                let pi = AVPlayerItem(asset: w?.asset ?? Self.asset(url, ext: it.ext)); pi.preferredForwardBufferDuration = 30 // a longer reserve ahead, so a slow moment in the stream does not stall
+                // a warmed song: its item with the first seconds already buffered, taken from the silent player that held it
+                if w?.item != nil { w?.holder?.replaceCurrentItem(with: nil) }
+                let pi = w?.item ?? AVPlayerItem(asset: w?.asset ?? Self.asset(url, ext: it.ext)); pi.preferredForwardBufferDuration = 30 // a longer reserve ahead, so a slow moment in the stream does not stall
                 av.automaticallyWaitsToMinimizeStalling = true
                 dropPreload(); av.removeAllItems(); av.insert(pi, after: nil); av.volume = volume; error = nil; failRun = 0
                 if from != nil { resumeAt = nil; resumeId = nil }
