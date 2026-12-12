@@ -118,8 +118,10 @@ import GLTFKit2
         let list = Self.songTitles(ref)
         // the back with the songs is drawn off the main thread (only a vinyl ever has a saved back)
         let backImg: Any
-        if let back { backImg = back } else { backImg = await Self.gradientOffMain(pic, list) }
-        let s = f == .vinyl ? Self.sleeve(pic, back: backImg) : Self.jewel(pic, back: backImg)
+        if let back { backImg = back } else if f == .vinyl { backImg = await Self.gradientOffMain(pic, list) } else { backImg = pic }
+        let s: SCNScene
+        if f == .vinyl { s = Self.sleeve(pic, back: backImg) }
+        else { let pr = Self.printOf(ref, list); s = Self.jewel(pic, await Self.printsOffMain(pic, pr)) }
         cache[k] = s; madeArt[k] = ck; touch(k)
         return s
     }
@@ -139,8 +141,7 @@ import GLTFKit2
         var sq: UIImage? = nil
         if let i = img { sq = Self.squared(i) }
         let face: UIImage = sq ?? Self.plainFace(key.hasSuffix("|plain") ? String(key.dropLast(6)) : key) // the same colours as the song's plain case
-        let back: UIImage = await Self.gradientOffMain(face, titles)
-        let s = Self.jewel(face, back: back)
+        let s = Self.jewel(face, await Self.printsOffMain(face, Print(name: "", artist: "", songs: titles)))
         // a stand-in face is not kept, so the cover shows once it arrives
         if img != nil || art == nil { cache[k] = s; madeArt[k] = ck; touch(k) }
         return s
@@ -191,51 +192,115 @@ import GLTFKit2
         if clear { m.blendMode = .alpha; m.transparency = 0.05; m.writesToDepthBuffer = false; m.specular.intensity = 0 }
         g.materials = [m]; return SCNNode(geometry: g)
     }
-    /// The cover's average colour, lifted toward white: the inlay's spine flap on a made case.
-    private static func avgTint(_ img: UIImage) -> UIColor {
-        guard let cg = img.cgImage else { return UIColor(white: 0.85, alpha: 1) }
+    /// The cover's average colour (r, g, b in 0...1).
+    nonisolated private static func avgRGB(_ img: UIImage) -> (CGFloat, CGFloat, CGFloat) {
+        guard let cg = img.cgImage else { return (0.3, 0.3, 0.3) }
         var px = [UInt8](repeating: 0, count: 4)
-        guard let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return UIColor(white: 0.85, alpha: 1) }
+        guard let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return (0.3, 0.3, 0.3) }
         ctx.interpolationQuality = .medium
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        let k: CGFloat = 0.45
-        return UIColor(red: CGFloat(px[0]) / 255 * k + (1 - k), green: CGFloat(px[1]) / 255 * k + (1 - k), blue: CGFloat(px[2]) / 255 * k + (1 - k), alpha: 1)
+        return (CGFloat(px[0]) / 255, CGFloat(px[1]) / 255, CGFloat(px[2]) / 255)
     }
-    /// A CD jewel case (142 × 125 mm): the cover behind clear plastic, a dark spine hinge on the left, the cover on the back too.
-    private static func jewel(_ img: UIImage, back backImg: Any) -> SCNScene {
-        let s = SCNScene(), root = SCNNode()
-        let W: CGFloat = 1.42, H: CGFloat = 1.25, D: CGFloat = 0.1
-        root.addChildNode(box(W, H, D * 0.6, UIColor(white: 0.08, alpha: 1)))           // the tray
-        let front = plane(1.2, 1.2, img); front.position = SCNVector3(Float(W / 2 - 0.62), 0, Float(D / 2 + 0.002)); root.addChildNode(front)
-        let back = plane(1.2, 1.2, backImg); back.position = SCNVector3(Float(-(W / 2 - 0.62)), 0, Float(-D / 2 - 0.002)); back.eulerAngles.y = .pi; root.addChildNode(back)
-        // made to look like a saved CD's case (owner, Dec 10: a new project's CD looked nothing like a known one): the
-        // inlay's spine flap in the cover's own colour, a clear plastic hinge with its nubs, and thin silver edges
-        let flap = plane(W - 1.2 - 0.02, H - 0.04, avgTint(img)); flap.position = SCNVector3(Float(-W / 2 + (W - 1.2) / 2), 0, Float(D / 2 + 0.002)); root.addChildNode(flap)
-        let spine = box(0.05, H, D + 0.006, UIColor(white: 0.96, alpha: 1)); spine.position = SCNVector3(Float(-W / 2 + 0.025), 0, 0)
-        spine.geometry?.firstMaterial?.transparency = 0.45; spine.geometry?.firstMaterial?.blendMode = .alpha; root.addChildNode(spine)
-        for y: CGFloat in [H / 2 - 0.07, -H / 2 + 0.07] {
-            let nub = box(0.06, 0.12, D + 0.016, UIColor(white: 0.97, alpha: 1)); nub.position = SCNVector3(Float(-W / 2 + 0.03), Float(y), 0)
-            nub.geometry?.firstMaterial?.transparency = 0.6; nub.geometry?.firstMaterial?.blendMode = .alpha; root.addChildNode(nub)
+    /// What a made CD prints, as the desktop CD Creator's CD100 auto design lays it out (creator/core.js autoDesign).
+    struct Print: Sendable { var name: String; var artist: String; var songs: [String] }
+    /// One sheet drawn at 4 px per mm, scale 1 (a texture). `mm` is the sheet's size in mm.
+    nonisolated private static func sheet(_ mm: CGSize, _ bg: UIColor, _ draw: (CGContext, CGFloat) -> Void) -> UIImage {
+        let k: CGFloat = 4, f = UIGraphicsImageRendererFormat(); f.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: mm.width * k, height: mm.height * k), format: f).image { c in
+            bg.setFill(); c.fill(CGRect(x: 0, y: 0, width: mm.width * k, height: mm.height * k)); draw(c.cgContext, k)
         }
-        let hinge = box(0.008, H, D + 0.012, UIColor(white: 0.9, alpha: 1)); hinge.position = SCNVector3(Float(-W / 2 + (W - 1.2) - 0.004), 0, 0); root.addChildNode(hinge)
-        let rim = UIColor(white: 0.9, alpha: 1), t: CGFloat = 0.014
-        let top = box(W, t, D + 0.012, rim); top.position = SCNVector3(0, Float(H / 2 - t / 2), 0); root.addChildNode(top)
-        let bottom = box(W, t, D + 0.012, rim); bottom.position = SCNVector3(0, Float(-H / 2 + t / 2), 0); root.addChildNode(bottom)
-        let right = box(t, H, D + 0.012, rim); right.position = SCNVector3(Float(W / 2 - t / 2), 0, 0); root.addChildNode(right)
-        let lid = box(W, H, D + 0.01, .white, clear: true); lid.name = "Lid"; root.addChildNode(lid) // the clear case over it all (named like the desktop's lid, so the Library card can leave it out)
-        // the disc, printed with the cover, named "Record" as a saved CD's is: it slides out and spins the same way, so a
-        // case made from the cover looks like the saved ones on the shelf (owner, Dec 9: The Master Plan had no disc)
-        let g = SCNCylinder(radius: 0.58, height: 0.012)
+    }
+    nonisolated private static func text(_ s: String, mm size: CGFloat, k: CGFloat, bold: Bool = false, color: UIColor, align: NSTextAlignment = .center, kern: CGFloat = 0) -> [NSAttributedString.Key: Any] {
+        let p = NSMutableParagraphStyle(); p.alignment = align; p.lineHeightMultiple = 1.15; p.lineBreakMode = .byTruncatingTail
+        let font = UIFont(name: bold ? "Arial-BoldMT" : "ArialMT", size: size * k) ?? .systemFont(ofSize: size * k, weight: bold ? .heavy : .regular)
+        return [.font: font, .foregroundColor: color, .paragraphStyle: p, .kern: kern * size * k]
+    }
+    /// The CD100 prints of a made case: the tray card's back (the cover's colour darkened, the title in capitals, the
+    /// numbered songs), a spine ("ARTIST · NAME"), the booklet's inside and the card under the tray (off-white).
+    nonisolated static func cd100Prints(_ img: UIImage, _ p: Print) -> (tray: UIImage, spine: UIImage, inside: UIImage, under: UIImage) {
+        let (r, g, b) = avgRGB(img), dark = UIColor(red: r * 0.45, green: g * 0.45, blue: b * 0.45, alpha: 1)
+        let paper = UIColor(red: 0xf4 / 255, green: 0xf4 / 255, blue: 0xf2 / 255, alpha: 1)
+        let tw: CGFloat = 137.3, th: CGFloat = 117.5 // the tray card between its two 6.35 mm spines
+        let tray = sheet(CGSize(width: tw, height: th), dark) { _, k in
+            let t = p.name.uppercased() as NSString
+            t.draw(with: CGRect(x: 10 * k, y: 13 * k, width: (tw - 20) * k, height: 8 * k), options: [.usesLineFragmentOrigin], attributes: text("", mm: 5, k: k, bold: true, color: .white, kern: 0.08), context: nil)
+            let n = max(1, p.songs.count), size: CGFloat = min(3.3, 78 / (CGFloat(n) * 1.15)), lh = size * 1.15 * k
+            var y = (th / 2 + 6) * k - CGFloat(n) * lh / 2
+            for (i, s) in p.songs.enumerated() {
+                NSString(string: String(format: "%02d  ", i + 1) + s).draw(with: CGRect(x: 15 * k, y: y, width: (tw - 30) * k, height: lh), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: text("", mm: size, k: k, color: .white, align: .left), context: nil)
+                y += lh
+            }
+        }
+        let spine = sheet(CGSize(width: th, height: 6.35), dark) { _, k in
+            let s = ([p.artist, p.name].filter { !$0.isEmpty }.joined(separator: "  ·  ")).uppercased() as NSString
+            s.draw(with: CGRect(x: 6 * k, y: 1.5 * k, width: (th - 12) * k, height: 4 * k), options: [.usesLineFragmentOrigin], attributes: text("", mm: 3, k: k, bold: true, color: .white), context: nil)
+        }
+        let fw: CGFloat = 120.65
+        let inside = sheet(CGSize(width: fw, height: fw), paper) { _, k in
+            (p.name as NSString).draw(with: CGRect(x: 10 * k, y: 13 * k, width: (fw - 20) * k, height: 8 * k), options: [.usesLineFragmentOrigin], attributes: text("", mm: 5.5, k: k, bold: true, color: UIColor(white: 0.07, alpha: 1)), context: nil)
+            let lines = p.songs.enumerated().map { String(format: "%02d  ", $0.offset + 1) + $0.element }.joined(separator: "\n") + (p.artist.isEmpty ? "" : "\n\nAll songs by \(p.artist)")
+            (lines as NSString).draw(with: CGRect(x: 12 * k, y: 26 * k, width: (fw - 24) * k, height: (fw - 36) * k), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: text("", mm: 3, k: k, color: UIColor(white: 0.13, alpha: 1), align: .left), context: nil)
+        }
+        let under = sheet(CGSize(width: 32, height: 28), paper) { _, _ in }
+        return (tray, spine, inside, under)
+    }
+    /// A CD jewel case made as the desktop CD Creator builds its CD100 case (owner, Dec 10: "CD100"): 142 × 125 × 10.4 mm,
+    /// clear shell and lid hinged on the left, the cover as the booklet front under the lid, a clear tray over the
+    /// off-white card, the disc 4.77 mm right of centre printed with the cover, and the tray card's back and spines on
+    /// the cover's colour darkened. The desktop's sizes (cm) times 0.1. The lid is named "Lid" and its clear plastic has
+    /// no picture, so a Library card still leaves the clear front out (CaseView.clearLid); the booklet stays.
+    private static func jewel(_ img: UIImage, _ pr: (tray: UIImage, spine: UIImage, inside: UIImage, under: UIImage)) -> SCNScene {
+        let s = SCNScene(), root = SCNNode()
+        let W: CGFloat = 1.42, H: CGFloat = 1.25, T: CGFloat = 0.104, discX: CGFloat = 0.0477
+        func clearM(_ a: CGFloat) -> SCNMaterial {
+            let m = SCNMaterial(); m.diffuse.contents = UIColor(white: 0.96, alpha: 1); m.transparency = a; m.blendMode = .alpha
+            m.writesToDepthBuffer = false; m.isDoubleSided = true; m.specular.contents = UIColor.white; m.shininess = 0.9; return m
+        }
+        let shell = clearM(0.07), thick = clearM(0.18), trayM = clearM(0.22)
+        func add(_ g: SCNGeometry, _ m: SCNMaterial, _ x: CGFloat, _ y: CGFloat, _ z: CGFloat, _ to: SCNNode) -> SCNNode {
+            g.materials = [m]; let n = SCNNode(geometry: g); n.position = SCNVector3(Float(x), Float(y), Float(z)); to.addChildNode(n); return n
+        }
+        func bx(_ w: CGFloat, _ h: CGFloat, _ d: CGFloat, _ m: SCNMaterial, _ x: CGFloat, _ y: CGFloat, _ z: CGFloat, _ to: SCNNode) {
+            _ = add(SCNBox(width: w, height: h, length: d, chamferRadius: 0), m, x, y, z, to)
+        }
+        func pic(_ w: CGFloat, _ h: CGFloat, _ c: Any, _ x: CGFloat, _ y: CGFloat, _ z: CGFloat, ry: Float = 0, _ to: SCNNode) {
+            let m = SCNMaterial(); m.diffuse.contents = c; m.lightingModel = .constant
+            add(SCNPlane(width: w, height: h), m, x, y, z, to).eulerAngles.y = ry
+        }
+        // the base: back wall and four sides
+        bx(W, H, 0.01, shell, 0, 0, 0.005, root)
+        bx(W, 0.012, T * 0.72, shell, 0, H / 2 - 0.006, T * 0.36, root); bx(W, 0.012, T * 0.72, shell, 0, -H / 2 + 0.006, T * 0.36, root)
+        bx(0.01, H - 0.024, T * 0.72, shell, W / 2 - 0.005, 0, T * 0.36, root); bx(0.01, H - 0.024, T * 0.72, shell, -W / 2 + 0.005, 0, T * 0.36, root)
+        // the tray card: its back, the card under the tray, and a spine folded into each end
+        let bw: CGFloat = 1.373, th: CGFloat = 1.175, sd: CGFloat = 0.0635
+        pic(bw, th, pr.tray, 0, 0, 0.0104, ry: .pi, root)
+        pic(bw, th, pr.under, 0, 0, 0.0108, root)
+        pic(th, sd, pr.spine, W / 2 - 0.011, 0, 0.0104 + sd / 2, ry: .pi / 2, root)
+        pic(th, sd, pr.spine, -W / 2 + 0.011, 0, 0.0104 + sd / 2, ry: -.pi / 2, root)
+        root.childNodes.suffix(2).forEach { $0.eulerAngles.z = .pi / 2 } // the spines run up the ends
+        bx(0.006, H - 0.034, T * 0.88, thick, -W / 2 + 0.027, 0, T * 0.46, root) // inner spine wall at the fold
+        for sy: CGFloat in [1, -1] { bx(0.066, 0.082, T * 0.97, thick, -W / 2 + 0.033, sy * (H / 2 - 0.041), T * 0.49, root) } // hinge blocks
+        // the clear tray and its hub, under the disc
+        bx(W - 0.058, H - 0.05, 0.006, trayM, 0.002, 0, 0.066, root)
+        add(SCNCylinder(radius: 0.077, height: 0.016), trayM, discX, 0, 0.074, root).eulerAngles.x = .pi / 2
+        // the disc, printed with the cover over silver, named "Record" so it slides out and spins as a saved CD's does
+        let g = SCNCylinder(radius: 0.595, height: 0.012)
         let face = SCNMaterial(); face.diffuse.contents = img; face.lightingModel = .constant
-        let edge = SCNMaterial(); edge.diffuse.contents = UIColor(white: 0.85, alpha: 1)
+        let edge = SCNMaterial(); edge.diffuse.contents = UIColor(white: 0.86, alpha: 1); edge.metalness.contents = 1.0; edge.roughness.contents = 0.16
         g.materials = [edge, face, edge]
-        let disc = SCNNode(geometry: g); disc.name = "Record"
-        disc.eulerAngles.x = .pi / 2 // its printed face toward the front
-        disc.position = SCNVector3(0.09, 0, 0)
-        let hole = SCNNode(geometry: SCNCylinder(radius: 0.07, height: 0.014))
-        hole.geometry?.firstMaterial?.diffuse.contents = UIColor(white: 0.06, alpha: 1)
-        disc.addChildNode(hole)
+        let disc = SCNNode(geometry: g); disc.name = "Record"; disc.eulerAngles.x = .pi / 2
+        disc.position = SCNVector3(Float(discX), 0, 0.076)
+        let hole = SCNNode(geometry: SCNCylinder(radius: 0.075, height: 0.014)); hole.geometry?.firstMaterial = clearM(0.3); disc.addChildNode(hole)
         root.addChildNode(disc)
+        // the lid, hinged on the left: clear plastic (no picture, so a Library card leaves it out) with the booklet under it
+        let lid = SCNNode(); lid.name = "Lid"; lid.position = SCNVector3(Float(-W / 2), 0, Float(T)); root.addChildNode(lid)
+        bx(W, H, 0.01, shell, W / 2, 0, -0.005, lid)
+        let rd = min(0.032, T * 0.5)
+        bx(W - 0.14, 0.01, rd, shell, W / 2 + 0.07, H / 2 - 0.005, -0.02, lid); bx(W - 0.14, 0.01, rd, shell, W / 2 + 0.07, -H / 2 + 0.005, -0.02, lid)
+        for y in [H / 2 - 0.041, -H / 2 + 0.041] { add(SCNCylinder(radius: 0.015, height: 0.08), shell, 0.002, y, -0.016, lid) }
+        let bs: CGFloat = 1.2065
+        pic(bs, bs, img, W / 2 + 0.045, 0, -0.0115, lid)
+        pic(bs, bs, pr.inside, W / 2 + 0.045, 0, -0.0122, ry: .pi, lid)
         s.rootNode.addChildNode(root); return s
     }
     /// A record sleeve with the cover on both sides and the black record half out to the right, its label the cover.
@@ -270,6 +335,18 @@ import GLTFKit2
         case .owned(let o): return o.songs.map { o.songTitle($0) }
         case .folder: return []
         }
+    }
+    /// What a made CD of this album prints: its name, artist and songs.
+    private static func printOf(_ ref: AlbumRef, _ songs: [String]) -> Print {
+        switch ref {
+        case .col(let id): let c = Library.shared.col(id); return Print(name: c?.name ?? "", artist: c?.artistLine ?? "", songs: songs)
+        case .owned(let o): return Print(name: o.title, artist: o.artist, songs: songs)
+        case .folder: return Print(name: "", artist: "", songs: songs)
+        }
+    }
+    /// cd100Prints(), drawn on a background thread.
+    private static func printsOffMain(_ img: UIImage, _ p: Print) async -> (tray: UIImage, spine: UIImage, inside: UIImage, under: UIImage) {
+        await Task.detached(priority: .userInitiated) { CaseModels.cd100Prints(img, p) }.value
     }
     /// gradient(), drawn on a background thread.
     private static func gradientOffMain(_ img: UIImage, _ list: [String]) async -> UIImage {

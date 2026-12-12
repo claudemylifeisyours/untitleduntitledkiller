@@ -315,6 +315,7 @@ struct MiniPlayer: View {
     @Environment(\.theme) private var t
     @EnvironmentObject private var lib: Library
     @State private var sharing = false
+    @State private var licensed: String?
     /// The waveform's place on screen: a hold that starts there zooms it; a hold on the name opens its page. Kept in
     /// boxes, not drawn: the island does not redraw when they move (it moves with the finger on a swipe down).
     @State private var waveBox = FrameBox()
@@ -532,10 +533,11 @@ struct MiniPlayer: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.9))) }
                 }
             .background(GeometryReader { g in Color.clear.onAppear { waveBox.rect = g.frame(in: .global) }.onChange(of: g.frame(in: .global)) { _, f in waveBox.rect = f } })
-            Button { if shareTrack != nil { ShareHold.tap { sharing = true } } } label: {
+            Button { if shareTrack != nil { ShareHold.tap { sharing = true } } else if let id = p.current?.trackId, ITunesMarks.locked(track: id) { Haptic.tap(); licensed = ITunesMarks.album(track: id) ?? "" } } label: {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 20, weight: .semibold)).frame(width: 40, height: 44)
             }
-            .buttonStyle(.plain).foregroundStyle(shareTrack != nil ? t.ink : t.ink3).disabled(shareTrack == nil)
+            .buttonStyle(.plain).foregroundStyle(shareTrack != nil ? t.ink : t.ink3).disabled(shareTrack == nil && !lockedNow)
+            .licensedAlert($licensed)
             .accessibilityLabel("Share")
             .shareHold(track: shareTrack, col: nil)
         }
@@ -562,6 +564,7 @@ struct MiniPlayer: View {
         return [p.current?.album ?? "", p.current?.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ")
     }
     /// A song in the Library can be shared (a digital album's song has no link of its own).
+    private var lockedNow: Bool { p.current?.trackId.map { ITunesMarks.locked(track: $0) } ?? false }
     private var shareTrack: Track? { p.current?.trackId.flatMap { ITunesMarks.locked(track: $0) ? nil : lib.track($0) } }
 
 }

@@ -107,6 +107,7 @@ struct TrackMenu: View {
     @FocusState private var titleFocus: Bool
     @State private var busy: String?
     @State private var deleting = false
+    @State private var licensed: String?
     @State private var moveTo = false
     @State private var moving = false
     @State private var trackScreen = false
@@ -144,7 +145,11 @@ struct TrackMenu: View {
     private var firstRows: [MenuRow] {
         var r: [MenuRow] = [MenuRow(sym: "text.line.first.and.arrowtriangle.forward", title: "Play next") { Player.shared.playNext([item]); dismiss() }]
         // from the iPhone's music library: play only, nothing that copies or sends it (owner, Dec 10: piracy and policy)
-        if ITunesMarks.locked(track: tr.id) { return r }
+        if ITunesMarks.locked(track: tr.id) {
+            // Share stays, dimmed: a tap says the album is licensed and points to the Compass Music Store (owner, Dec 10)
+            r.append(MenuRow(sym: "link", title: "Share…", note: "Licensed") { licensed = ITunesMarks.album(track: tr.id) ?? "" })
+            return r
+        }
         if !lib.guest { r.append(MenuRow(sym: "link", title: "Share…") { sharing = true }) }
         // the editor is back, simpler (owner, Dec 8)
         if !lib.guest { r.append(MenuRow(sym: "slider.horizontal.3", title: "Edit audio") { editor = true }) } // owner, Dec 10: "Edit audio", not "Edit…"
@@ -222,6 +227,7 @@ struct TrackMenu: View {
         .onChange(of: moreOpen) { _, o in if o { detent = .large } }
         .onAppear { if demoMore { moreOpen = true } }
         .deleteSong(tr, isPresented: $deleting, busy: $busy) { dismiss() }
+        .licensedAlert($licensed)
         .fullScreenCover(isPresented: $editor) { EditorView(track: tr, col: col) }
         .sheet(isPresented: $trackScreen) { TrackMenuScreen(track: tr, col: col).compassSheet().menuDetents() }
         .sheet(isPresented: $sharing) { ShareLinkSheet(kind: .track(tr, col), extras: [
@@ -928,9 +934,17 @@ struct AlbumDetails: View {
 
 
 extension View {
+    /// Share on something from the iPhone's music library: it says why it can't be shared (Apple licenses it to play,
+    /// not to share) and points to the Compass Music Store (owner, Dec 10: "snitch on the album for being a license").
+    func licensedAlert(_ album: Binding<String?>) -> some View {
+        modifier(LicensedAlert(album: album))
+    }
     /// Delete song, with its question (owner, Dec 8: in the song's menu under Remove from project, and in Track Menu).
     func deleteSong(_ tr: Track, isPresented: Binding<Bool>, busy: Binding<String?>, done: @escaping () -> Void) -> some View {
-        confirmationDialog("Delete \(tr.title)?", isPresented: isPresented, titleVisibility: .visible) {
+        // an alert in the middle of the screen: a confirmation dialog on the whole sheet floated over the top of it,
+        // pointing at nothing (owner, Dec 10)
+        alert("Delete \(tr.title)?", isPresented: isPresented) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete song", role: .destructive) {
                 // the menu closes at once; a failure shows on the island (owner, Dec 8: close on a finishing action)
                 done()
@@ -939,7 +953,7 @@ extension View {
                     catch { Uploads.shared.say(FeedAPI.message(error, fallback: "The song could not be deleted. Please try again.")) }
                 }
             }
-        } message: { Text("It leaves every project and Undesignated, with all its versions. On your computer it goes to Recently deleted.") }
+        } message: { Text("It leaves every project and Undesignated, with all its versions, and goes to Recently deleted.") }
     }
 }
 
@@ -1015,6 +1029,19 @@ extension View {
             }
             off.albums.remove(rid)
             Uploads.shared.say(failed ? "Some songs of \(name) could not be downloaded. Please try again." : "\(name) is on this iPhone.")
+        }
+    }
+}
+
+struct LicensedAlert: ViewModifier {
+    @Binding var album: String?
+    @Environment(\.openURL) private var openURL
+    func body(content: Content) -> some View {
+        content.alert("This album is licensed to you", isPresented: Binding(get: { album != nil }, set: { if !$0 { album = nil } })) {
+            Button("Open Compass Music Store") { openURL(Config.api) }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("\(album ?? "This album") came from your Apple Music library. Apple licenses it to you to play, not to share, so Compass Music Player keeps it on this iPhone. To share it, buy it in the Compass Music Store.")
         }
     }
 }

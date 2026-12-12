@@ -35,6 +35,7 @@ struct AlbumView: View {
     @State private var findOpen = false
     @State private var find = ""
     @State private var sharing: Col?
+    @State private var licensed: String?
     @State private var shareSong: Track?
     @State private var exportURL: URL? // a song row held: Export (owner, Dec 8)
     @State private var openDrawer: String?
@@ -372,6 +373,11 @@ struct AlbumView: View {
             Button { ShareHold.tap { sharing = c } } label: { Image(systemName: "square.and.arrow.up").font(.system(size: iconSize(s), weight: .bold)).offset(y: -1) }
                 .buttonStyle(keyStyle(s)).accessibilityLabel("Share")
                 .shareHold(track: nil, col: c)
+        } else if let c = col, ITunesMarks.isITunes(c.id) {
+            // licensed through Apple: the key shows dimmed and says why it can't be shared (owner, Dec 10)
+            Button { Haptic.tap(); licensed = c.name } label: { Image(systemName: "square.and.arrow.up").font(.system(size: iconSize(s), weight: .bold)).offset(y: -1).opacity(0.4) }
+                .buttonStyle(keyStyle(s)).accessibilityLabel("Share (licensed)")
+                .licensedAlert($licensed)
         }
     }
 

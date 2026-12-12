@@ -101,5 +101,9 @@ enum ITunesMarks {
     @MainActor static func locked(track id: String) -> Bool {
         Library.shared.cloud.cols.contains { isITunes($0.id) && ($0.tracks.contains(id) || $0.cuts.contains(id)) }
     }
+    /// The name of the iPhone-library album a locked song is in.
+    @MainActor static func album(track id: String) -> String? {
+        Library.shared.cloud.cols.first { isITunes($0.id) && ($0.tracks.contains(id) || $0.cuts.contains(id)) }?.name
+    }
     static func colId(forAlbum a: UInt64) -> String? { map.first { $0.value == String(a) }?.key }
 }

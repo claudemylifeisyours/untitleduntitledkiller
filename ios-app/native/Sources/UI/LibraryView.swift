@@ -41,9 +41,9 @@ struct LibraryView: View {
     @State private var query = UserDefaults.standard.string(forKey: "demoSearch") ?? "" // demoSearch: screenshots only
     private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
     /// Grid or list, each shelf its own (owner, Dec 8: "allow list view for projects and albums")
-    @AppStorage("lib.list.projects") private var listProjects = false
-    @AppStorage("lib.list.albums") private var listAlbums = false
-    private var listView: Binding<Bool> { shelf.wrappedValue == .projects ? $listProjects : $listAlbums }
+    /// List or grid, one choice for every shelf (owner, Dec 10: "make global"); it starts from the Projects shelf's old choice.
+    @AppStorage("lib.list") private var listAll = UserDefaults.standard.bool(forKey: "lib.list.projects")
+    private var listView: Binding<Bool> { $listAll }
 
     /// The side the new shelf slides in from: the side its option sits on in the switch (owner: "when switching, animation
     /// should slide").
