@@ -63,9 +63,11 @@ import UniformTypeIdentifiers
         status = "Getting " + a.title + " ready…"
         run {
             do {
-                _ = try await ITunesLibrary.importAlbum(a, lib: lib) { s in self.status = s }
+                let id = try await ITunesLibrary.importAlbum(a, lib: lib) { s in self.status = s }
                 await lib.load()
                 self.ready(a.title)
+                // its Compass Music Store counterpart, looked up now in the background, so Share answers at once (owner, Dec 12)
+                Task { await StoreMatch.remember(id, title: a.title, artist: a.artist) }
             } catch {
                 await lib.load()
                 self.say(a.title + ": " + FeedAPI.message(error, fallback: "This album could not be imported. Please try again."))

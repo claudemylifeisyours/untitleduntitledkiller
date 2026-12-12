@@ -1065,7 +1065,9 @@ struct LicensedAlert: ViewModifier {
                 guard let id else { return }
                 let c = Library.shared.col(id)
                 name = c?.name ?? "This album"
-                Task { store = await StoreMatch.find(title: c?.name ?? "", artist: c?.artistLine ?? ""); shown = true }
+                if let known = StoreMatch.known(id) { store = known.id.isEmpty ? nil : known; shown = true; return }
+                // imported before the lookup ran: looked up now
+                Task { store = await StoreMatch.remember(id, title: c?.name ?? "", artist: c?.artistLine ?? ""); shown = true }
             }
             .alert("This album is licensed to you", isPresented: Binding(get: { shown }, set: { if !$0 { shown = false; album = nil } })) {
                 if let r = store, let u = URL(string: Config.api.absoluteString + "/#/album/" + r.id) {
@@ -1089,6 +1091,21 @@ struct LicensedAlert: ViewModifier {
 @MainActor enum StoreMatch {
     struct Release { var id: String; var title: String; var artist: String }
     private static var list: [Release]?
+    private static let key = "itunes.store"
+    /// What the lookup found for an imported album: a release, an empty id for none, nil when not looked up yet.
+    static func known(_ colId: String) -> Release? {
+        guard let m = UserDefaults.standard.dictionary(forKey: key) as? [String: [String]], let v = m[colId], v.count == 3 else { return nil }
+        return Release(id: v[0], title: v[1], artist: v[2])
+    }
+    /// Looks it up and keeps the answer on this iPhone (a failed fetch keeps nothing, so it is tried again later).
+    @discardableResult static func remember(_ colId: String, title: String, artist: String) async -> Release? {
+        let r = await find(title: title, artist: artist)
+        guard list != nil else { return r }
+        var m = (UserDefaults.standard.dictionary(forKey: key) as? [String: [String]]) ?? [:]
+        m[colId] = r.map { [$0.id, $0.title, $0.artist] } ?? ["", "", ""]
+        UserDefaults.standard.set(m, forKey: key)
+        return r
+    }
     static func find(title: String, artist: String) async -> Release? {
         if list == nil, let d = try? await API.json("/v1/store"), let rs = d["releases"] as? [[String: Any]] {
             list = rs.compactMap { r in
