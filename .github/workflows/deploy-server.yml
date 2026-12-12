@@ -2,7 +2,10 @@ name: Deploy server
 
 # Deploys the worker (backend/token-server: server, web and phone app, admin panel) to Cloudflare.
 # Runs the worker tests first. Each migration listed is applied once: it is skipped if its marker column is already there.
+# Also runs on a push to the branch deploy-server (push alexis-0.2 there to deploy it).
 on:
+  push:
+    branches: [deploy-server]
   workflow_dispatch:
     inputs:
       migrations:
@@ -29,7 +32,7 @@ jobs:
         run: npm test
       - name: Migrations
         env:
-          MIGS: ${{ inputs.migrations }}
+          MIGS: ${{ inputs.migrations || 'migrations-048-tester.sql:tester,migrations-049-subscriptions.sql:founder' }}
         run: |
           cols=$(npx wrangler d1 execute compass-ledger --remote --json --command "PRAGMA table_info(cloud_users)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);console.log((r[0].results||[]).map(x=>x.name).join(" "))})')
           echo "cloud_users columns: $cols"
