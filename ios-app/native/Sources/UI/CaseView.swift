@@ -304,10 +304,14 @@ struct CaseView: UIViewRepresentable {
     var turnAngle: Double? = nil
     /// A Library card: a picture of it once drawn and settled, so the card can show that in place of a live 3D view.
     var onSnap: ((UIImage) -> Void)? = nil
+    /// The Creator: turned any way with a finger, anywhere on it, and left where it is let go (owner, Dec 12: "no way to
+    /// turn them in 3d freely").
+    var free = false
 
     func makeUIView(context: Context) -> SCNView {
         let v = SizedSCNView(frame: .zero)
         let c = context.coordinator
+        c.free = free
         v.onLayout = { [weak c] size in c?.fit(size); c?.snapSoon() }
         c.view = v
         v.backgroundColor = .clear
@@ -347,6 +351,7 @@ struct CaseView: UIViewRepresentable {
             v.scene = context.coordinator.stage(scene); v.pointOfView = context.coordinator.camera
             SCNTransaction.unlock()
         }
+        context.coordinator.free = free
         context.coordinator.fit(v.bounds.size)
         context.coordinator.turn(turning)
         context.coordinator.record(in: recordIn, animated: true)
@@ -420,6 +425,7 @@ struct CaseView: UIViewRepresentable {
         /// The case only turns on a sideways swipe on its upper half, everywhere.
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard let p = g as? UIPanGestureRecognizer else { return true }
+            if free { return true }
             // (owner, Dec 7) 3D never gets in the way: an up or down swipe always goes to the page or the card (closing the
             // Music Player), and nothing that starts on the lower half of the case turns it
             if let v = p.view, p.location(in: v).y > v.bounds.height * 0.5 { return false }
@@ -581,7 +587,10 @@ struct CaseView: UIViewRepresentable {
         private var fitted: CGSize = .zero
         /// The record comes out only as far as the view shows it whole, jacket and record at full size (owner, Dec 7:
         /// "the vinyl should come out as much as it can before the sleeve crops").
+        var free = false
         func fit(_ size: CGSize) {
+            // a view taller than wide: the camera steps back so the case's long side fits across too (owner, Dec 12: cropped)
+            if size.width > 1, size.height > 1 { camera.position.z = 4.15 * Float(max(1, size.height / size.width)) }
             guard size.width > 1, size.height > 1, size != fitted, let g = geo, let m = model, g.d > 0, fullOut.count == slides.count else { return }
             fitted = size
             // the camera's field of view (28°) is vertical, at 4.15 units: what shows across, in the model's own units
@@ -885,9 +894,12 @@ struct CaseView: UIViewRepresentable {
             case .began: spin.removeAction(forKey: "move")
             case .changed:
                 let d = g.translation(in: g.view); g.setTranslation(.zero, in: g.view)
-                // sideways only: an up or down tilt with the turn threw the case to any angle (owner, Dec 12: "move the cd freely")
+                // sideways only: an up or down tilt with the turn threw the case to any angle (owner, Dec 12: "move the cd freely");
+                // the Creator turns it any way
                 spin.eulerAngles.y += Float(d.x) * 0.012
+                if free { spin.eulerAngles.x += Float(d.y) * 0.012 }
             default:
+                if free { return } // the Creator: it stays where it is let go
                 // it settles on the face it is nearest, front or back (owner: "with snap")
                 face = Self.nearestFace(spin.eulerAngles.y)
                 if turningNow { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") } else { settle() }

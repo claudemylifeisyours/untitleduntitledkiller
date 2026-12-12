@@ -280,10 +280,10 @@ struct CreatorEditor: View {
     private var threeD: some View {
         VStack(spacing: 6) {
             if let scene {
-                CaseView(scene: scene)
+                CaseView(scene: scene, free: true)
                     .shadow(color: t.dark ? Color.white.opacity(0.22) : .clear, radius: 1.2)
             } else { ProgressView().frame(maxHeight: .infinity) }
-            Text("Drag to turn · tap to turn around").font(.compass(13)).foregroundStyle(t.ink3)
+            Text("Drag any way to turn · tap to turn around").font(.compass(13)).foregroundStyle(t.ink3)
         }
     }
 
