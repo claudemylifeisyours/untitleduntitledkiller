@@ -187,6 +187,15 @@ struct CreatorEditor: View {
     @State private var flatTask: Task<Void, Never>?
     @State private var dragFrom: (id: String, x: Double, y: Double)?
     @State private var pinchFrom: (id: String, w: Double, size: Double)?
+    // 3D, as the desktop's Simple editor (index.html cd-face, cdIsoSet, vw-open, vw-disc, vw-mode, vw-reset):
+    /// the chosen part shown alone, turned to face you; its key again shows the whole model
+    @State private var isoOn = false
+    /// Disc out / Record out: the whole model from the front, the disc or record part way out
+    @State private var out = false
+    @State private var lidOpen = false
+    @State private var discOnly = false
+    @State private var autoTurn = false
+    @State private var resetN = 0
 
     init(col: Col, vinyl: Bool, close: @escaping () -> Void) {
         self.col = col; self.close = close
@@ -252,6 +261,7 @@ struct CreatorEditor: View {
             saveNow()
             lastVinyl = v; selected = nil; tool = nil
             part = v ? .vFront : .front
+            isoOn = false; out = false; lidOpen = false; discOnly = false
             loaded = false; scene = nil; flatImg = nil
             Task { await load() }
         }
@@ -277,30 +287,100 @@ struct CreatorEditor: View {
         }
     }
 
+    /// The print shown alone in 3D, if any.
+    private var isoKey: String? { isoOn && !out && !discOnly ? part.isoKey : nil }
+    /// The disc or record stays home unless it is taken out, held alone, or one of its own parts is shown.
+    private var recordIn: Bool { !(out || discOnly || (isoOn && part.onDisc)) }
+
     private var threeD: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             if let scene {
-                CaseView(scene: scene, free: true)
+                CaseView(scene: scene, turning: autoTurn && isoKey == nil, recordIn: recordIn, solo: discOnly && isoKey == nil,
+                         onSolo: { on in discOnly = on; if on { isoOn = false } },
+                         free: true, iso: isoKey, lidOpen: lidOpen && isoKey == nil && !vinyl, reset: resetN)
                     .shadow(color: t.dark ? Color.white.opacity(0.22) : .clear, radius: 1.2)
             } else { ProgressView().frame(maxHeight: .infinity) }
-            Text("Drag any way to turn · tap to turn around").font(.compass(13)).foregroundStyle(t.ink3)
+            viewKeys
+            Text(hint).font(.compass(13)).foregroundStyle(t.ink3)
         }
+    }
+
+    private var hint: String {
+        isoKey != nil ? "Tap " + part.name + " again to see the whole " + (vinyl ? "record" : "case") : "Drag any way to turn · tap to turn around"
+    }
+
+    /// The desktop's 3D view controls: Open case (a CD), take the disc or record out, the disc or record alone,
+    /// Auto-rotate and Reset view.
+    private var viewKeys: some View {
+        HStack(spacing: 10) {
+            if !vinyl {
+                viewKey(lidOpen ? "Close case" : "Open case", "rectangle.portrait.lefthalf.inset.filled", on: lidOpen) {
+                    lidOpen.toggle(); isoOn = false; discOnly = false
+                }
+            }
+            viewKey(vinyl ? (out ? "Put record back" : "Take out record") : (out ? "Put disc back" : "Remove disc"), "arrow.up.right.circle", on: out) {
+                out.toggle(); isoOn = false; discOnly = false
+            }
+            viewKey(vinyl ? "Record only" : "Disc only", "opticaldisc", on: discOnly) {
+                discOnly.toggle(); if discOnly { isoOn = false }
+            }
+            viewKey("Auto-rotate", "arrow.triangle.2.circlepath", on: autoTurn) {
+                autoTurn.toggle(); if autoTurn { isoOn = false }
+            }
+            viewKey("Reset view", "arrow.counterclockwise", on: false) {
+                isoOn = false; out = false; discOnly = false; lidOpen = false; autoTurn = false; resetN += 1
+            }
+        }
+    }
+    private func viewKey(_ label: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
+        Button { tap(); Haptic.tap() } label: {
+            Image(systemName: icon).font(.system(size: 16, weight: .bold)).foregroundStyle(on ? t.accent : t.ink)
+        }
+        .buttonStyle(.key(40)).accessibilityLabel(label).accessibilityAddTraits(on ? .isSelected : [])
+        .disabled(!loaded || scene == nil)
+    }
+
+    /// A part key (desktop cd-face). Print View: that sheet alone. 3D: that part alone, facing you; pressed again, the
+    /// whole model. A part the 3D model doesn't have (the inner sleeve) opens in Print View.
+    private func pick(_ p: CPart) {
+        Haptic.tap()
+        if flat { part = p; return }
+        if p == part && isoOn { isoOn = false; return }
+        part = p
+        guard p.isoKey != nil else {
+            isoOn = false; flat = true
+            withAnimation { note = p.name + " is edited in Print View" }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { withAnimation { note = nil } }
+            return
+        }
+        out = false; discOnly = false; lidOpen = false; autoTurn = false; isoOn = true
     }
 
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(vinyl ? CPart.vinyl : CPart.cd) { p in
-                    Button { part = p; Haptic.tap() } label: {
-                        Text(p.name).font(.compass(14, .bold)).foregroundStyle(part == p ? t.bg : t.ink)
-                            .padding(.horizontal, 14).frame(minHeight: 34)
-                            .background(Capsule().fill(part == p ? t.ink : Color.clear))
-                            .overlay(Capsule().stroke(part == p ? Color.clear : t.ink.opacity(0.35), lineWidth: 1.5))
-                    }.buttonStyle(.plain)
+                    // 3D only, as on the desktop: Disc out / Record out, just before the disc's own parts
+                    if !flat && p == (vinyl ? .vLabelA : .disc) {
+                        chip(vinyl ? "Record out" : "Disc out", on: out, sel: false) {
+                            Haptic.tap(); let o = !out; isoOn = false; discOnly = false; lidOpen = false; out = o
+                        }
+                    }
+                    // filled: shown (Print View's sheet, or the part alone in 3D); outlined in the accent: picked for editing
+                    chip(p.name, on: part == p && (flat || isoOn), sel: part == p) { pick(p) }
                 }
             }.padding(.vertical, 2)
         }
         .contentMargins(.horizontal, 14, for: .scrollContent).padding(.horizontal, -14) // edge to edge, never cut (owner, Dec 12)
+    }
+
+    private func chip(_ name: String, on: Bool, sel: Bool, _ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            Text(name).font(.compass(14, .bold)).foregroundStyle(on ? t.bg : t.ink)
+                .padding(.horizontal, 14).frame(minHeight: 34)
+                .background(Capsule().fill(on ? t.ink : Color.clear))
+                .overlay(Capsule().stroke(on ? Color.clear : sel ? t.accent : t.ink.opacity(0.35), lineWidth: sel && !on ? 2 : 1.5))
+        }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private var toolBar: some View {

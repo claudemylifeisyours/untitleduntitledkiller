@@ -41,19 +41,32 @@ enum CPart: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var name: String {
         switch self {
-        case .front, .vFront: return "Front"
-        case .inside: return "Inside"
-        case .back, .vBack: return "Back"
+        // the desktop's part names (index.html PS_FACES, VIN_FACES)
+        case .front: return "Panel"
+        case .inside: return "Panel back"
+        case .back: return "Back tray"
         case .under: return "Under tray"
         case .spines: return "Spines"
         case .disc: return "Disc"
+        case .vFront: return "Front"
+        case .vBack: return "Back"
         case .vSpine: return "Spine"
         case .vInner: return "Inner sleeve"
-        case .vInnerB: return "Inner back"
-        case .vLabelA: return "Label A"
-        case .vLabelB: return "Label B"
+        case .vInnerB: return "Inner sleeve back"
+        case .vLabelA: return "Side A"
+        case .vLabelB: return "Side B"
         }
     }
+    /// The print shown alone in 3D (CaseView.iso), or nil for a part the 3D model doesn't have (the inner sleeve).
+    var isoKey: String? {
+        switch self {
+        case .vInner, .vInnerB: return nil
+        case .spines: return CSheet.spineL.rawValue
+        default: return sheet.rawValue
+        }
+    }
+    /// A part on the disc or record: in 3D it shows with the disc or record out.
+    var onDisc: Bool { self == .disc || self == .vLabelA || self == .vLabelB }
     /// The sheet that is edited for this part (the right spine follows the left one).
     var sheet: CSheet {
         switch self {

@@ -307,6 +307,13 @@ struct CaseView: UIViewRepresentable {
     /// The Creator: turned any way with a finger, anywhere on it, and left where it is let go (owner, Dec 12: "no way to
     /// turn them in 3d freely").
     var free = false
+    /// The Creator's part view (desktop cdIsoSet): the print sheet's key ("front", "tray", "spineL", "vLabelB", …) shown
+    /// alone, turned to face you, in the middle and framed; nil shows the whole model.
+    var iso: String? = nil
+    /// The Creator: the CD case's lid open (desktop Open case).
+    var lidOpen = false
+    /// The Creator: changes when Reset view is pressed (the whole model, front on).
+    var reset = 0
 
     func makeUIView(context: Context) -> SCNView {
         let v = SizedSCNView(frame: .zero)
@@ -353,13 +360,16 @@ struct CaseView: UIViewRepresentable {
         }
         context.coordinator.free = free
         context.coordinator.fit(v.bounds.size)
-        context.coordinator.turn(turning)
         context.coordinator.record(in: recordIn, animated: true)
+        context.coordinator.lid(open: lidOpen)
+        context.coordinator.resetView(reset)
+        context.coordinator.pin(solo) // before isolate: the disc alone ends first, then a part shows alone
+        context.coordinator.isolate(iso) // before turn(): leaving a part view with Auto-rotate on, the turn starts after it
+        context.coordinator.turn(turning)
         context.coordinator.turnDisc(turnAngle)
         context.coordinator.spinRecord(recordSpin && !recordIn)
         context.coordinator.onSolo = onSolo
         if onDisc != nil { context.coordinator.onDisc = onDisc; context.coordinator.onBack = onBack }
-        context.coordinator.pin(solo)
         context.coordinator.onSnap = onSnap
         context.coordinator.snapSoon()
     }
@@ -590,7 +600,10 @@ struct CaseView: UIViewRepresentable {
         var free = false
         func fit(_ size: CGSize) {
             // a view taller than wide: the camera steps back so the case's long side fits across too (owner, Dec 12: cropped)
-            if size.width > 1, size.height > 1 { camera.position.z = 4.15 * Float(max(1, size.height / size.width)) }
+            if size.width > 1, size.height > 1 {
+                if isoKey == nil { let z = baseZ(size); if camera.position.z != z { camera.position.z = z } }
+                else if size != isoSize { isoSize = size; frameIso(animated: false) }
+            }
             guard size.width > 1, size.height > 1, size != fitted, let g = geo, let m = model, g.d > 0, fullOut.count == slides.count else { return }
             fitted = size
             // the camera's field of view (28°) is vertical, at 4.15 units: what shows across, in the model's own units
@@ -732,9 +745,12 @@ struct CaseView: UIViewRepresentable {
             let r = max(size.x, size.y, 0.001)
             m.scale = SCNVector3(2 / r, 2 / r, 2 / r)       // the case's long side is 2 units
             spin.childNodes.forEach { $0.removeFromParentNode() }
+            isoNode.childNodes.forEach { $0.removeFromParentNode() }
             hover.childNodes.forEach { $0.removeFromParentNode() }
             spin.eulerAngles = SCNVector3(0, 0, 0); face = 0
-            spin.addChildNode(m); hover.addChildNode(spin)
+            isoNode.position = SCNVector3Zero; lidIsOpen = false
+            // spin > isoNode > model: isoNode carries a part view's centring, so the turn stays around the part
+            isoNode.addChildNode(m); spin.addChildNode(isoNode); hover.addChildNode(spin)
             stage.rootNode.addChildNode(hover)
             model = m
             recSpinning = false; findRecord(m); if recIn { recIn = false; record(in: true, animated: false) }
@@ -785,6 +801,9 @@ struct CaseView: UIViewRepresentable {
                 }
             }
             turningNow = false; sway()
+            // a rebuilt design (every edit) keeps the Creator's lid and part view, without moving again
+            if lidWanted { lid(open: true, animated: false) }
+            if isoKey != nil { spin.removeAction(forKey: "move"); applyIso(animated: false) }
             return stage
         }
 
@@ -794,7 +813,144 @@ struct CaseView: UIViewRepresentable {
             turningNow = on
             spin.removeAction(forKey: "move")
             if on { spin.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 16)), forKey: "move") }
-            else { face = Self.nearestFace(spin.presentation.eulerAngles.y); settle() }
+            else if isoKey == nil { face = Self.nearestFace(spin.presentation.eulerAngles.y); settle() } // a part view holds its own pose
+        }
+
+        // MARK: the Creator (desktop index.html: cdIsoSet, c3IsoParts, c3IsoMeasure, c3IsoStep, vw-open, vw-reset)
+
+        private let isoNode = SCNNode()
+        private var isoKey: String?
+        private var isoSize: CGSize = .zero
+        private var lidIsOpen = false, lidWanted = false
+        private var resetSeen = 0
+        private var reduce: Bool { UIAccessibility.isReduceMotionEnabled }
+        /// The whole model's camera: the case's long side fills the view; on a view taller than wide it steps back.
+        private func baseZ(_ size: CGSize) -> Float { 4.15 * Float(max(1, size.height / max(size.width, 1))) }
+
+        /// The CD's lid swings open on its hinge (the left edge) toward you, as the desktop's Open case.
+        func lid(open: Bool, animated: Bool = true) {
+            lidWanted = open
+            guard open != lidIsOpen, let l = model?.childNode(withName: "Lid", recursively: true) else { return }
+            lidIsOpen = open
+            let a = SCNAction.rotateTo(x: 0, y: open ? -1.95 : 0, z: 0, duration: animated && !reduce ? 0.55 : 0, usesShortestUnitArc: true)
+            a.timingMode = .easeInEaseOut
+            l.removeAction(forKey: "lid"); l.runAction(a, forKey: "lid")
+        }
+
+        /// Reset view: the whole model, front on, where it started.
+        func resetView(_ n: Int) {
+            guard n != resetSeen else { return }
+            resetSeen = n
+            spin.removeAction(forKey: "move"); face = 0
+            SCNTransaction.begin(); SCNTransaction.animationDuration = reduce ? 0 : 0.45
+            spin.simdOrientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
+            SCNTransaction.commit()
+        }
+
+        /// The print keys a part view shows (desktop c3IsoParts: the tray card is one card, so its back, its inside and
+        /// its spines come together; a label comes with its record).
+        private static func isoKeys(_ k: String) -> [String] {
+            switch k {
+            case "tray", "trayIn": return ["tray", "trayIn", "spineL", "spineR"]
+            case "vLabelA", "vLabelB": return ["vLabel", "vRecord"]
+            default: return [k]
+            }
+        }
+        private func printNodes(_ keys: [String], _ m: SCNNode) -> [SCNNode] {
+            let names = Set(keys.map { "print:" + $0 })
+            return m.childNodes(passingTest: { n, _ in names.contains(n.name ?? "") })
+        }
+        /// The node whose face turns to the camera.
+        private func faceNode(_ k: String, _ m: SCNNode) -> SCNNode? {
+            printNodes([k == "vLabelA" || k == "vLabelB" ? "vLabel" : k], m).first
+        }
+        /// The turn that brings a print face on, its top up (desktop ISO_FACE; a spine is laid flat, reading left to right
+        /// with its letter tops up, as on its print sheet). A plane faces its own +z with the picture's top along +y; a
+        /// disc or label (a cylinder) faces its own +y, and side B its -y.
+        private func faceTurn(_ k: String, _ n: SCNNode, _ m: SCNNode) -> simd_quatf {
+            let round = n.geometry is SCNCylinder
+            var normal = simd_normalize(m.simdConvertVector(round ? SIMD3<Float>(0, 1, 0) : SIMD3<Float>(0, 0, 1), from: n))
+            if k == "vLabelB" { normal = -normal }
+            var up = round ? SIMD3<Float>(0, 1, 0) : simd_normalize(m.simdConvertVector(SIMD3<Float>(0, 1, 0), from: n))
+            up -= simd_dot(up, normal) * normal
+            if simd_length(up) < 0.001 { up = SIMD3<Float>(0, 0, -1) - simd_dot(SIMD3<Float>(0, 0, -1), normal) * normal }
+            up = simd_normalize(up)
+            let right = simd_cross(up, normal)
+            return simd_quatf(simd_float3x3(rows: [right, up, normal]))
+        }
+
+        /// Shows one part alone (or, with nil, the whole model again), as the desktop's part keys do in 3D.
+        func isolate(_ k: String?) {
+            guard k != isoKey else { return }
+            if let k, let m = model, faceNode(k, m) == nil { if isoKey != nil { isoKey = nil; applyIso(animated: true) }; return } // not on this model
+            isoKey = k
+            applyIso(animated: true)
+            // a disc or record still sliding: framed again where it comes to rest
+            if k != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak self] in if let self, self.isoKey == k { self.frameIso(animated: true) } } }
+        }
+
+        private func applyIso(animated: Bool) {
+            guard let m = model else { return }
+            let t = animated && !reduce ? 0.45 : 0
+            spin.removeAction(forKey: "move")
+            var show: Set<ObjectIdentifier>?
+            if let k = isoKey {
+                var s = Set<ObjectIdentifier>()
+                for n in printNodes(Self.isoKeys(k), m) { s.insert(ObjectIdentifier(n)); n.enumerateChildNodes { c, _ in s.insert(ObjectIdentifier(c)) } }
+                show = s
+            }
+            // the disc-alone fade (solo) is over: whatever it hid comes back before the part view fades its own
+            if !soloing { for n in others { n.removeAction(forKey: "solo"); n.isHidden = false; n.opacity = 1 } }
+            let held = soloing ? Set(others.map(ObjectIdentifier.init)) : [] // faded by the disc-alone view: left to it
+            let leaves = m.childNodes(passingTest: { n, _ in n.geometry != nil && !held.contains(ObjectIdentifier(n)) })
+            let hide = leaves.filter { n in show.map { !$0.contains(ObjectIdentifier(n)) } ?? false }
+            for n in leaves where !hide.contains(where: { $0 === n }) { n.isHidden = false }
+            SCNTransaction.begin(); SCNTransaction.animationDuration = t
+            // fully faded parts are hidden too: see-through, they would still cut into the part shown
+            SCNTransaction.completionBlock = { [weak self] in
+                guard let self, self.isoKey != nil else { return }
+                for n in hide where n.opacity < 0.01 { n.isHidden = true }
+            }
+            for n in leaves { n.opacity = hide.contains(where: { $0 === n }) ? 0 : 1 }
+            if let k = isoKey, let f = faceNode(k, m) {
+                spin.simdOrientation = faceTurn(k, f, m)
+            } else {
+                spin.simdOrientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0)); face = 0
+                isoNode.position = SCNVector3Zero
+                if let v = view, v.bounds.width > 1 { camera.position.z = baseZ(v.bounds.size) }
+            }
+            SCNTransaction.commit()
+            if isoKey != nil { frameIso(animated: animated) }
+        }
+
+        /// The part in the middle, and the camera as far back as frames it (desktop c3IsoMeasure: about as full as the
+        /// whole case at the default view; a spine's length fills most of the width).
+        private func frameIso(animated: Bool) {
+            guard let k = isoKey, let m = model, let f = faceNode(k, m) else { return }
+            let nodes = printNodes(Self.isoKeys(k), m)
+            var pts: [SIMD3<Float>] = []
+            for n in nodes {
+                let (a, b) = n.boundingBox
+                for i in 0..<8 {
+                    let c = SIMD3<Float>(i & 1 == 0 ? a.x : b.x, i & 2 == 0 ? a.y : b.y, i & 4 == 0 ? a.z : b.z)
+                    pts.append(isoNode.simdConvertPosition(c, from: n))
+                }
+            }
+            guard !pts.isEmpty else { return }
+            let lo = pts.reduce(pts[0]) { simd_min($0, $1) }, hi = pts.reduce(pts[0]) { simd_max($0, $1) }
+            let mid = (lo + hi) / 2, q = faceTurn(k, f, m)
+            var w: Float = 0, h: Float = 0
+            for p in pts { let r = q.act(p - mid); w = max(w, abs(r.x) * 2); h = max(h, abs(r.y) * 2) }
+            let sc = spin.scale.x
+            let size = view?.bounds.size ?? CGSize(width: 1, height: 1)
+            let asp = Float(max(size.width, 1) / max(size.height, 1))
+            let spine = k == "spineL" || k == "spineR" || k == "vSpine"
+            let need = spine ? w * sc / 0.86 / asp : max(h * sc * 1.12, w * sc * 1.1 / asp)
+            let z = max(1.2, min(14, need / (2 * Float(tan(14 * Double.pi / 180)))))
+            SCNTransaction.begin(); SCNTransaction.animationDuration = animated && !reduce ? 0.45 : 0
+            isoNode.simdPosition = -mid
+            camera.position.z = z
+            SCNTransaction.commit()
         }
 
         /// At rest the case stands straight, front on (owner: "fix that tilt, it should be straight"): no lean, no sway.
@@ -809,6 +965,7 @@ struct CaseView: UIViewRepresentable {
         /// One or two taps flip it over (owner: "clicking 3d cover should flip it to the back cover"); a third quick tap
         /// and more spin it, faster each time, as on the desktop. It always lands on a face, front or back.
         @objc func tap(_ g: UITapGestureRecognizer) {
+            if isoKey != nil { return } // a part view stays facing you; a drag turns it
             let now = Date()
             guard now > dizzyUntil else { return } // still dizzy: it stays front on until the stars go
             taps = taps.filter { now.timeIntervalSince($0) < 1.2 } + [now]
